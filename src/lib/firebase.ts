@@ -5,7 +5,10 @@ import { getFunctions, Functions } from 'firebase/functions';
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 
 const firebaseConfig = {
-    apiKey: "AIzaSyB3-TXQLEAjEdmDX7i5AmQflOuFtzZQ0LA",
+    // The key is no longer saved in the code. Set it per build with EXPO_PUBLIC_FIREBASE_API_KEY.
+    // The fallback text only stops the app from crashing at start-up when it is missing;
+    // old Firebase features will simply fail until the key is set.
+    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "missing-set-EXPO_PUBLIC_FIREBASE_API_KEY",
     authDomain: "soulkindred.firebaseapp.com",
     databaseURL: "https://soulkindred-default-rtdb.firebaseio.com",
     projectId: "soulkindred",

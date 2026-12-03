@@ -16,14 +16,12 @@ import DailyDropOverlay from "@/components/overlays/DailyDropOverlay";
 const { width, height } = Dimensions.get("window");
 
 export default function Home() {
-  console.log("=== HOME SCREEN MOUNTING ===");
   const { theme } = useTheme() as any;
   const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { rpmGlbUrl, moodKey, displayName, environment } = useSoulKindred();
   const isLight = theme.mode === "light";
-  console.log("Home: Theme loaded, displayName:", displayName);
 
   // Daily Drop Logic
   const isDropAvailable = useAppStore((state) => state.isDropAvailable);

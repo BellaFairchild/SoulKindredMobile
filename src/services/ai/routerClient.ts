@@ -1,3 +1,4 @@
+import { devWarn } from '../../lib/log';
 const BASE_URL = process.env.EXPO_PUBLIC_BRAIN_API ?? 'https://example.com/brain';
 
 export type BrainMessage = {
@@ -17,7 +18,7 @@ export class RouterClient {
       const data = (await response.json()) as BrainMessage;
       return data;
     } catch (error) {
-      console.warn('RouterClient fallback response', error);
+      devWarn('RouterClient fallback response');
       return { role: 'assistant', content: 'I am listening. Tell me what you need.' };
     }
   }

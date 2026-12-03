@@ -1,3 +1,4 @@
+import { devLog } from '../src/lib/log';
 import React from "react";
 import { View, Text, Pressable, StyleSheet, Dimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -93,7 +94,7 @@ export default function Tools() {
                             router.push('/paywall');
                         } else {
                             // Logic to start session (navigate or play)
-                            console.log('Starting session:', current.title);
+                            devLog('Starting session');
                             // Implementation dependent...
                         }
                     }}

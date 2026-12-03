@@ -1,3 +1,4 @@
+import { devLog } from '../src/lib/log';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -11,14 +12,58 @@ const navigationIntegration = Sentry.reactNavigationIntegration({
     enableTimeToInitialDisplay: !isRunningInExpoGo(),
 });
 
+// Privacy rules for crash reports:
+// - No session replay (it records what is on the screen).
+// - No default personal data (sendDefaultPii stays false).
+// - Strip anything that could hold what the user typed or who they are.
+// - Only a small slice of normal activity is sampled.
+const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
+
+const scrubEvent = (event: any) => {
+    // Never keep who the user is or what was sent.
+    delete event.user;
+    if (event.request) {
+        delete event.request.data;
+        delete event.request.cookies;
+        delete event.request.headers;
+        delete event.request.query_string;
+    }
+    // Error text can echo what the user typed, so keep only the type of error.
+    if (event.exception?.values) {
+        for (const ex of event.exception.values) {
+            if (ex.value) ex.value = '[removed]';
+        }
+    }
+    if (event.message) event.message = '[removed]';
+    if (event.extra) delete event.extra;
+    if (event.contexts?.device) {
+        delete event.contexts.device.name;
+    }
+    return event;
+};
+
 Sentry.init({
-    dsn: 'https://93c9833d264cf2beff6fa702f39b8519@o4510812324495360.ingest.us.sentry.io/4510812325412864',
-    debug: __DEV__,
-    tracesSampleRate: 1.0,
+    // No address set means Sentry stays off. It is set per build with EXPO_PUBLIC_SENTRY_DSN.
+    dsn: SENTRY_DSN,
+    enabled: !!SENTRY_DSN && !__DEV__,
+    debug: false,
+    sendDefaultPii: false,
+    tracesSampleRate: 0.05,
+    attachScreenshot: false,
+    attachViewHierarchy: false,
+    // Replay stays off: no replay integration and zero sample rates.
+    replaysSessionSampleRate: 0,
+    replaysOnErrorSampleRate: 0,
     integrations: [
         navigationIntegration,
-        Sentry.mobileReplayIntegration(),
     ],
+    beforeSend: scrubEvent,
+    beforeSendTransaction: (event: any) => {
+        delete event.user;
+        return event;
+    },
+    // Breadcrumbs (console lines, taps, web requests) can hold personal text, so drop them.
+    beforeBreadcrumb: () => null,
     enableNativeFramesTracking: !isRunningInExpoGo(),
 });
 
@@ -40,7 +85,7 @@ import { initRevenueCat } from '@/services/revenuecat';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
 
 function RootLayout() {
-    console.log("RootLayout: FULL RESTORE - MOUNTING");
+    devLog("RootLayout: FULL RESTORE - MOUNTING");
 
     // Capture Navigation for Sentry
     const ref = useNavigationContainerRef();
@@ -60,7 +105,7 @@ function RootLayout() {
 
     useEffect(() => {
         if (fontsLoaded || fontError) {
-            console.log("RootLayout: Fonts loaded/error, hiding Splash");
+            devLog("RootLayout: Fonts loaded/error, hiding Splash");
             SplashScreen.hideAsync();
         }
     }, [fontsLoaded, fontError]);

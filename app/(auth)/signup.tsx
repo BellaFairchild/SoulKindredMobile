@@ -1,3 +1,4 @@
+import { devError } from '../../src/lib/log';
 import React, { useState } from 'react';
 import {
     View,
@@ -112,7 +113,6 @@ export default function SignupScreen() {
     const handleFinalSignup = async () => {
         try {
             setError('');
-            console.log('Starting Signup Process...');
             setIsSigningUp(true);
 
             const profileData = {
@@ -137,14 +137,11 @@ export default function SignupScreen() {
                 voiceId
             });
             setUser({ name: username });
-
-            console.log('Calling auth.signup...');
             await signup(email.trim(), password, profileData);
-            console.log('Signup successful!');
             setIsSigningUp(false);
             setShowSuccess(true);
         } catch (e: any) {
-            console.error(e);
+            devError('Signup failed');
             setIsSigningUp(false);
             if (e.code === 'auth/email-already-in-use') {
                 setError('This email is already registered. Please Log In.');
@@ -696,7 +693,6 @@ export default function SignupScreen() {
                                 onPress={async () => {
                                     setPreviewing(voice.id);
                                     // await speakReply(`Hi, I'm ${voice.name}. I can be your Soul Kindred.`, voice.id);
-                                    console.log("Speak Reply disabled for debugging");
                                     setPreviewing(null);
                                 }}
                                 style={styles.previewBtn}

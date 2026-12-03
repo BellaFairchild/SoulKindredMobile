@@ -4,12 +4,13 @@
 export async function speakReply(text) {
   if (!text) return;
   // In production, connect to your TTS solution.
-  console.log("speakReply (stub):", text);
+  devLog("speakReply (stub)");
 }
 
 export async function stopVoice() {
-  console.log("stopVoice (stub)");
+  devLog("stopVoice (stub)");
 }
+import { devLog } from '../lib/log';
 import { httpsCallable } from "firebase/functions";
 import { Audio } from "expo-av";
 import { functions } from "../firebaseConfig";

@@ -102,6 +102,8 @@ export default defineSchema({
         .vectorIndex("by_embedding", {
             vectorField: "embedding",
             dimensions: 1536,
+            // Lets memory search be limited to one person's memories.
+            filterFields: ["userId"],
         }),
 
     // Lunchbox Drops: Daily gamification
@@ -135,4 +137,12 @@ export default defineSchema({
         entitlements: v.array(v.string()), // ["soul_plus"]
         updatedAt: v.number(),
     }).index("by_userId", ["userId"]),
+
+    // Rate limits: how many times each person has used a guarded action in the current window.
+    rate_limits: defineTable({
+        userId: v.string(), // clerkId
+        key: v.string(), // e.g. "chat:minute"
+        windowStart: v.number(),
+        count: v.number(),
+    }).index("by_user_key", ["userId", "key"]),
 });

@@ -5,7 +5,8 @@ import { getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 
 const firebaseConfig = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "AIzaSyC6073KrBuxsi3TAJFwwe4ZSqT4x0XJhTM",
+  // No key is saved in the code. Old leftover file: nothing in the live app uses it.
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "missing-set-EXPO_PUBLIC_FIREBASE_API_KEY",
   authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || "soul-kindred-app.firebaseapp.com",
   projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || "soul-kindred-app",
   storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || "soul-kindred-app.firebasestorage.app",

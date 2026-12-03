@@ -1,4 +1,5 @@
 
+import { devLog } from '../../src/lib/log';
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Image, InputAccessoryView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,7 +50,7 @@ export default function VaultScreen() {
     return filteredItems.slice(0, 7);
   }, [filteredItems, isPremium]);
 
-  console.log('Vault Debug - Filtered Items Count:', filteredItems.length);
+  devLog('Vault Debug - Filtered Items Count:', filteredItems.length);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.appBackground }]}>

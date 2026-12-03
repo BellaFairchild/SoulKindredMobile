@@ -1,3 +1,4 @@
+import { devError } from '../../src/lib/log';
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -21,7 +22,7 @@ export default function LoginScreen() {
             await login(email.trim(), password);
             router.replace('/(drawer)/(tabs)');
         } catch (e: any) {
-            console.error(e);
+            devError('Login failed');
             if (e.code === 'auth/invalid-credential' || e.message.includes('invalid-credential')) {
                 setError('Incorrect email or password. Please try again or Sign Up.');
             } else if (e.code === 'auth/user-not-found') {
@@ -39,17 +40,12 @@ export default function LoginScreen() {
     const handleGoogleSignIn = async () => {
         try {
             setError('');
-            console.log('LoginScreen: await signInWithGoogle() START');
             await signInWithGoogle();
-            console.log('LoginScreen: signInWithGoogle() COMPLETE');
 
             // Short delay to ensure AuthContext updates?
-            console.log('LoginScreen: Attempting router.replace("/")');
             router.replace('/');
-            console.log('LoginScreen: router.replace("/") CALLED');
         } catch (e: any) {
-            console.error('LoginScreen Google Error:', e);
-            // console.error(e);
+            devError('Google sign-in failed');
             if (e.code === statusCodes.SIGN_IN_CANCELLED) {
                 // Ignore cancellation
             } else if (e.code === 'auth/invalid-credential' || e.message?.includes('invalid-credential')) {

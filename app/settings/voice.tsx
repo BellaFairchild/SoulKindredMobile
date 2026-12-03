@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { useTheme } from '@/context/AppTheme';
 import { useAppStore } from '@/state/store';
 import { useTextToSpeech } from '@/hooks/useTextToSpeech';
 import { elevenLabsService } from '@/services/elevenlabs';
+import { VOICE_ENABLED, VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE } from '@/constants/features';
 
 // Fallback if fetch fails
 import { COMPANION_VOICES as FALLBACK_VOICES } from '@/utils/constants';
@@ -73,6 +74,10 @@ export default function VoiceSettingsScreen() {
     };
 
     const handlePreview = async (voiceId: string, name: string) => {
+        if (!VOICE_ENABLED) {
+            Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
+            return;
+        }
         if (playingVoiceId === voiceId) {
             stop();
             setPlayingVoiceId(null);
@@ -163,6 +168,13 @@ export default function VoiceSettingsScreen() {
                 </TouchableOpacity>
                 <Text style={[styles.title, { color: theme.text }]}>Companion Voice</Text>
             </View>
+
+            {!VOICE_ENABLED && (
+                <View style={{ marginHorizontal: 20, marginBottom: 8, padding: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                    <Text style={{ color: theme.text, fontWeight: '700', marginBottom: 4 }}>{VOICE_COMING_SOON_TITLE}</Text>
+                    <Text style={{ color: theme.secondary }}>{VOICE_COMING_SOON_MESSAGE} You can still pick a favorite voice for later.</Text>
+                </View>
+            )}
 
             {/* List */}
             {isLoading ? (

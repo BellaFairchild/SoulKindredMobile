@@ -1,3 +1,4 @@
+import { devLog, devWarn } from '../lib/log';
 import { useState, useEffect } from 'react';
 import * as FileSystem from 'expo-file-system';
 
@@ -27,7 +28,7 @@ export function useCachedModel(url?: string) {
                     return;
                 }
 
-                console.log("[useCachedModel] Downloading:", cleanUrl);
+                devLog("[useCachedModel] Downloading:", cleanUrl);
                 const result = await FileSystem.downloadAsync(cleanUrl, fileUri);
 
                 if (result.status !== 200) {
@@ -36,7 +37,7 @@ export function useCachedModel(url?: string) {
 
                 setLocalUri(result.uri);
             } catch (err: any) {
-                console.warn("[useCachedModel] Failed:", err);
+                devWarn("[useCachedModel] Failed");
                 setError(err.message);
                 // Fallback to Duck if everything fails? Or just return null and let component handle it.
                 // For now, return null so component can show placeholder or nothing.

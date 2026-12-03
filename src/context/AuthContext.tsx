@@ -1,3 +1,4 @@
+import { devError, devLog } from '../lib/log';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { ClerkProvider, useAuth as useClerkAuth, useUser } from "@clerk/clerk-expo";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
@@ -9,7 +10,7 @@ const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
 if (!convexUrl || !publishableKey) {
-    console.error("Missing Convex/Clerk environment variables! Check .env");
+    devError("Missing Convex/Clerk environment variables! Check .env");
 }
 
 const convex = new ConvexReactClient(convexUrl || "", {
@@ -22,7 +23,7 @@ const tokenCache = {
         try {
             return await SecureStore.getItemAsync(key);
         } catch (error) {
-            console.error("SecureStore get item error: ", error);
+            devError("SecureStore get item error");
             return null;
         }
     },
@@ -30,7 +31,7 @@ const tokenCache = {
         try {
             return await SecureStore.setItemAsync(key, value);
         } catch (error) {
-            console.error("SecureStore set item error: ", error);
+            devError("SecureStore set item error");
             return;
         }
     },
@@ -65,7 +66,7 @@ function AuthContextWrapper({ children }: { children: React.ReactNode }) {
 
     // Placeholder login - usually we just redirect to a SignedOut view which has <SignIn />
     const login = () => {
-        console.log("Trigger login flow logic here if needed");
+        devLog("Trigger login flow logic here if needed");
     };
 
     return (

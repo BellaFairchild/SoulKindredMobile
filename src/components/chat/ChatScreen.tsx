@@ -7,6 +7,7 @@ import { BlurView } from 'expo-blur';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/context/AppTheme';
 import { useChat } from '@/hooks/useChat';
+import { VOICE_ENABLED, VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE } from '@/constants/features';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { useAuth } from '@/auth/useAuth';
 import { useTextToSpeech } from '@/hooks/useTextToSpeech';
@@ -46,7 +47,6 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (energy <= 0 || isTired) {
-      console.log("Force refilling energy for testing...");
       refill();
     }
   }, [energy, isTired]);
@@ -102,26 +102,18 @@ export default function ChatScreen() {
   useEffect(() => {
     let timeout: NodeJS.Timeout;
 
-    // Debug Log
-    if (isHandsFree) {
-      console.log("Hands-Free Check:", { isSpeaking, isRecording, msgCount: messages.length });
-    }
-
     // If Hands-Free is ON, we are NOT speaking, and NOT recording...
     // ...and we have messages (meaning the AI likely just finished replying)
     if (isHandsFree && !isSpeaking && !isRecording && messages.length > 0) {
       const lastMsg = messages[0];
       // Only auto-record if the last message was from AI (user: 2)
       if (lastMsg.user._id === 2 && !lastMsg.text.includes("...")) {
-        console.log("Hands-Free: Auto-starting recording in 1200ms...");
         // Add a small delay so it doesn't cut in instantly
         timeout = setTimeout(() => {
           // Double check conditions haven't changed
           if (isHandsFree && !isSpeaking && !isRecording) {
-            console.log("Hands-Free: Starting Recording NOW.");
             startRecording((text) => {
               // This callback runs when VAD detects silence and finishes transcribing
-              console.log("Hands-Free: Received text:", text);
               if (text && text.trim()) {
                 sendMessage(text);
               }
@@ -250,14 +242,6 @@ export default function ChatScreen() {
         </View>
       )}
 
-      {/* Debug: Test Voice Button */}
-      <Pressable
-        style={{ alignSelf: 'center', marginVertical: 10, padding: 8, backgroundColor: '#333', borderRadius: 8 }}
-        onPress={() => speak("This is a test of the voice system.")}
-      >
-        <Text style={{ color: '#4ade80', fontSize: 10, fontWeight: 'bold' }}>Test Voice (Updated)</Text>
-      </Pressable>
-
       {/* Input Bar */}
       <BlurView
         intensity={isLight ? 30 : 20}
@@ -274,7 +258,7 @@ export default function ChatScreen() {
         ]}
       >
         {/* Voice Energy Bar (Free Only) */}
-        {!isPremium && (
+        {VOICE_ENABLED && !isPremium && (
           <View style={{ marginBottom: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
               <Text style={{ fontSize: 10, color: theme.secondary, fontWeight: '700', letterSpacing: 1 }}>VOICE ENERGY</Text>
@@ -296,12 +280,8 @@ export default function ChatScreen() {
           <Pressable
             hitSlop={10} // Easier to tap
             onPress={() => {
-              console.log("Hands-Free Toggle Pressed! Current State:", isHandsFree);
-              // TEMPORARY: Unlocked for testing
-              setIsHandsFree(!isHandsFree);
-              if (!isHandsFree) {
-                Alert.alert("Hands-Free Active", "I'll keep listening after I reply, so you can just talk!");
-              }
+              // Voice is switched off for the first beta.
+              Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
             }}
             style={[styles.iconBtn, { marginRight: 8, opacity: isHandsFree ? 1 : 0.6 }]}
           >

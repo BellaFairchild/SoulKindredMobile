@@ -1,3 +1,4 @@
+import { devLog, devWarn } from '../lib/log';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import Purchases, { CustomerInfo } from 'react-native-purchases';
 import { isPremium, initRevenueCat } from '@/services/revenuecat';
@@ -25,7 +26,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
             const info = await Purchases.getCustomerInfo();
             updateState(info);
         } catch (e) {
-            console.warn('Failed to refresh subscription status', e);
+            devWarn('Failed to refresh subscription status');
         } finally {
             setLoading(false);
         }
@@ -41,7 +42,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
         // Listen for updates (purchases, restores, etc.)
         const listener = (info: CustomerInfo) => {
-            console.log('Customer Info Updated:', info);
+            devLog('Customer info updated');
             updateState(info);
         };
 

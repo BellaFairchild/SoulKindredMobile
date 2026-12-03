@@ -1,40 +1,48 @@
-import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { v, ConvexError } from "convex/values";
+import { mutation, internalQuery } from "./_generated/server";
+import { requireUser } from "./lib/auth";
 
+const MAX_TITLE_CHARS = 100;
+
+// Starts a new chat for the signed-in person. The owner is taken from their sign-in,
+// never from anything the phone sends.
 export const create = mutation({
     args: {
-        title: v.optional(v.string())
+        title: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-        // Ideally we link this to the authenticated user
-        const identity = await ctx.auth.getUserIdentity();
+        const user = await requireUser(ctx);
 
-        // For now, we find the user via Clerk ID or just create an unlinked one if auth is optional (but schema says userId is required)
-        // Let's query the user table first.
-        let userId;
-
-        if (identity) {
-            const user = await ctx.db
-                .query("users")
-                .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
-                .first();
-            userId = user?._id;
+        const title = (args.title ?? "").trim();
+        if (title.length > MAX_TITLE_CHARS) {
+            throw new ConvexError("That title is too long.");
         }
 
-        if (!userId) {
-            // Fallback or Error? Schema requires userId. 
-            // If we are strictly auth-walled, we throw. 
-            // For migration test, let's assume we grabbed the user from storeUser calls previously.
-            // Actually, let's just fail if no user, as AuthContext should handle login.
-            throw new Error("User must be logged in to create conversation");
-        }
-
-        const id = await ctx.db.insert("conversations", {
-            userId: userId,
+        return await ctx.db.insert("conversations", {
+            userId: user.clerkId,
             startedAt: Date.now(),
-            title: args.title || "New Session",
+            title: title || "New Session",
         });
+    },
+});
 
-        return id;
+// Server-only: checks a chat belongs to this person and returns its recent messages.
+export const recentMessagesIfOwner = internalQuery({
+    args: {
+        conversationId: v.id("conversations"),
+        userId: v.string(),
+        limit: v.number(),
+    },
+    handler: async (ctx, args) => {
+        const conversation = await ctx.db.get(args.conversationId);
+        if (!conversation || conversation.userId !== args.userId) {
+            return null; // not found or not theirs
+        }
+        const rows = await ctx.db
+            .query("messages")
+            .withIndex("by_conversationId", (q) => q.eq("conversationId", args.conversationId))
+            .order("desc")
+            .take(Math.min(Math.max(args.limit, 0), 20));
+        return rows.reverse().map((m) => ({ role: m.role, content: m.content }));
     },
 });

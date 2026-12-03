@@ -1,3 +1,4 @@
+import { devError, devLog, devWarn } from '../lib/log';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
@@ -50,7 +51,7 @@ export function useChat() {
                 // Critical: I'll use a hardcoded Action wrapper or just add the file.
                 // For now, let's assume the user will run the 'fix' or I'll add the file.
             } catch (e) {
-                console.error("Session setup failed", e);
+                devError("Session setup failed");
             }
         }
         setupSession();
@@ -69,7 +70,7 @@ export function useChat() {
 
     const sendMessage = useCallback(async (text: string) => {
         if (!conversationId) {
-            console.warn("No active conversation ID");
+            devWarn("No active conversation ID");
             return;
         }
 
@@ -82,7 +83,7 @@ export function useChat() {
                 voiceId: "21m00Tcm4TlvDq8ikWAM" // Default
             });
         } catch (error) {
-            console.error("Failed to send message:", error);
+            devError("Failed to send message");
             alert("Failed to send message. See logs.");
         } finally {
             setIsLoading(false);
@@ -92,7 +93,7 @@ export function useChat() {
     const addSystemMessage = (text: string) => {
         // Logic to inject local-only system message if needed, 
         // but typically we'd just write to backend.
-        console.log("System Message logic pending migration:", text);
+        devLog("System message logic pending migration");
     };
 
     return {

@@ -1,10 +1,6 @@
-import { app } from "@/firebase/client";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import * as Speech from "expo-speech";
 
 import { VoiceAnalyzer } from "@/components/chat/Companion3D";
-
-type VoiceResponse = { audioBase64?: string };
 
 import { AudioModule, useAudioPlayer } from 'expo-audio';
 
@@ -29,12 +25,13 @@ const playBase64Audio = async (audioBase64: string) => {
 
     return player;
   } catch (e) {
-    console.error("Error playing base64 audio:", e);
+    devError("Error playing base64 audio");
     VoiceAnalyzer.volume = 0;
   }
 };
 
 import { VoiceService } from "@/services/voice";
+import { devError, devWarn } from "@/lib/log";
 
 export const speakReply = async (text: string, voiceId = "Rachel") => {
   const trimmed = text.trim();
@@ -47,7 +44,7 @@ export const speakReply = async (text: string, voiceId = "Rachel") => {
       return;
     }
   } catch (error: any) {
-    console.warn("speakReply error:", error);
+    devWarn("speakReply error");
   }
 
   Speech.speak(trimmed, voiceId ? { voice: voiceId } : undefined);

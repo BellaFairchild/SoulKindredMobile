@@ -1,4 +1,5 @@
 // src/screens/PlanPickerScreen.jsx
+import { devLog } from '../lib/log';
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, FlatList } from "react-native";
 import { useTheme } from "../context/ThemeContext";
@@ -10,7 +11,7 @@ export default function PlanPickerScreen() {
   const [selected, setSelected] = useState("");
 
   useEffect(() => {
-    fetchPlans().then(setPlans).catch((err) => console.log("Plan load error", err));
+    fetchPlans().then(setPlans).catch((err) => devLog("Plan load error"));
   }, []);
 
   const onSelect = async (planId) => {

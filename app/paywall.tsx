@@ -1,3 +1,4 @@
+import { devLog } from '../src/lib/log';
 import React, { useState } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
 import Paywall from 'react-native-purchases-ui';
@@ -18,17 +19,17 @@ export default function PaywallScreen() {
     // Callback when purchase is completed
     const onPurchaseCompleted = ({ customerInfo }: { customerInfo: any }) => {
         if (isPremium(customerInfo)) {
-            console.log('Purchase successful, unlocking content...');
+            devLog('Purchase successful, unlocking content...');
             router.back(); // Or navigate to a "Success" screen
         }
     };
 
     const onRestoreCompleted = ({ customerInfo }: { customerInfo: any }) => {
         if (isPremium(customerInfo)) {
-            console.log('Restore successful');
+            devLog('Restore successful');
             router.back();
         } else {
-            console.log('Restore completed but no active entitlement found');
+            devLog('Restore completed but no active entitlement found');
             // Optionally show an alert here
         }
     };

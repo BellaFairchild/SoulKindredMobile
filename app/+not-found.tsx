@@ -1,3 +1,4 @@
+import { devWarn } from '../src/lib/log';
 import React from 'react';
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { Link, Stack } from 'expo-router';
@@ -11,14 +12,14 @@ if (Platform.OS === 'web') {
         const { DotLottieReact } = require('@lottiefiles/dotlottie-react');
         LottieComponent = DotLottieReact;
     } catch (e) {
-        console.warn('DotLottieReact not available, falling back to basic view');
+        devWarn('DotLottieReact not available, falling back to basic view');
     }
 } else {
     try {
         const LottieView = require('lottie-react-native');
         LottieComponent = LottieView.default || LottieView;
     } catch (e) {
-        console.warn('LottieView not available, falling back to basic view');
+        devWarn('LottieView not available, falling back to basic view');
     }
 }
 
