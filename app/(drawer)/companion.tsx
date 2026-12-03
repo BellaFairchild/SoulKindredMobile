@@ -29,7 +29,7 @@ export default function CompanionScreen() {
                 </View>
                 <View style={styles.cardContent}>
                     <Text style={[styles.cardTitle, { color: theme.text }]}>{title}</Text>
-                    <Text style={[styles.cardSubtitle, { color: theme.secondary }]}>{subtitle}</Text>
+                    <Text style={[styles.cardSubtitle, { color: theme.secondaryText }]}>{subtitle}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={20} color={theme.secondary} />
             </BlurView>
@@ -59,7 +59,7 @@ export default function CompanionScreen() {
                 <Text style={[styles.companionName, { color: theme.text }]}>
                     {companionName || 'Your Companion'}
                 </Text>
-                <Text style={[styles.companionMeta, { color: theme.secondary }]}>
+                <Text style={[styles.companionMeta, { color: theme.secondaryText }]}>
                     {companionAge || 'Age not set'} • {companionGender || 'Gender not set'}
                 </Text>
             </View>

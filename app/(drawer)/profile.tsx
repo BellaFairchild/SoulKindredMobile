@@ -62,8 +62,8 @@ export default function ProfileScreen() {
         }
         center={<Text style={[styles.headerTitle, { color: isLight ? "#1A202C" : "#FFFFFF" }]}>My Profile</Text>}
         right={
-          <Pressable onPress={handleSave} style={styles.saveBtn}>
-            <Text style={[styles.saveText, { color: theme.primary, fontFamily: theme.typography.button }]}>SAVE</Text>
+          <Pressable onPress={handleSave} style={styles.saveBtn} hitSlop={8}>
+            <Text style={[styles.saveText, { color: theme.primaryText, fontFamily: theme.typography.button }]}>SAVE</Text>
           </Pressable>
         }
       />
@@ -98,15 +98,15 @@ export default function ProfileScreen() {
           <Text style={[styles.userName, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h1 }]}>{nickname}</Text>
           <View style={[styles.badgeContainer, { backgroundColor: `${theme.alert}15` }]}>
             <Ionicons name="sparkles" size={14} color={theme.alert} />
-            <Text style={[styles.badgeText, { color: theme.alert, fontFamily: theme.typography.h3 }]}>Premium Member</Text>
+            <Text style={[styles.badgeText, { color: theme.alertText, fontFamily: theme.typography.h3 }]}>Premium Member</Text>
           </View>
         </View>
 
         {/* Stats Row */}
         <View style={styles.statsRow}>
-          <StatCard value={streak.toString()} label="Streak" color={theme.alert} />
-          <StatCard value={level.toString()} label="Soul Level" color={theme.primary} />
-          <StatCard value={resonance.toString()} label="Resonance" color={theme.secondary} />
+          <StatCard value={streak.toString()} label="Streak" color={theme.alertText} />
+          <StatCard value={level.toString()} label="Soul Level" color={theme.primaryText} />
+          <StatCard value={resonance.toString()} label="Resonance" color={theme.secondaryText} />
         </View>
 
         {/* About You Section */}
@@ -218,7 +218,7 @@ function StatCard({ value, label, color }: { value: string; label: string; color
   return (
     <BlurView intensity={isLight ? 40 : 15} style={[styles.statCard, { backgroundColor: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.03)' }]}>
       <Text style={[styles.statValue, { color, fontFamily: theme.typography.h1 }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: isLight ? 'rgba(30, 41, 59, 0.6)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.h3 }]}>{label}</Text>
+      <Text style={[styles.statLabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
     </BlurView>
   );
 }
@@ -226,7 +226,7 @@ function StatCard({ value, label, color }: { value: string; label: string; color
 function InputRow({ label, value, placeholder, onChangeText, icon, subtext, editable = true, showArrow, theme, isLight }: any) {
   return (
     <View style={styles.inputRow}>
-      <Text style={[styles.inputLabel, { color: isLight ? 'rgba(30, 41, 59, 0.6)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.h3 }]}>{label}</Text>
+      <Text style={[styles.inputLabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
       <View style={[
         styles.inputField,
         !editable && styles.disabledInput,
@@ -241,13 +241,13 @@ function InputRow({ label, value, placeholder, onChangeText, icon, subtext, edit
           style={[styles.input, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.main }]}
           value={value}
           placeholder={placeholder}
-          placeholderTextColor={isLight ? "rgba(30, 41, 59, 0.3)" : "rgba(255,255,255,0.3)"}
+          placeholderTextColor={isLight ? "rgba(30, 41, 59, 0.55)" : "rgba(255,255,255,0.55)"}
           onChangeText={onChangeText}
           editable={editable}
         />
         {showArrow && <Ionicons name="calendar-clear-outline" size={20} color={isLight ? theme.accent : 'rgba(255,255,255,0.4)'} />}
       </View>
-      {subtext && <Text style={[styles.inputSubtext, { color: isLight ? 'rgba(30, 41, 59, 0.5)' : 'rgba(255,255,255,0.3)', fontFamily: theme.typography.main }]}>{subtext}</Text>}
+      {subtext && <Text style={[styles.inputSubtext, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.main }]}>{subtext}</Text>}
     </View>
   );
 }
@@ -260,7 +260,7 @@ function SettingRow({ label, sublabel, icon, iconBg, iconColor, showArrow, onPre
       </View>
       <View style={styles.settingTextWrap}>
         <Text style={[styles.settingLabel, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.h3 }]}>{label}</Text>
-        {sublabel && <Text style={[styles.settingSublabel, { color: isLight ? 'rgba(30, 41, 59, 0.6)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.main }]}>{sublabel}</Text>}
+        {sublabel && <Text style={[styles.settingSublabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.main }]}>{sublabel}</Text>}
       </View>
       {children}
       {showArrow && <Ionicons name="chevron-forward" size={20} color={isLight ? 'rgba(30, 41, 59, 0.3)' : 'rgba(255,255,255,0.2)'} />}
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   saveBtn: {
     backgroundColor: 'rgba(94, 213, 255, 0.1)',
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 10,
     borderRadius: 12,
   },
   saveText: {
@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   },
   inputSubtext: {
     color: 'rgba(255,255,255,0.3)',
-    fontSize: 11,
+    fontSize: 12,
     paddingLeft: 4,
   },
   disabledInput: {
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   deleteText: {
-    color: '#E11D48',
+    color: '#BE123C',
     fontSize: 14,
     fontWeight: '700',
     textDecorationLine: 'underline',

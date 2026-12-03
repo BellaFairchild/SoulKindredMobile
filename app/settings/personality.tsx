@@ -56,7 +56,7 @@ export default function PersonalitySettingsScreen() {
             >
                 <View style={styles.cardInfo}>
                     <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
-                    <Text style={[styles.description, { color: theme.secondary }]}>
+                    <Text style={[styles.description, { color: theme.secondaryText }]}>
                         {item.description}
                     </Text>
                 </View>
@@ -94,13 +94,13 @@ export default function PersonalitySettingsScreen() {
                 renderItem={renderItem}
                 keyExtractor={(item) => item.id}
                 extraData={selectedTraits}
-                contentContainerStyle={[styles.listContent, { paddingBottom: 150 }]}
+                contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 130 }]}
                 ListHeaderComponent={() => (
                     <View style={styles.sliderContainer}>
                         <Text style={[styles.sectionTitle, { color: theme.text }]}>
                             Points Intensity: {Math.round(intensity)}%
                         </Text>
-                        <Text style={{ color: theme.secondary, fontSize: 13, marginBottom: 10 }}>
+                        <Text style={{ color: theme.secondaryText, fontSize: 13, marginBottom: 10 }}>
                             Adjust how strongly these traits manifest.
                         </Text>
                         <Slider
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
     saveBtnText: {
-        color: '#FFF',
+        color: '#0B1220',
         fontSize: 18,
         fontWeight: 'bold',
     },

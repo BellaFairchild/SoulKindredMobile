@@ -108,8 +108,9 @@ export default function BurnScreen() {
             <QuantumHeader
                 center="Burn Your Worries"
                 left={
-                    <Pressable onPress={() => router.back()} style={{ padding: 8 }}>
-                        <Ionicons name="chevron-back" size={24} color="#FFF" />
+                    <Pressable onPress={() => router.back()} style={{ padding: 10 }} hitSlop={8}>
+                        {/* The header is white in light mode, so the arrow must be dark there */}
+                        <Ionicons name="chevron-back" size={24} color={isLight ? theme.neutralDark : '#FFF'} />
                     </Pressable>
                 }
             />
@@ -121,7 +122,7 @@ export default function BurnScreen() {
                         <TextInput
                             style={[styles.textArea, { color: '#FFF' }]}
                             placeholder="Write what burdens you..."
-                            placeholderTextColor="rgba(255,255,255,0.4)"
+                            placeholderTextColor="rgba(255,255,255,0.6)"
                             multiline
                             value={text}
                             onChangeText={setText}

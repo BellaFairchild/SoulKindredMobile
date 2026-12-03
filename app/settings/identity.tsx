@@ -39,12 +39,12 @@ export default function IdentitySettingsScreen() {
             style={[
                 styles.chip,
                 {
-                    backgroundColor: selected ? theme.primary : 'rgba(255,255,255,0.05)',
-                    borderColor: selected ? theme.primary : 'rgba(255,255,255,0.1)'
+                    backgroundColor: selected ? theme.primary : (isLight ? '#FFFFFF' : 'rgba(255,255,255,0.05)'),
+                    borderColor: selected ? theme.primary : (isLight ? 'rgba(15,23,42,0.15)' : 'rgba(255,255,255,0.1)')
                 }
             ]}
         >
-            <Text style={{ color: selected ? '#FFF' : theme.text, fontWeight: '600' }}>{label}</Text>
+            <Text style={{ color: selected ? '#0B1220' : theme.text, fontWeight: '600' }}>{label}</Text>
         </TouchableOpacity>
     );
 
@@ -63,23 +63,23 @@ export default function IdentitySettingsScreen() {
                 <Text style={[styles.title, { color: theme.text }]}>Companion Identity</Text>
             </View>
 
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}>
 
                 {/* Name Input */}
                 <View style={styles.section}>
-                    <Text style={[styles.label, { color: theme.secondary }]}>NAME</Text>
+                    <Text style={[styles.label, { color: theme.secondaryText }]}>NAME</Text>
                     <TextInput
                         style={[styles.input, { color: theme.text, backgroundColor: isLight ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.05)' }]}
                         value={name}
                         onChangeText={setName}
                         placeholder="e.g. Athena"
-                        placeholderTextColor={theme.secondary}
+                        placeholderTextColor={theme.secondaryText}
                     />
                 </View>
 
                 {/* Age Selection */}
                 <View style={styles.section}>
-                    <Text style={[styles.label, { color: theme.secondary }]}>AGE RANGE</Text>
+                    <Text style={[styles.label, { color: theme.secondaryText }]}>AGE RANGE</Text>
                     <View style={styles.chipContainer}>
                         {AGE_OPTIONS.map((opt) => (
                             <SelectableChip
@@ -94,7 +94,7 @@ export default function IdentitySettingsScreen() {
 
                 {/* Gender Selection */}
                 <View style={styles.section}>
-                    <Text style={[styles.label, { color: theme.secondary }]}>GENDER IDENTITY</Text>
+                    <Text style={[styles.label, { color: theme.secondaryText }]}>GENDER IDENTITY</Text>
                     <View style={styles.chipContainer}>
                         {GENDER_OPTIONS.map((opt) => (
                             <SelectableChip
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
     saveBtnText: {
-        color: '#FFF',
+        color: '#0B1220',
         fontSize: 18,
         fontWeight: 'bold',
     },

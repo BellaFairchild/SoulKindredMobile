@@ -16,7 +16,7 @@ export default function ChatBubble({ message, isUser = false, avatar }: Props) {
 
   // Specific colors and styles from mockup
   const userBg = theme.mode === 'light' ? "#5EDDFF" : theme.primary;
-  const aiBg = "#9F56FF"; // Mockup purple
+  const aiBg = "#7C3AED"; // Mockup purple, a little deeper so white text is easy to read
 
   const textColor = isUser ? "#0F172A" : "#FFFFFF";
 

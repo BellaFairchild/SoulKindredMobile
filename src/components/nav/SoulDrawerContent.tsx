@@ -55,7 +55,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
         />
         <View style={styles.headerTextCol}>
           <Text style={[styles.appName, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.h1 }]}>Soul Kindred</Text>
-          <Text style={[styles.tagline, { color: isLight ? 'rgba(30, 41, 59, 0.5)' : '#94a3b8', fontFamily: theme.typography.main }]}>Calm, Caring, Connection</Text>
+          <Text style={[styles.tagline, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : '#94a3b8', fontFamily: theme.typography.main }]}>Calm, Caring, Connection</Text>
         </View>
       </View>
 
@@ -118,7 +118,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
           ]}
         >
           <Ionicons name={user ? "log-out-outline" : "log-in-outline"} size={20} color={theme.secondary} />
-          <Text style={[styles.authText, { color: theme.secondary, fontFamily: theme.typography.button }]}>
+          <Text style={[styles.authText, { color: theme.secondaryText, fontFamily: theme.typography.button }]}>
             {user ? 'Log Out' : 'Log In'}
           </Text>
         </Pressable>
@@ -158,7 +158,8 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 22,
     fontWeight: '900',
-    letterSpacing: 2,
+    letterSpacing: 1,
+    textAlign: "center",
     marginBottom: 4,
   },
   tagline: {

@@ -121,10 +121,10 @@ export default function VaultScreen() {
                   <Text style={{ color: isLight ? theme.neutralDark : '#FFF', fontSize: 16, fontWeight: '800', marginBottom: 8 }}>
                     Unlock Your Full History
                   </Text>
-                  <Text style={{ color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)', textAlign: 'center', marginBottom: 16 }}>
+                  <Text style={{ color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.6)', textAlign: 'center', marginBottom: 16 }}>
                     Upgrade to Soul Kindred Premium to access your entire vault and cloud backup.
                   </Text>
-                  <Text style={{ color: theme.primary, fontWeight: '700' }}>VIEW PLANS</Text>
+                  <Text style={{ color: theme.primaryText, fontWeight: '700' }}>VIEW PLANS</Text>
                 </GlowCard>
               </Pressable>
             )}
@@ -168,7 +168,7 @@ function VaultCard({ item, theme, isLight }: { item: VaultItem, theme: any, isLi
       <GlowCard isLight={isLight} style={{ padding: 16, marginBottom: 0 }}>
         {/* Header: Date & Mood */}
         <View style={styles.cardHeader}>
-          <Text style={[styles.dateLabel, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', fontFamily: theme.typography.h3 }]}>
+          <Text style={[styles.dateLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>
             {formatDate(item.date)}
           </Text>
           {item.mood && (
@@ -195,7 +195,7 @@ function VaultCard({ item, theme, isLight }: { item: VaultItem, theme: any, isLi
         {item.content && (
           <Text
             numberOfLines={4}
-            style={[styles.cardBody, { color: isLight ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.main }]}
+            style={[styles.cardBody, { color: isLight ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.main }]}
           >
             {item.content}
           </Text>
@@ -205,7 +205,7 @@ function VaultCard({ item, theme, isLight }: { item: VaultItem, theme: any, isLi
         {item.tags && item.tags.length > 0 && (
           <View style={styles.tagsRow}>
             {item.tags.slice(0, 2).map((tag, i) => (
-              <Text key={i} style={[styles.hashTag, { color: theme.secondary }]}>{tag}</Text>
+              <Text key={i} style={[styles.hashTag, { color: theme.secondaryText }]}>{tag}</Text>
             ))}
           </View>
         )}
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   dateLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   moodText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   hashTag: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     opacity: 0.8,
   }

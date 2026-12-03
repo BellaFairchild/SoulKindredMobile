@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    color: 'rgba(255,255,255,0.4)',
+    color: 'rgba(255,255,255,0.7)',
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 1.5,

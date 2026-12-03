@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -179,6 +179,9 @@ export default function ChatScreen() {
   };
 
   const isLight = theme.mode === 'light';
+  // Shorter phones get a smaller welcome so it doesn't slide under the message bar.
+  const { height: screenHeight } = useWindowDimensions();
+  const compact = screenHeight < 700;
 
   return (
     <KeyboardAvoidingView
@@ -207,14 +210,14 @@ export default function ChatScreen() {
       {/* Messages or Empty State */}
       {messages.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isLight ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.05)' }]}>
+          <View style={[styles.emptyIconCircle, compact && styles.emptyIconCircleCompact, { backgroundColor: isLight ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.05)' }]}>
             <Ionicons name="sparkles" size={48} color={theme.primary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>Soul Kindred</Text>
-          <Text style={[styles.emptySubtitle, { color: theme.secondary }]}>
+          <Text style={[styles.emptyTitle, compact && styles.emptyTitleCompact, { color: theme.text }]}>Soul Kindred</Text>
+          <Text style={[styles.emptySubtitle, compact && styles.emptySubtitleCompact, { color: theme.secondaryText }, isLight && styles.lightGlow]}>
             I'm here to listen, support, and grow with you.
           </Text>
-          <Text style={[styles.emptyTip, { color: theme.secondary }]}>
+          <Text style={[styles.emptyTip, compact && styles.emptyTipCompact, { color: theme.secondaryText }, isLight && styles.lightGlow]}>
             Say "Hello" or tap the microphone to start.
           </Text>
         </View>
@@ -238,7 +241,7 @@ export default function ChatScreen() {
       {isLoading && messages.length > 0 && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={[styles.loadingText, { color: theme.secondary }]}>Thinking...</Text>
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Thinking...</Text>
         </View>
       )}
 
@@ -261,8 +264,8 @@ export default function ChatScreen() {
         {VOICE_ENABLED && !isPremium && (
           <View style={{ marginBottom: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ fontSize: 10, color: theme.secondary, fontWeight: '700', letterSpacing: 1 }}>VOICE ENERGY</Text>
-              <Text style={{ fontSize: 10, color: theme.secondary }}>{Math.round(energy)}%</Text>
+              <Text style={{ fontSize: 12, color: theme.secondaryText, fontWeight: '700', letterSpacing: 1 }}>VOICE ENERGY</Text>
+              <Text style={{ fontSize: 12, color: theme.secondaryText }}>{Math.round(energy)}%</Text>
             </View>
             <View style={{ height: 4, backgroundColor: isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)', borderRadius: 2, overflow: 'hidden' }}>
               <View style={{
@@ -295,6 +298,7 @@ export default function ChatScreen() {
           {/* Share Image Button */}
           <Pressable
             onPress={handlePickImage}
+            hitSlop={10}
             style={[styles.iconBtn, { marginRight: 8 }]}
           >
             <Ionicons name="images-outline" size={24} color={theme.secondary} />
@@ -303,6 +307,7 @@ export default function ChatScreen() {
           {/* Scene Selector Button (New) */}
           <Pressable
             onPress={() => setSceneSelectorVisible(true)}
+            hitSlop={10}
             style={[styles.iconBtn, { marginRight: 8 }]}
           >
             <Ionicons name="earth" size={24} color={theme.secondary} />
@@ -314,7 +319,7 @@ export default function ChatScreen() {
               color: theme.text,
             }]}
             placeholder={isRecording ? "Listening..." : "Type a message..."}
-            placeholderTextColor={theme.secondary}
+            placeholderTextColor={theme.secondaryText}
             value={inputText}
             onChangeText={setInputText}
             editable={!isRecording}
@@ -350,7 +355,7 @@ export default function ChatScreen() {
                     StyleSheet.absoluteFill,
                     {
                       backgroundColor: '#a855f7', // Purple-500
-                      borderRadius: 20,
+                      borderRadius: 22,
                       zIndex: -1,
                     },
                     animatedPulseStyle
@@ -366,7 +371,7 @@ export default function ChatScreen() {
                     {
                       borderColor: '#d8b4fe', // Purple-300
                       borderWidth: 2,
-                      borderRadius: 20,
+                      borderRadius: 22,
                       zIndex: -2,
                       transform: [{ scale: 1.2 }] // Static slightly larger ring
                     }
@@ -402,7 +407,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { flex: 1 },
   loadingContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10 },
-  loadingText: { fontSize: 12 },
+  loadingText: { fontSize: 14 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -412,14 +417,15 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     height: 44,
     borderRadius: 22,
     paddingHorizontal: 16,
     fontSize: 16,
     marginRight: 10,
   },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  micBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  micBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { padding: 4 },
 
   // Empty State Styles
@@ -428,7 +434,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-    minHeight: 300,
+    minHeight: 240,
   },
   emptyIconCircle: {
     width: 80,
@@ -452,7 +458,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 32,
     marginBottom: 24,
-    opacity: 0.8,
     textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
@@ -460,10 +465,19 @@ const styles = StyleSheet.create({
   emptyTip: {
     fontSize: 20,
     textAlign: 'center',
-    opacity: 0.5,
+    lineHeight: 26,
     fontStyle: 'italic',
     textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
-  }
+  },
+  emptyIconCircleCompact: { width: 64, height: 64, borderRadius: 32, marginBottom: 16 },
+  emptyTitleCompact: { fontSize: 32 },
+  emptySubtitleCompact: { fontSize: 19, lineHeight: 26, marginBottom: 16 },
+  emptyTipCompact: { fontSize: 16, lineHeight: 22 },
+  // On light backgrounds a soft white glow reads better than a dark shadow.
+  lightGlow: {
+    textShadowColor: 'rgba(255, 255, 255, 0.9)',
+    textShadowRadius: 6,
+  },
 });

@@ -151,11 +151,11 @@ export default function JournalScreen() {
 
         {/* Hero Greeting */}
         <View style={styles.hero}>
-          <Text style={[styles.dateText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.h3 }]}>{today}</Text>
+          <Text style={[styles.dateText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{today}</Text>
           <Text style={[styles.greetingText, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
             {greeting}, {displayName === 'You' ? 'Soul' : displayName}
           </Text>
-          <Text style={[styles.quoteText, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', fontFamily: theme.typography.main }]}>
+          <Text style={[styles.quoteText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.main }]}>
             "Growth begins when we start to check in with ourselves."
           </Text>
         </View>
@@ -165,7 +165,7 @@ export default function JournalScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h2 }]}>How are you feeling?</Text>
             <View style={[styles.streakBadge, { borderColor: `${theme.secondary}40` }]}>
-              <Text style={[styles.streakText, { color: theme.secondary, fontFamily: theme.typography.h3 }]}>Streak: {streak} Days 🔥</Text>
+              <Text style={[styles.streakText, { color: theme.secondaryText, fontFamily: theme.typography.h3 }]}>Streak: {streak} Days 🔥</Text>
             </View>
           </View>
           <View style={styles.moodRow}>
@@ -181,7 +181,7 @@ export default function JournalScreen() {
               </Pressable>
             ))}
           </View>
-          <Text style={[styles.subHint, { color: isLight ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255,255,255,0.2)' }]}>Select an emoji to log your mood</Text>
+          <Text style={[styles.subHint, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : 'rgba(255,255,255,0.7)' }]}>Select an emoji to log your mood</Text>
         </View>
 
         {/* Insight Card */}
@@ -195,7 +195,7 @@ export default function JournalScreen() {
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.insightLabel, { color: theme.accent, fontFamily: theme.typography.h3 }]}>Soul Kindred Remembers:</Text>
+              <Text style={[styles.insightLabel, { color: theme.accentText, fontFamily: theme.typography.h3 }]}>Soul Kindred Remembers:</Text>
               <Text style={[styles.insightContent, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.main }]}>
                 "Yesterday you mentioned feeling anxious about the presentation. Since you're feeling better today, did it go well?"
               </Text>
@@ -208,7 +208,7 @@ export default function JournalScreen() {
           <GlowCard isLight={isLight}>
             <View style={styles.cardHeader}>
               <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', marginBottom: 4, fontFamily: theme.typography.h2 }]}>Today's Reflection</Text>
-              <Text style={[styles.sectionSub, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', fontFamily: theme.typography.main }]}>
+              <Text style={[styles.sectionSub, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.main }]}>
                 What was the most meaningful part of your day?
               </Text>
             </View>
@@ -217,7 +217,7 @@ export default function JournalScreen() {
               <TextInput
                 style={[styles.reflectionInput, { color: isLight ? '#1A202C' : '#FFFFFF', padding: 16, fontFamily: theme.typography.main }]}
                 placeholder="Start writing here..."
-                placeholderTextColor={isLight ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.3)"}
+                placeholderTextColor={isLight ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.55)"}
                 multiline
                 value={reflection}
                 onChangeText={setReflection}
@@ -247,7 +247,7 @@ export default function JournalScreen() {
                 <Tag label="#Family" isLight={isLight} />
                 <Tag label="#Anxiety" isLight={isLight} />
                 <Pressable style={[styles.addTag, { borderColor: isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)' }]}>
-                  <Text style={[styles.addTagText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)' }]}>+ Add Tag</Text>
+                  <Text style={[styles.addTagText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>+ Add Tag</Text>
                 </Pressable>
               </View>
             </View>
@@ -263,12 +263,12 @@ export default function JournalScreen() {
           <View style={styles.gratitudeList}>
             {[1, 2, 3].map((num, i) => (
               <View key={num} style={[styles.gratitudeItem, { backgroundColor: isLight ? `${theme.accent}15` : 'rgba(139, 92, 246, 0.1)' }]}>
-                <Text style={[styles.gratitudeNum, { color: isLight ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)', fontFamily: theme.typography.h3 }]}>{num}.</Text>
+                <Text style={[styles.gratitudeNum, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{num}.</Text>
                 <View style={[styles.gratitudeInputWrap, { backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.05)' }]}>
                   <TextInput
                     style={[styles.gratitudeInput, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.main }]}
                     placeholder="I am grateful for..."
-                    placeholderTextColor={isLight ? "rgba(0,0,0,0.3)" : "rgba(255,255,255,0.3)"}
+                    placeholderTextColor={isLight ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.55)"}
                     value={gratitudes[i]}
                     onChangeText={(val) => {
                       const newG = [...gratitudes];
@@ -287,15 +287,15 @@ export default function JournalScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h2 }]}>Emotional Rhythm</Text>
             <Pressable>
-              <Text style={[styles.viewReport, { color: theme.primary, fontFamily: theme.typography.main }]}>View Full Report</Text>
+              <Text style={[styles.viewReport, { color: theme.primaryText, fontFamily: theme.typography.main }]}>View Full Report</Text>
             </Pressable>
           </View>
           <GlowCard isLight={isLight}>
             <View style={styles.chartContentInner}>
               <View style={styles.yAxisLabels}>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)' }]}>High</Text>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)' }]}>Med</Text>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)' }]}>Low</Text>
+                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>High</Text>
+                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Med</Text>
+                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Low</Text>
               </View>
               <View style={styles.chartArea}>
                 <Svg height="80" width={width - 120}>
@@ -310,7 +310,7 @@ export default function JournalScreen() {
                 </Svg>
                 <View style={styles.xAxisLabels}>
                   {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, idx) => (
-                    <Text key={`${d}-${idx}`} style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.2)' }]}>{d}</Text>
+                    <Text key={`${d}-${idx}`} style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>{d}</Text>
                   ))}
                 </View>
               </View>
@@ -341,7 +341,7 @@ function Tag({ label, isLight }: { label: string; isLight: boolean }) {
   const { theme } = useTheme() as any;
   return (
     <View style={[styles.tag, { backgroundColor: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)' }]}>
-      <Text style={[styles.tagText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.h3 }]}>{label}</Text>
+      <Text style={[styles.tagText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
     </View>
   );
 }
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   streakText: {
     color: '#22C55E',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   moodRow: {
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   addTagText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   sideBtn: {
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   chartAxisText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
   },
   chartArea: {

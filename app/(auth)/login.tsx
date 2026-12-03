@@ -87,7 +87,7 @@ export default function LoginScreen() {
                                 <TextInput
                                     style={styles.input}
                                     placeholder="hello@soulkindred.com"
-                                    placeholderTextColor="#CBD5E1"
+                                    placeholderTextColor="#64748B"
                                     value={email}
                                     onChangeText={setEmail}
                                     autoCapitalize="none"
@@ -104,7 +104,7 @@ export default function LoginScreen() {
                                 <TextInput
                                     style={styles.input}
                                     placeholder="Enter your password"
-                                    placeholderTextColor="#CBD5E1"
+                                    placeholderTextColor="#64748B"
                                     value={password}
                                     onChangeText={setPassword}
                                     secureTextEntry
@@ -148,7 +148,7 @@ export default function LoginScreen() {
                         {/* Sign Up Link */}
                         <View style={styles.signupContainer}>
                             <Text style={styles.signupText}>Don't have an account? </Text>
-                            <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
+                            <TouchableOpacity onPress={() => router.push('/(auth)/signup')} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
                                 <Text style={styles.signupLink}>Sign Up</Text>
                             </TouchableOpacity>
                         </View>
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     },
     dividerText: {
         marginHorizontal: 16,
-        color: '#94A3B8',
+        color: '#64748B',
         fontSize: 14,
     },
     googleButton: {
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
     signupLink: {
-        color: '#8B5CF6',
+        color: '#7C3AED',
         fontSize: 14,
         fontWeight: '700',
     },

@@ -1,6 +1,7 @@
 import { devLog } from '../src/lib/log';
 import React from "react";
-import { View, Text, Pressable, StyleSheet, Dimensions } from "react-native";
+import { View, Text, Pressable, StyleSheet, Dimensions, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,6 +20,7 @@ export default function Tools() {
     const { isPremium } = useSubscription();
     const { showOverlay } = useOverlay();
     const isLight = theme.mode === "light";
+    const insets = useSafeAreaInsets();
 
     const toolInfo = {
         breathe: {
@@ -63,16 +65,18 @@ export default function Tools() {
                 style={StyleSheet.absoluteFill}
             />
 
-            <View style={styles.header}>
+            {/* Header sits below the notch / status bar on every phone */}
+            <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
                 <Pressable onPress={() => router.back()} style={styles.closeBtn}>
                     <BlurView intensity={isLight ? 40 : 30} style={[styles.blurCircle, { backgroundColor: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.1)' }]} tint={isLight ? "light" : "dark"}>
                         <Ionicons name="close" size={24} color={isLight ? theme.neutralDark : "#fff"} />
                     </BlurView>
                 </Pressable>
-                <Text style={[styles.typeLabel, { color: isLight ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.4)', fontFamily: theme.typography.h3 }]}>SOUL TOOLBOX</Text>
+                <Text style={[styles.typeLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>SOUL TOOLBOX</Text>
             </View>
 
-            <View style={styles.content}>
+            {/* Scrolls on short phones so the Start button is never cut off */}
+            <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} showsVerticalScrollIndicator={false}>
                 <View style={[styles.iconContainer, { shadowColor: current.colors[0] }]}>
                     <LinearGradient colors={current.colors} style={styles.iconGradient}>
                         <Ionicons name={current.icon as any} size={60} color="#fff" />
@@ -80,7 +84,7 @@ export default function Tools() {
                 </View>
 
                 <Text style={[styles.title, { color: isLight ? theme.neutralDark : "#fff", fontFamily: theme.typography.h1 }]}>{current.title}</Text>
-                <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)', fontFamily: theme.typography.h2 }]}>{current.subtitle}</Text>
+                <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.6)', fontFamily: theme.typography.h2 }]}>{current.subtitle}</Text>
 
                 <BlurView intensity={isLight ? 50 : 20} style={[styles.infoCard, { backgroundColor: isLight ? '#FFFFFF80' : 'rgba(255,100,251,0.05)', borderColor: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.1)' }]} tint={isLight ? "light" : "dark"}>
                     <Ionicons name="information-circle-outline" size={20} color={isLight ? theme.accent : "#5ED5FF"} />
@@ -111,7 +115,7 @@ export default function Tools() {
                         </Text>
                     </LinearGradient>
                 </Pressable>
-            </View>
+            </ScrollView>
         </View>
     );
 }
@@ -146,11 +150,11 @@ const styles = StyleSheet.create({
         letterSpacing: 3,
     },
     content: {
-        flex: 1,
+        flexGrow: 1,
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: 40,
-        paddingBottom: 60,
+        paddingHorizontal: 32,
+        paddingTop: 24,
     },
     iconContainer: {
         width: 120,

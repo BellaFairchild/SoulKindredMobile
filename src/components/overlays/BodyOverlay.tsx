@@ -88,7 +88,7 @@ export default function BodyOverlay() {
             exiting={FadeOutDown.duration(400)}
             style={styles.stepContainer}
           >
-            <Text style={[styles.stepCounter, { color: theme.secondary }]}>ZONE {currentStepIndex + 1} / {STEPS.length}</Text>
+            <Text style={[styles.stepCounter, { color: theme.secondaryText }]}>ZONE {currentStepIndex + 1} / {STEPS.length}</Text>
 
             <Animated.View style={[styles.focusCircle, animatedCircleStyle]}>
               <Ionicons name={activeStep.icon as any} size={80} color={theme.primary} />
@@ -112,7 +112,7 @@ export default function BodyOverlay() {
           <Animated.View entering={FadeIn.duration(600)} style={styles.finishContainer}>
             <Ionicons name="leaf" size={80} color={theme.primary} />
             <Text style={[styles.finishTitle, { color: theme.neutralDark }]}>Body Scan Complete</Text>
-            <Text style={[styles.finishSub, { color: theme.secondary }]}>Carry this awareness with you.</Text>
+            <Text style={[styles.finishSub, { color: theme.secondaryText }]}>Carry this awareness with you.</Text>
 
             <View style={styles.finishActions}>
               <Pressable onPress={handleRestart} style={[styles.secondaryBtn, { borderColor: theme.neutralDark }]}>

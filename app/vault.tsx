@@ -20,7 +20,7 @@ export default function VaultScreen() {
   return (
     <ScrollView contentContainerStyle={[styles.container, { backgroundColor: theme.appBackground }]}>
       <Text style={[styles.title, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>Vault</Text>
-      <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.6)', fontFamily: theme.typography.main }]}>Progress, reflections, and entitlements.</Text>
+      <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.6)', fontFamily: theme.typography.main }]}>Progress, reflections, and entitlements.</Text>
 
       <View style={[styles.card, { backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.05)', borderColor: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.1)' }]}>
         <Text style={[styles.cardTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>Streak</Text>
