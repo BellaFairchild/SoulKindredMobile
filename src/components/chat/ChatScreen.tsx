@@ -92,6 +92,7 @@ export default function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [isHandsFree, setIsHandsFree] = useState(false);
   const [sceneSelectorVisible, setSceneSelectorVisible] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const currentSceneId = useAppStore(state => state.currentSceneId);
 
@@ -180,8 +181,11 @@ export default function ChatScreen() {
 
   const isLight = theme.mode === 'light';
   // Shorter phones get a smaller welcome so it doesn't slide under the message bar.
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
   const compact = screenHeight < 700;
+  // On phones the three tool icons steal space from the message box, so they
+  // collapse into one + button. Tablets keep the icons in the row.
+  const compactComposer = screenWidth < 420;
 
   return (
     <KeyboardAvoidingView
@@ -277,41 +281,94 @@ export default function ChatScreen() {
           </View>
         )}
 
+        {compactComposer && toolsOpen && (
+          <View style={styles.toolsRow}>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Voice chat"
+            >
+              <Ionicons name={isHandsFree ? "infinite" : "headset-outline"} size={22} color={isHandsFree ? theme.primary : theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Voice</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                handlePickImage();
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Share a photo"
+            >
+              <Ionicons name="images-outline" size={22} color={theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Photo</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                setSceneSelectorVisible(true);
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Choose a scene"
+            >
+              <Ionicons name="earth" size={22} color={theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Scene</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
 
-          {/* Hands Free Toggle (Premium Check REMOVED for Testing) */}
-          <Pressable
-            hitSlop={10} // Easier to tap
-            onPress={() => {
-              // Voice is switched off for the first beta.
-              Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
-            }}
-            style={[styles.iconBtn, { marginRight: 8, opacity: isHandsFree ? 1 : 0.6 }]}
-          >
-            <Ionicons
-              name={isHandsFree ? "infinite" : "headset-outline"}
-              size={24}
-              color={isHandsFree ? theme.primary : theme.secondary}
-            />
-          </Pressable>
+          {compactComposer ? (
+            <Pressable
+              hitSlop={10}
+              onPress={() => setToolsOpen((open) => !open)}
+              style={[styles.iconBtn, { marginRight: 8 }]}
+              accessibilityLabel={toolsOpen ? "Hide extra chat tools" : "More chat tools"}
+            >
+              <Ionicons name={toolsOpen ? "close" : "add"} size={28} color={theme.secondary} />
+            </Pressable>
+          ) : (
+            <>
+              {/* Hands Free Toggle (Premium Check REMOVED for Testing) */}
+              <Pressable
+                hitSlop={10}
+                onPress={() => {
+                  Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
+                }}
+                style={[styles.iconBtn, { marginRight: 8, opacity: isHandsFree ? 1 : 0.6 }]}
+              >
+                <Ionicons
+                  name={isHandsFree ? "infinite" : "headset-outline"}
+                  size={24}
+                  color={isHandsFree ? theme.primary : theme.secondary}
+                />
+              </Pressable>
 
-          {/* Share Image Button */}
-          <Pressable
-            onPress={handlePickImage}
-            hitSlop={10}
-            style={[styles.iconBtn, { marginRight: 8 }]}
-          >
-            <Ionicons name="images-outline" size={24} color={theme.secondary} />
-          </Pressable>
+              {/* Share Image Button */}
+              <Pressable
+                onPress={handlePickImage}
+                hitSlop={10}
+                style={[styles.iconBtn, { marginRight: 8 }]}
+              >
+                <Ionicons name="images-outline" size={24} color={theme.secondary} />
+              </Pressable>
 
-          {/* Scene Selector Button (New) */}
-          <Pressable
-            onPress={() => setSceneSelectorVisible(true)}
-            hitSlop={10}
-            style={[styles.iconBtn, { marginRight: 8 }]}
-          >
-            <Ionicons name="earth" size={24} color={theme.secondary} />
-          </Pressable>
+              {/* Scene Selector Button (New) */}
+              <Pressable
+                onPress={() => setSceneSelectorVisible(true)}
+                hitSlop={10}
+                style={[styles.iconBtn, { marginRight: 8 }]}
+              >
+                <Ionicons name="earth" size={24} color={theme.secondary} />
+              </Pressable>
+            </>
+          )}
 
           <TextInput
             style={[styles.input, {
@@ -426,7 +483,27 @@ const styles = StyleSheet.create({
   },
   sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   micBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { padding: 4 },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  toolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolChip: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  toolChipLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
 
   // Empty State Styles
   emptyContainer: {

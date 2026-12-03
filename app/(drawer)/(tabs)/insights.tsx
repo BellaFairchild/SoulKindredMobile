@@ -12,7 +12,7 @@ import { useTheme } from '@/context/AppTheme';
 import { GlowCard } from '@/components/tools/GlowCard';
 import { useStreak } from '@/state/selectors';
 import { useOverlay } from '@/context/OverlayContext';
-import { TAB_BAR_HEIGHT, TAB_BAR_BOTTOM_MARGIN } from '@/constants/layout';
+import { tabBarScrollPadding } from '@/constants/layout';
 
 const { width } = Dimensions.get('window');
 
@@ -112,7 +112,7 @@ export default function InsightsScreen() {
             <ScrollView
                 contentContainerStyle={[
                     styles.scrollContent,
-                    { paddingTop: 120, paddingBottom: TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_MARGIN + insets.bottom + 60 } // room for the raised center button
+                    { paddingTop: 120, paddingBottom: tabBarScrollPadding(insets.bottom) }
                 ]}
                 showsVerticalScrollIndicator={false}
             >

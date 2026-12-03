@@ -22,7 +22,7 @@ import { useTheme } from '@/context/AppTheme';
 import { useSoulKindred } from '@/state/useSoulKindred';
 import { useStreak } from '@/state/selectors';
 import { useAppStore } from '@/state/store';
-import { TAB_BAR_HEIGHT, TAB_BAR_BOTTOM_MARGIN } from '@/constants/layout';
+import { tabBarScrollPadding } from '@/constants/layout';
 import { GlowCard } from '@/components/tools/GlowCard';
 import { AffirmationTicker } from '@/components/tools/AffirmationTicker';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
@@ -142,7 +142,7 @@ export default function JournalScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: 130, paddingBottom: TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_MARGIN + insets.bottom + 40 }
+          { paddingTop: 130, paddingBottom: tabBarScrollPadding(insets.bottom) }
         ]}
         showsVerticalScrollIndicator={false}
       >

@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
 import { DrawerNavigationProp } from "@react-navigation/drawer";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tabBarScrollPadding } from "@/constants/layout";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSoulKindred } from "@/state/useSoulKindred";
@@ -123,7 +124,7 @@ export default function Home() {
       </View>
 
       {/* Bottom Interface Area */}
-      <View style={[styles.bottomArea, { paddingBottom: insets.bottom + 160 }]}>
+      <View style={[styles.bottomArea, { paddingBottom: tabBarScrollPadding(insets.bottom) }]}>
         <View style={styles.actionRow}>
           <Pressable
             onPress={() => router.push("/chat")}
