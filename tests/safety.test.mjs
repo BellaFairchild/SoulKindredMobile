@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { detectSafetyConcern, prepareModelMessages } from "../convex/lib/safety.ts";
-import { isUnder18AgeRange } from "../src/constants/age.ts";
+import { ageGateMessage, isUnder18AgeRange } from "../src/constants/age.ts";
 import { isLocalSafetyNoteHidden, serverReplyAlreadyVisible } from "../src/lib/localSafetyNotes.ts";
 
 describe("detectSafetyConcern", () => {
@@ -155,5 +155,30 @@ describe("isUnder18AgeRange", () => {
         assert.equal(isUnder18AgeRange("older"), false);
         assert.equal(isUnder18AgeRange(null), false);
         assert.equal(isUnder18AgeRange(""), false);
+    });
+});
+
+describe("ageGateMessage", () => {
+    it("requires a checked 18 or older box before an adult range can continue", () => {
+        assert.equal(ageGateMessage("18-30", true), null);
+        assert.equal(ageGateMessage("older", true), null);
+        assert.match(ageGateMessage("18-30", false), /I am 18 or older/);
+        assert.match(ageGateMessage("30-40", false), /I am 18 or older/);
+    });
+
+    it("asks for both the range and the checkbox when neither is done", () => {
+        const message = ageGateMessage(null, false);
+        assert.match(message, /age range/);
+        assert.match(message, /I am 18 or older/);
+    });
+
+    it("asks for an age range when the box is checked but no range is chosen", () => {
+        assert.match(ageGateMessage(null, true), /age range/);
+        assert.equal(/I am 18 or older/.test(ageGateMessage("", true)), false);
+    });
+
+    it("still blocks under 18 even when the box is checked", () => {
+        assert.match(ageGateMessage("14-18", true), /under 18/);
+        assert.match(ageGateMessage("14-18", false), /under 18/);
     });
 });

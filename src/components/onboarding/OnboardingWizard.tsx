@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, isUnder18AgeRange } from '@/constants/age';
+import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, ADULT_CONFIRM_ERROR, isUnder18AgeRange } from '@/constants/age';
 
 // Steps
 import StepLanguage from './steps/StepLanguage';
@@ -55,6 +55,8 @@ export default function OnboardingWizard({ onComplete }: Props) {
         plan: 'free',
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [adultConfirmed, setAdultConfirmed] = useState(false);
+    const [ageError, setAgeError] = useState<string | null>(null);
 
     const updateData = (updates: Partial<WizardData>) => {
         setData(prev => ({ ...prev, ...updates }));
@@ -67,6 +69,15 @@ export default function OnboardingWizard({ onComplete }: Props) {
             return;
         }
 
+        if (step === 3 && !adultConfirmed) {
+            setAgeError(ADULT_CONFIRM_ERROR);
+            return;
+        }
+
+        if (step === 3) {
+            setAgeError(null);
+        }
+
         if (step === 4) {
             if (data.personality.length < 3) {
                 Alert.alert("Choose 3 Traits", "Please select at least 3 personality traits to continue.");
@@ -76,6 +87,12 @@ export default function OnboardingWizard({ onComplete }: Props) {
 
         if (isUnder18AgeRange(data.ageRange)) {
             Alert.alert(ADULTS_ONLY_TITLE, ADULTS_ONLY_MESSAGE);
+            return;
+        }
+
+        if (step === TOTAL_STEPS && !adultConfirmed) {
+            setAgeError(ADULT_CONFIRM_ERROR);
+            setStep(3);
             return;
         }
 
@@ -108,7 +125,18 @@ export default function OnboardingWizard({ onComplete }: Props) {
             case 2:
                 return <StepGender selected={data.gender} onSelect={g => updateData({ gender: g })} />;
             case 3:
-                return <StepAge selected={data.ageRange} onSelect={a => updateData({ ageRange: a })} />;
+                return (
+                    <StepAge
+                        selected={data.ageRange}
+                        onSelect={a => updateData({ ageRange: a })}
+                        confirmedAdult={adultConfirmed}
+                        onConfirmAdult={(value) => {
+                            setAdultConfirmed(value);
+                            if (value) setAgeError(null);
+                        }}
+                        confirmError={ageError}
+                    />
+                );
             case 4:
                 return (
                     <StepPersonality
@@ -153,6 +181,15 @@ export default function OnboardingWizard({ onComplete }: Props) {
 
             {/* Footer */}
             <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
+                {step === 3 && ageError ? (
+                    <Text
+                        accessibilityRole="alert"
+                        accessibilityLiveRegion="polite"
+                        style={styles.ageError}
+                    >
+                        {ageError}
+                    </Text>
+                ) : null}
                 <Pressable onPress={handleNext} disabled={isSubmitting} style={styles.nextBtn}>
                     <LinearGradient
                         colors={['#5ED5FF', '#F922FF']}
@@ -217,6 +254,14 @@ const styles = StyleSheet.create({
     footer: {
         paddingHorizontal: 24,
         paddingTop: 20,
+    },
+    ageError: {
+        color: '#FEF3C7',
+        fontSize: 15,
+        lineHeight: 22,
+        textAlign: 'center',
+        marginBottom: 12,
+        flexShrink: 1,
     },
     nextBtn: {
         height: 56,

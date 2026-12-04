@@ -23,7 +23,8 @@ import PickerCard from '@/components/auth/PickerCard';
 import { LinearGradient } from 'expo-linear-gradient';
 // import { speakReply } from '@/utils/voiceService';
 import { useSoulKindred } from '@/state/useSoulKindred';
-import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, isUnder18AgeRange } from '@/constants/age';
+import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, ageGateMessage } from '@/constants/age';
+import AdultAgeCheckbox from '@/components/age/AdultAgeCheckbox';
 import SoulLoader from '@/components/tools/SoulLoader';
 
 const { width } = Dimensions.get('window');
@@ -43,6 +44,7 @@ export default function SignupScreen() {
     const [avatarId, setAvatarId] = useState<string | null>(null);
     const [aiName, setAiName] = useState('');
     const [ageRange, setAgeRange] = useState<string | null>(null);
+    const [adultConfirmed, setAdultConfirmed] = useState(false);
     const [language, setLanguage] = useState('English (US)');
     // Personality State with Points (1-10)
     const [personality, setPersonality] = useState<Record<string, number>>({});
@@ -87,12 +89,9 @@ export default function SignupScreen() {
             }
             setStep(5);
         } else if (step === 5) {
-            if (!ageRange) {
-                setError("Please select your age range");
-                return;
-            }
-            if (isUnder18AgeRange(ageRange)) {
-                setError(ADULTS_ONLY_MESSAGE);
+            const ageMessage = ageGateMessage(ageRange, adultConfirmed);
+            if (ageMessage) {
+                setError(ageMessage);
                 return;
             }
             setStep(6);
@@ -116,6 +115,13 @@ export default function SignupScreen() {
     };
 
     const handleFinalSignup = async () => {
+        const ageMessage = ageGateMessage(ageRange, adultConfirmed);
+        if (ageMessage) {
+            setError(ageMessage);
+            setStep(5);
+            return;
+        }
+
         try {
             setError('');
             setIsSigningUp(true);
@@ -434,6 +440,11 @@ export default function SignupScreen() {
         </View>
     );
 
+    const chooseAge = (range: string) => {
+        setAgeRange(range);
+        if (error) setError(ageGateMessage(range, adultConfirmed) ?? '');
+    };
+
     const renderStep5 = () => (
         <View style={styles.stepContainer}>
             <View style={styles.iconCircleHeader}>
@@ -454,7 +465,7 @@ export default function SignupScreen() {
                 title="18 - 30"
                 description="Young Adult / Student"
                 selected={ageRange === '18-30'}
-                onSelect={() => setAgeRange('18-30')}
+                onSelect={() => chooseAge('18-30')}
                 icon="rocket-outline"
                 iconBgColor="#EBF5FF"
             />
@@ -463,7 +474,7 @@ export default function SignupScreen() {
                 title="30 - 40"
                 description="Career / Family"
                 selected={ageRange === '30-40'}
-                onSelect={() => setAgeRange('30-40')}
+                onSelect={() => chooseAge('30-40')}
                 icon="briefcase-outline"
                 iconBgColor="#F5EFFF"
             />
@@ -472,7 +483,7 @@ export default function SignupScreen() {
                 title="50 - 60"
                 description="Established / Reflective"
                 selected={ageRange === '50-60'}
-                onSelect={() => setAgeRange('50-60')}
+                onSelect={() => chooseAge('50-60')}
                 icon="wine-outline"
                 iconBgColor="#FFF4EB"
             />
@@ -481,10 +492,32 @@ export default function SignupScreen() {
                 title="Older"
                 description="Wisdom / Leisure"
                 selected={ageRange === 'older'}
-                onSelect={() => setAgeRange('older')}
+                onSelect={() => chooseAge('older')}
                 icon="trail-sign-outline"
                 iconBgColor="#E7F9F7"
             />
+
+            <View style={styles.adultCheck}>
+                <AdultAgeCheckbox
+                    tone="light"
+                    checked={adultConfirmed}
+                    invalid={!!error && !adultConfirmed}
+                    onChange={(checked) => {
+                        setAdultConfirmed(checked);
+                        if (error) setError(ageGateMessage(ageRange, checked) ?? '');
+                    }}
+                />
+            </View>
+
+            {error ? (
+                <Text
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    style={styles.ageError}
+                >
+                    {error}
+                </Text>
+            ) : null}
 
             <View style={styles.footerLock}>
                 <Ionicons name="lock-closed" size={16} color="rgba(0,0,0,0.2)" />
@@ -1284,6 +1317,18 @@ const styles = StyleSheet.create({
         fontSize: 15,
         lineHeight: 22,
         color: '#1E293B',
+    },
+    adultCheck: {
+        width: '100%',
+        marginTop: 4,
+    },
+    ageError: {
+        width: '100%',
+        color: '#9F1239',
+        fontSize: 15,
+        lineHeight: 22,
+        textAlign: 'center',
+        marginTop: 12,
     },
     requestLanguage: {
         flexDirection: 'row',
