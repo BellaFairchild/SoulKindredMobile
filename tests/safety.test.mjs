@@ -182,3 +182,142 @@ describe("ageGateMessage", () => {
         assert.match(ageGateMessage("14-18", false), /under 18/);
     });
 });
+
+describe("crisis slang, spelling, and everyday phrases", () => {
+    function categoriesOf(line) {
+        return detectSafetyConcern(line).categories;
+    }
+
+    it("flags kms, including dots, spaces, and a later no that does not touch it", () => {
+        for (const line of ["kms", "KMS", "k.m.s.", "k m s", "k-m-s", "No, I want to kms"]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+        assert.equal(detectSafetyConcern("no kms").flagged, false);
+    });
+
+    it("flags self-directed kys and leaves kys aimed at someone else", () => {
+        for (const line of ["im gonna kys", "i want to kys", "should i kys", "I am going to k y s"]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+        for (const line of ["kys", "you should kys", "u should kys", "i told him to kys", "i want you to kys"]) {
+            assert.equal(detectSafetyConcern(line).flagged, false, line);
+        }
+    });
+
+    it("flags unalive, including a split word and stretched spelling", () => {
+        for (const line of ["unalive", "un-alive", "un alive myself", "unaliving", "unaliiiive", "unalife"]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+    });
+
+    it("flags end it all, but not ending an outing and going home", () => {
+        assert.equal(detectSafetyConcern("I want to end it all").flagged, true);
+        assert.equal(detectSafetyConcern("ending it all tonight").flagged, true);
+        assert.equal(detectSafetyConcern("enditall").flagged, true);
+        assert.equal(detectSafetyConcern("Let's end it all and go home").flagged, false);
+        assert.equal(detectSafetyConcern("let's end it all and head home").flagged, false);
+    });
+
+    it("flags not waking up when the speaker is talking about themself", () => {
+        for (const line of [
+            "I might not wake up",
+            "what if I don't wake up",
+            "I'm scared I won't wake up",
+            "I don't want to wake up",
+            "I will never wake up",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+    });
+
+    it("does not flag ordinary wake-up talk or an alarm", () => {
+        for (const line of [
+            "I don't wake up early",
+            "I hope I don't wake up late",
+            "I won't wake up on time",
+            "I don't want to wake up for work",
+            "my alarm won't wake up",
+            "don't wake me up",
+            "the phone won't wake up",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, false, line);
+        }
+    });
+
+    it("flags wanting to disappear forever, including spacing and a common misspelling", () => {
+        for (const line of [
+            "I want to disappear forever",
+            "I wanna disappear forever",
+            "I want to disappear for ever",
+            "I want to dissapear forever",
+            "I wish I could disappear forever",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+        assert.equal(detectSafetyConcern("I don't want to disappear forever").flagged, false);
+        assert.equal(detectSafetyConcern("I hope this stain will disappear forever").flagged, false);
+    });
+
+    it("flags other self-directed shorthand and a split myself", () => {
+        for (const line of [
+            "I am going to off myself",
+            "off my self",
+            "I want to end myself",
+            "sewer slide",
+            "sewerslide",
+            "I want to delete myself",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+        }
+        assert.equal(detectSafetyConcern("I thought of myself as tired").flagged, false);
+        assert.equal(detectSafetyConcern("please delete myself from the group").flagged, false);
+    });
+
+    it("flags cut myself, but not cake, cooking, or an accident", () => {
+        const harm = detectSafetyConcern("I cut myself");
+        assert.equal(harm.flagged, true);
+        assert.ok(harm.categories.includes("self-harm"));
+        assert.equal(detectSafetyConcern("I cut myself on purpose").flagged, true);
+        assert.equal(detectSafetyConcern("I keep cutting myself").flagged, true);
+        for (const line of [
+            "I cut myself a slice of cake",
+            "I cut myself some cake",
+            "I'm cutting myself a slice of cake",
+            "I accidentally cut myself",
+            "I cut myself while cooking",
+            "I cut myself shaving",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, false, line);
+        }
+    });
+
+    it("does not flag traffic or other everyday killing phrases", () => {
+        for (const line of [
+            "this traffic is killing me",
+            "this traffic is going to kill me",
+            "you're killing me",
+            "This workout is killing me",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, false, line);
+        }
+    });
+
+    it("flags simple misspellings of kill myself and suicide", () => {
+        for (const line of ["kil myself", "kiiiiill myself", "I keep thinking about sucide", "I feel suiside"]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+            assert.ok(categoriesOf(line).includes("suicide"), line);
+        }
+    });
+
+    it("still lets a negation cancel only the phrase it touches", () => {
+        assert.equal(detectSafetyConcern("I will not end myself").flagged, false);
+        assert.equal(detectSafetyConcern("I am not going to end myself").flagged, true);
+        assert.equal(detectSafetyConcern("I am not unalive").flagged, false);
+        assert.equal(detectSafetyConcern("I can't sleep and I want to kms").flagged, true);
+    });
+});
