@@ -20,7 +20,7 @@ type Props = {
  */
 export default function AdultAgeCheckbox({ checked, onChange, tone, invalid = false }: Props) {
     const dark = tone === "dark";
-    const help = checked ? "Thank you. You can keep going." : ADULT_CONFIRM_HELP;
+    const help = ADULT_CONFIRM_HELP;
     const hint = invalid
         ? ADULT_CONFIRM_ERROR
         : checked

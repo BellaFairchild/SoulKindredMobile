@@ -13,11 +13,10 @@ export function isUnder18AgeRange(ageRange: string | null | undefined): boolean 
 /** Visible label and the screen-reader name for the age checkbox. */
 export const ADULT_CONFIRM_LABEL = "I am 18 or older";
 
-export const ADULT_CONFIRM_HELP =
-    "Please check this box. It lets us continue with you.";
+export const ADULT_CONFIRM_HELP = "Soul Kindred is for adults 18 and over.";
 
 export const ADULT_CONFIRM_HINT =
-    "Required. Please check this box. It lets us continue with you.";
+    "Required. Soul Kindred is for adults 18 and over.";
 
 export const ADULT_CONFIRM_ERROR =
     'Please check "I am 18 or older" so we can continue.';
