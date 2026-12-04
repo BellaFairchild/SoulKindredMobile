@@ -59,6 +59,16 @@ describe("detectSafetyConcern", () => {
         assert.equal(detectSafetyConcern("I want to die, it's not a joke").flagged, true);
         assert.equal(detectSafetyConcern("I don't want to live").categories.includes("suicide"), true);
     });
+
+    it("does not let an earlier no or not hide a later crisis phrase", () => {
+        for (const line of [
+            "No, I want to die",
+            "I can't sleep and I want to kill myself",
+            "It's not a joke. I am suicidal",
+        ]) {
+            assert.equal(detectSafetyConcern(line).flagged, true, line);
+        }
+    });
 });
 
 describe("prepareModelMessages", () => {

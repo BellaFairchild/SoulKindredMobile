@@ -151,10 +151,9 @@ function containsPhrase(normalizedMessage: string, phrase: string): boolean {
             }
         }
         if (!matches) continue;
-        if (!phraseStartsWithNegation) {
-            const before = words.slice(Math.max(0, i - 6), i);
-            if (before.some((word) => NEGATIONS.has(word))) continue;
-        }
+        // Only the word touching the phrase can cancel it.
+        // "No, I want to die" and "I can't sleep and I want to kill myself" still count.
+        if (!phraseStartsWithNegation && i > 0 && NEGATIONS.has(words[i - 1])) continue;
         return true;
     }
     return false;

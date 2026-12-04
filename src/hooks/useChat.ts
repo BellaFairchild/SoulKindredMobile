@@ -1,5 +1,5 @@
 import { devError, devLog, devWarn } from '../lib/log';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
 import { Id } from '../../convex/_generated/dataModel';
@@ -22,7 +22,9 @@ export function useChat() {
     const [conversationId, setConversationId] = useState<Id<"conversations"> | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     // Shown when we must offer help even if a chat session is not open yet.
-    const [localMessages, setLocalMessages] = useState<Message[]>([]);
+    // serverSafetyCountAtCreate lets a new unsaved note stay visible when an
+    // older saved reply uses the same words.
+    const [localMessages, setLocalMessages] = useState<(Message & { serverSafetyCountAtCreate: number })[]>([]);
 
     // Convex Hooks
     // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
@@ -72,21 +74,27 @@ export function useChat() {
             name: msg.role === 'user' ? 'User' : 'Soul Kindred',
         }
     }));
-    // Drop an on-device help note once the same reply has been saved, and keep
-    // older notes behind newer messages. Newest stays first for the inverted list.
-    const savedSafetyText = new Set(serverMessages.filter((msg) => msg.safety).map((msg) => msg.text));
-    const visibleLocal = localMessages.filter((msg) => !(msg.safety && savedSafetyText.has(msg.text)));
+    // Hide an on-device note only after a new saved help reply arrives.
+    // An older saved reply uses the same words and must not hide a later note.
+    const serverSafetyCount = serverMessages.filter((msg) => msg.safety).length;
+    const serverSafetyCountRef = useRef(serverSafetyCount);
+    serverSafetyCountRef.current = serverSafetyCount;
+    const visibleLocal = localMessages.filter(
+        (msg) => !msg.safety || serverSafetyCount <= msg.serverSafetyCountAtCreate
+    );
     const messages: Message[] = [...visibleLocal, ...serverMessages].sort(
         (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
 
     const showSafetyReply = useCallback(() => {
+        const seen = serverSafetyCountRef.current;
         setLocalMessages((prev) => [
             {
                 _id: `local-safety-${Date.now()}-${Math.random().toString(16).slice(2)}`,
                 text: SAFETY_REPLY,
                 createdAt: new Date(),
                 safety: true,
+                serverSafetyCountAtCreate: seen,
                 user: { _id: 2, name: 'Soul Kindred' },
             },
             ...prev,
