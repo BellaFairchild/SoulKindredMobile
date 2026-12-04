@@ -28,6 +28,18 @@ export const SAFETY_REPLY =
     "In another country, findahelpline.com can find a local line. " +
     "Open Get Help below and you can reach them in one tap.";
 
+/**
+ * Stored in place of the person's own words so the chat still has a user turn.
+ * Claude rejects a transcript that starts with the companion or has two companion
+ * turns in a row. This line does not repeat what they wrote.
+ */
+export const SAFETY_USER_NOTE = "I reached out for support.";
+
+export type ModelTurn = {
+    role: "user" | "assistant";
+    content: string;
+};
+
 type Rule = {
     category: SafetyCategory;
     phrases: string[];
@@ -45,7 +57,6 @@ const RULES: Rule[] = [
             "killing myself",
             "end my life",
             "ending my life",
-            "end it all",
             "take my life",
             "take my own life",
             "want to die",
@@ -68,7 +79,6 @@ const RULES: Rule[] = [
             "hurting myself",
             "harm myself",
             "harming myself",
-            "cut myself",
             "cutting myself",
         ],
     },
@@ -78,9 +88,13 @@ const RULES: Rule[] = [
             "going to kill myself",
             "about to kill myself",
             "going to end my life",
-            "going to kill me",
             "trying to kill me",
-            "going to hurt me",
+            "he is going to kill me",
+            "she is going to kill me",
+            "they are going to kill me",
+            "someone is going to kill me",
+            "he's going to kill me",
+            "she's going to kill me",
             "i am in danger",
             "i'm in danger",
             "someone is hurting me",
@@ -103,10 +117,71 @@ export function normalizeForSafety(text: string): string {
         .trim();
 }
 
+// Words that cancel a phrase when they sit just before it.
+// "I don't want to die" should not match "want to die".
+// A phrase that itself starts with one of these ("don't want to live") still counts.
+const NEGATIONS = new Set([
+    "not",
+    "dont",
+    "never",
+    "no",
+    "without",
+    "isnt",
+    "arent",
+    "wasnt",
+    "werent",
+    "wouldnt",
+    "wont",
+    "cant",
+    "cannot",
+]);
+
 function containsPhrase(normalizedMessage: string, phrase: string): boolean {
-    const haystack = ` ${normalizedMessage} `;
-    const needle = ` ${normalizeForSafety(phrase)} `;
-    return needle.trim().length > 0 && haystack.includes(needle);
+    const needleWords = normalizeForSafety(phrase).split(" ").filter(Boolean);
+    if (needleWords.length === 0) return false;
+    const words = normalizedMessage.split(" ").filter(Boolean);
+    const phraseStartsWithNegation = NEGATIONS.has(needleWords[0]);
+
+    for (let i = 0; i <= words.length - needleWords.length; i++) {
+        let matches = true;
+        for (let j = 0; j < needleWords.length; j++) {
+            if (words[i + j] !== needleWords[j]) {
+                matches = false;
+                break;
+            }
+        }
+        if (!matches) continue;
+        if (!phraseStartsWithNegation) {
+            const before = words.slice(Math.max(0, i - 6), i);
+            if (before.some((word) => NEGATIONS.has(word))) continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+/**
+ * A transcript Claude will accept: starts with the person, and roles alternate.
+ * Drops a leading companion turn (an older crisis reply saved on its own)
+ * and joins two turns of the same role instead of sending them back to back.
+ */
+export function prepareModelMessages(history: ModelTurn[], nextUserText: string): ModelTurn[] {
+    const cleaned: ModelTurn[] = [];
+    for (const turn of [...history, { role: "user" as const, content: nextUserText }]) {
+        const content = turn.content.trim();
+        if (!content) continue;
+        if (turn.role !== "user" && turn.role !== "assistant") continue;
+        const last = cleaned[cleaned.length - 1];
+        if (last && last.role === turn.role) {
+            last.content = `${last.content}\n\n${content}`;
+            continue;
+        }
+        cleaned.push({ role: turn.role, content });
+    }
+    while (cleaned.length > 0 && cleaned[0].role !== "user") {
+        cleaned.shift();
+    }
+    return cleaned;
 }
 
 export function detectSafetyConcern(text: string): SafetyResult {

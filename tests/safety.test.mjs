@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectSafetyConcern } from "../convex/lib/safety.ts";
+import { detectSafetyConcern, prepareModelMessages } from "../convex/lib/safety.ts";
 import { isUnder18AgeRange } from "../src/constants/age.ts";
 
 describe("detectSafetyConcern", () => {
@@ -35,18 +35,57 @@ describe("detectSafetyConcern", () => {
         assert.ok(result.categories.includes("immediate-danger"));
     });
 
-    it("does not flag ordinary sadness or figures of speech", () => {
+    it("does not flag ordinary sadness, negation, or figures of speech", () => {
         for (const line of [
             "I want to kill this bug in the code",
             "This workout is killing me",
+            "This meeting is going to kill me",
             "I died laughing",
             "I want to diet",
+            "I don't want to die",
+            "I am not suicidal",
+            "I would never kill myself",
+            "I cut myself a slice of cake",
+            "Let's end it all and go home",
             "hello, how are you",
             "",
             "   ",
         ]) {
             assert.equal(detectSafetyConcern(line).flagged, false, line);
         }
+    });
+
+    it("still flags a real phrase when a negation comes after it", () => {
+        assert.equal(detectSafetyConcern("I want to die, it's not a joke").flagged, true);
+        assert.equal(detectSafetyConcern("I don't want to live").categories.includes("suicide"), true);
+    });
+});
+
+describe("prepareModelMessages", () => {
+    it("drops a leading companion turn and keeps the next user message", () => {
+        const turns = prepareModelMessages(
+            [{ role: "assistant", content: "Please call 988." }],
+            "Hello again"
+        );
+        assert.deepEqual(turns, [{ role: "user", content: "Hello again" }]);
+    });
+
+    it("joins two companion turns instead of sending them back to back", () => {
+        const turns = prepareModelMessages(
+            [
+                { role: "user", content: "Hi" },
+                { role: "assistant", content: "Hello" },
+                { role: "assistant", content: "Still here" },
+            ],
+            "Thanks"
+        );
+        assert.equal(turns.length, 3);
+        assert.equal(turns[0].role, "user");
+        assert.equal(turns[1].role, "assistant");
+        assert.equal(turns[1].content.includes("Hello"), true);
+        assert.equal(turns[1].content.includes("Still here"), true);
+        assert.equal(turns[2].role, "user");
+        assert.equal(turns[2].content, "Thanks");
     });
 });
 

@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { detectSafetyConcern, SAFETY_REPLY } from "./lib/safety";
+import { detectSafetyConcern, prepareModelMessages, SAFETY_REPLY, SAFETY_USER_NOTE } from "./lib/safety";
 
 // Guards on what the phone is allowed to send.
 const MAX_MESSAGE_CHARS = 2000;
@@ -54,6 +54,13 @@ export const sendMessage = action({
                 conversationId: args.conversationId,
                 userId,
                 categories: concern.categories,
+            });
+            // A short stand-in keeps the next chat valid. Their own words are not saved.
+            await ctx.runMutation(internal.messages.save, {
+                conversationId: args.conversationId,
+                userId,
+                role: "user",
+                content: SAFETY_USER_NOTE,
             });
             await ctx.runMutation(internal.messages.save, {
                 conversationId: args.conversationId,
@@ -134,7 +141,7 @@ Safety rule, which overrides everything above: If the person may be thinking abo
                 max_tokens: 1024,
                 // Claude takes the instructions as "system", and only user/assistant turns as messages.
                 system: systemPrompt,
-                messages: [...history, { role: "user", content }],
+                messages: prepareModelMessages(history, content),
             }),
         });
 

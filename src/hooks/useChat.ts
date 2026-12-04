@@ -72,7 +72,13 @@ export function useChat() {
             name: msg.role === 'user' ? 'User' : 'Soul Kindred',
         }
     }));
-    const messages: Message[] = [...localMessages, ...serverMessages];
+    // Drop an on-device help note once the same reply has been saved, and keep
+    // older notes behind newer messages. Newest stays first for the inverted list.
+    const savedSafetyText = new Set(serverMessages.filter((msg) => msg.safety).map((msg) => msg.text));
+    const visibleLocal = localMessages.filter((msg) => !(msg.safety && savedSafetyText.has(msg.text)));
+    const messages: Message[] = [...visibleLocal, ...serverMessages].sort(
+        (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
 
     const showSafetyReply = useCallback(() => {
         setLocalMessages((prev) => [
