@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { detectSafetyConcern, prepareModelMessages } from "../convex/lib/safety.ts";
 import { isUnder18AgeRange } from "../src/constants/age.ts";
+import { isLocalSafetyNoteHidden, serverReplyAlreadyVisible } from "../src/lib/localSafetyNotes.ts";
 
 describe("detectSafetyConcern", () => {
     it("flags suicide phrases, including different capital letters", () => {
@@ -96,6 +97,54 @@ describe("prepareModelMessages", () => {
         assert.equal(turns[1].content.includes("Still here"), true);
         assert.equal(turns[2].role, "user");
         assert.equal(turns[2].content, "Thanks");
+    });
+});
+
+describe("local safety notes", () => {
+    const attempt = 1_000_000;
+
+    it("keeps a new note when an older saved reply arrives after the list loads", () => {
+        const hidden = isLocalSafetyNoteHidden({
+            conversationOpen: true,
+            serverLoaded: true,
+            note: { baselineSafetyIds: null, attemptedAt: attempt },
+            serverSafety: [{ id: "old", createdAt: attempt - 10 * 60_000 }],
+        });
+        assert.equal(hidden, false);
+    });
+
+    it("drops the note once the saved copy from this send is on screen", () => {
+        const hidden = isLocalSafetyNoteHidden({
+            conversationOpen: true,
+            serverLoaded: true,
+            note: { baselineSafetyIds: ["old"], attemptedAt: attempt },
+            serverSafety: [
+                { id: "old", createdAt: attempt - 10 * 60_000 },
+                { id: "new", createdAt: attempt + 500 },
+            ],
+        });
+        assert.equal(hidden, true);
+    });
+
+    it("does not add a second note when that saved copy is already listed", () => {
+        const visible = serverReplyAlreadyVisible(
+            ["old"],
+            [
+                { id: "old", createdAt: attempt - 10 * 60_000 },
+                { id: "new", createdAt: attempt + 200 },
+            ],
+            attempt,
+        );
+        assert.equal(visible, true);
+    });
+
+    it("keeps the note while the list has not loaded", () => {
+        assert.equal(isLocalSafetyNoteHidden({
+            conversationOpen: true,
+            serverLoaded: false,
+            note: { baselineSafetyIds: null, attemptedAt: attempt },
+            serverSafety: [],
+        }), false);
     });
 });
 

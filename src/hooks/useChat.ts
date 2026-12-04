@@ -4,6 +4,7 @@ import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
 import { Id } from '../../convex/_generated/dataModel';
 import { detectSafetyConcern, SAFETY_REPLY } from '../../convex/lib/safety';
+import { isLocalSafetyNoteHidden, serverReplyAlreadyVisible } from '../lib/localSafetyNotes';
 
 // Adapter to match existing ChatScreen 'Message' type
 export type Message = {
@@ -22,9 +23,12 @@ export function useChat() {
     const [conversationId, setConversationId] = useState<Id<"conversations"> | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     // Shown when we must offer help even if a chat session is not open yet.
-    // serverSafetyCountAtCreate lets a new unsaved note stay visible when an
-    // older saved reply uses the same words.
-    const [localMessages, setLocalMessages] = useState<(Message & { serverSafetyCountAtCreate: number })[]>([]);
+    // baselineSafetyIds is the saved help replies already on screen when this
+    // note was created. null means that list had not loaded yet.
+    const [localMessages, setLocalMessages] = useState<(Message & {
+        baselineSafetyIds: string[] | null;
+        attemptedAt: number;
+    })[]>([]);
 
     // Convex Hooks
     // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
@@ -74,27 +78,35 @@ export function useChat() {
             name: msg.role === 'user' ? 'User' : 'Soul Kindred',
         }
     }));
-    // Hide an on-device note only after a new saved help reply arrives.
-    // An older saved reply uses the same words and must not hide a later note.
-    const serverSafetyCount = serverMessages.filter((msg) => msg.safety).length;
-    const serverSafetyCountRef = useRef(serverSafetyCount);
-    serverSafetyCountRef.current = serverSafetyCount;
-    const visibleLocal = localMessages.filter(
-        (msg) => !msg.safety || serverSafetyCount <= msg.serverSafetyCountAtCreate
-    );
+    const serverLoaded = Boolean(conversationId) && rawMessages !== undefined;
+    const serverSafety = serverMessages
+        .filter((msg) => msg.safety)
+        .map((msg) => ({ id: msg._id, createdAt: msg.createdAt.getTime() }));
+    const serverSafetyRef = useRef(serverSafety);
+    const serverLoadedRef = useRef(serverLoaded);
+    serverSafetyRef.current = serverSafety;
+    serverLoadedRef.current = serverLoaded;
+    const visibleLocal = localMessages.filter((msg) => !isLocalSafetyNoteHidden({
+        conversationOpen: Boolean(conversationId),
+        serverLoaded,
+        note: msg,
+        serverSafety,
+    }));
     const messages: Message[] = [...visibleLocal, ...serverMessages].sort(
         (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
 
-    const showSafetyReply = useCallback(() => {
-        const seen = serverSafetyCountRef.current;
+    const showSafetyReply = useCallback((attemptedAt: number, idsAtStart: string[] | null) => {
+        const current = serverSafetyRef.current;
+        if (serverReplyAlreadyVisible(idsAtStart, current, attemptedAt)) return;
         setLocalMessages((prev) => [
             {
                 _id: `local-safety-${Date.now()}-${Math.random().toString(16).slice(2)}`,
                 text: SAFETY_REPLY,
                 createdAt: new Date(),
                 safety: true,
-                serverSafetyCountAtCreate: seen,
+                baselineSafetyIds: idsAtStart,
+                attemptedAt,
                 user: { _id: 2, name: 'Soul Kindred' },
             },
             ...prev,
@@ -107,9 +119,13 @@ export function useChat() {
             // No session yet: still show help. Do not keep their words on screen.
             // Don't show the normal "Thinking..." state for this.
             if (!conversationId) {
-                showSafetyReply();
+                showSafetyReply(Date.now(), null);
                 return;
             }
+            const attemptedAt = Date.now();
+            const idsAtStart = serverLoadedRef.current
+                ? serverSafetyRef.current.map((msg) => msg.id)
+                : null;
             try {
                 await sendMessageAction({
                     conversationId,
@@ -118,7 +134,7 @@ export function useChat() {
                 });
             } catch (error) {
                 devError("Safety reply failed to save");
-                showSafetyReply();
+                showSafetyReply(attemptedAt, idsAtStart);
             }
             return;
         }
