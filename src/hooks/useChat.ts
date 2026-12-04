@@ -3,12 +3,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
 import { Id } from '../../convex/_generated/dataModel';
+import { detectSafetyConcern, SAFETY_REPLY } from '../../convex/lib/safety';
 
 // Adapter to match existing ChatScreen 'Message' type
 export type Message = {
     _id: string;
     text: string;
     createdAt: Date;
+    safety?: boolean;
     user: {
         _id: number;
         name: string;
@@ -19,6 +21,8 @@ export type Message = {
 export function useChat() {
     const [conversationId, setConversationId] = useState<Id<"conversations"> | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    // Shown when we must offer help even if a chat session is not open yet.
+    const [localMessages, setLocalMessages] = useState<Message[]>([]);
 
     // Convex Hooks
     // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
@@ -58,17 +62,53 @@ export function useChat() {
     }, []);
 
     // Transform Convex Messages to UI Messages
-    const messages: Message[] = (rawMessages || []).map((msg: any) => ({
+    const serverMessages: Message[] = (rawMessages || []).map((msg: any) => ({
         _id: msg._id,
         text: msg.content,
         createdAt: new Date(msg.timestamp),
+        safety: msg.metadata?.safety === true,
         user: {
             _id: msg.role === 'user' ? 1 : 2,
             name: msg.role === 'user' ? 'User' : 'Soul Kindred',
         }
     }));
+    const messages: Message[] = [...localMessages, ...serverMessages];
+
+    const showSafetyReply = useCallback(() => {
+        setLocalMessages((prev) => [
+            {
+                _id: `local-safety-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                text: SAFETY_REPLY,
+                createdAt: new Date(),
+                safety: true,
+                user: { _id: 2, name: 'Soul Kindred' },
+            },
+            ...prev,
+        ]);
+    }, []);
 
     const sendMessage = useCallback(async (text: string) => {
+        const concern = detectSafetyConcern(text);
+        if (concern.flagged) {
+            // No session yet: still show help. Do not keep their words on screen.
+            // Don't show the normal "Thinking..." state for this.
+            if (!conversationId) {
+                showSafetyReply();
+                return;
+            }
+            try {
+                await sendMessageAction({
+                    conversationId,
+                    content: text,
+                    voiceId: "21m00Tcm4TlvDq8ikWAM"
+                });
+            } catch (error) {
+                devError("Safety reply failed to save");
+                showSafetyReply();
+            }
+            return;
+        }
+
         if (!conversationId) {
             devWarn("No active conversation ID");
             return;
@@ -88,7 +128,7 @@ export function useChat() {
         } finally {
             setIsLoading(false);
         }
-    }, [conversationId, sendMessageAction]);
+    }, [conversationId, sendMessageAction, showSafetyReply]);
 
     const addSystemMessage = (text: string) => {
         // Logic to inject local-only system message if needed, 

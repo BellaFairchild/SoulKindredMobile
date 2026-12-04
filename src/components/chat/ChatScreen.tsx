@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -25,6 +26,8 @@ import { Image } from 'react-native';
 export default function ChatScreen() {
   const { theme } = useTheme() as any;
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const openHelp = () => router.push('/(drawer)/support');
 
   // Header is absolute ~64pt height.
   const headerHeight = 64;
@@ -234,6 +237,8 @@ export default function ChatScreen() {
             <ChatBubble
               message={item.text}
               isUser={item.user._id === 1}
+              safety={item.safety}
+              onGetHelp={openHelp}
             />
           )}
           style={styles.list}
@@ -264,6 +269,28 @@ export default function ChatScreen() {
           }
         ]}
       >
+        <Pressable
+          onPress={openHelp}
+          accessibilityRole="button"
+          accessibilityLabel="Need help now. Call or text 988. Opens more crisis lines."
+          accessibilityHint="Opens free crisis lines, including call or text 988"
+          style={({ pressed }) => [
+            styles.helpEntry,
+            {
+              backgroundColor: isLight ? '#FFFFFF' : '#1E293B',
+              borderColor: isLight ? '#CBD5E1' : '#475569',
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Text style={[styles.helpEntryText, { color: isLight ? '#0F172A' : '#F8FAFC' }]}>
+            Need help now?
+          </Text>
+          <Text style={[styles.helpEntrySub, { color: isLight ? '#334155' : '#E2E8F0' }]}>
+            Call or text 988
+          </Text>
+        </Pressable>
+
         {/* Voice Energy Bar (Free Only) */}
         {VOICE_ENABLED && !isPremium && (
           <View style={{ marginBottom: 4 }}>
@@ -471,6 +498,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     borderTopWidth: 1,
+  },
+  helpEntry: {
+    minHeight: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  helpEntryText: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  helpEntrySub: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 2,
   },
   input: {
     flex: 1,

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, isUnder18AgeRange } from '@/constants/age';
 
 // Steps
 import StepLanguage from './steps/StepLanguage';
@@ -61,11 +62,21 @@ export default function OnboardingWizard({ onComplete }: Props) {
 
     const handleNext = async () => {
         // Validation
+        if (step === 3 && isUnder18AgeRange(data.ageRange)) {
+            Alert.alert(ADULTS_ONLY_TITLE, ADULTS_ONLY_MESSAGE);
+            return;
+        }
+
         if (step === 4) {
             if (data.personality.length < 3) {
                 Alert.alert("Choose 3 Traits", "Please select at least 3 personality traits to continue.");
                 return;
             }
+        }
+
+        if (isUnder18AgeRange(data.ageRange)) {
+            Alert.alert(ADULTS_ONLY_TITLE, ADULTS_ONLY_MESSAGE);
+            return;
         }
 
         if (step < TOTAL_STEPS) {

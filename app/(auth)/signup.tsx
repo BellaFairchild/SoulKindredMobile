@@ -23,6 +23,7 @@ import PickerCard from '@/components/auth/PickerCard';
 import { LinearGradient } from 'expo-linear-gradient';
 // import { speakReply } from '@/utils/voiceService';
 import { useSoulKindred } from '@/state/useSoulKindred';
+import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, isUnder18AgeRange } from '@/constants/age';
 import SoulLoader from '@/components/tools/SoulLoader';
 
 const { width } = Dimensions.get('window');
@@ -88,6 +89,10 @@ export default function SignupScreen() {
         } else if (step === 5) {
             if (!ageRange) {
                 setError("Please select your age range");
+                return;
+            }
+            if (isUnder18AgeRange(ageRange)) {
+                setError(ADULTS_ONLY_MESSAGE);
                 return;
             }
             setStep(6);
@@ -440,14 +445,10 @@ export default function SignupScreen() {
                 This helps us personalize your Soul Kindred experience to match your life stage.
             </Text>
 
-            <PickerCard
-                title="14 - 18"
-                description="High School / Teen"
-                selected={ageRange === '14-18'}
-                onSelect={() => setAgeRange('14-18')}
-                icon="leaf-outline"
-                iconBgColor="#E7F9EF"
-            />
+            <View style={styles.ageNotice} accessibilityRole="text">
+                <Text style={styles.ageNoticeTitle}>{ADULTS_ONLY_TITLE}</Text>
+                <Text style={styles.ageNoticeBody}>{ADULTS_ONLY_MESSAGE}</Text>
+            </View>
 
             <PickerCard
                 title="18 - 30"
@@ -1262,6 +1263,27 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: 'rgba(0,0,0,0.6)',
         textAlign: 'center',
+    },
+    ageNotice: {
+        width: '100%',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        padding: 16,
+        marginBottom: 16,
+    },
+    ageNoticeTitle: {
+        fontSize: 16,
+        lineHeight: 22,
+        fontWeight: '800',
+        color: '#0F172A',
+        marginBottom: 6,
+    },
+    ageNoticeBody: {
+        fontSize: 15,
+        lineHeight: 22,
+        color: '#1E293B',
     },
     requestLanguage: {
         flexDirection: 'row',

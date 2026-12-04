@@ -10,6 +10,8 @@ export const save = internalMutation({
         userId: v.string(), // Clerk user id of the chat owner
         role: v.union(v.literal("user"), v.literal("assistant")),
         content: v.string(),
+        // Only a small flag. Never put the person's crisis words in here.
+        metadata: v.optional(v.object({ safety: v.boolean() })),
     },
     handler: async (ctx, args) => {
         const conversation = await getOwnedConversation(ctx, args.conversationId, args.userId);
@@ -24,6 +26,7 @@ export const save = internalMutation({
             role: args.role,
             content: args.content,
             timestamp: now,
+            ...(args.metadata ? { metadata: args.metadata } : {}),
         });
         await ctx.db.patch(conversation._id, { updatedAt: now });
     },
