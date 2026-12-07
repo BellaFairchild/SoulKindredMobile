@@ -12,7 +12,11 @@ import {
   canvasDrawScale,
   canvasFrameloop,
   clampDpr,
+  createSlowWatch,
+  graphicsContextIsLost,
   isFrameRateTooSlow,
+  noteFrame,
+  observeFrame,
   pickIdleClipName,
   resolveStageMode,
   shouldForceFallback,
@@ -48,6 +52,76 @@ describe("stage policy", () => {
     assert.equal(isFrameRateTooSlow(60, 2), false);
     assert.equal(isFrameRateTooSlow(10, 2), true);
     assert.equal(isFrameRateTooSlow(1, 0.2), false);
+  });
+
+  it("throws out a pause instead of calling the phone slow", () => {
+    const paused = noteFrame({ frames: 4, elapsed: 0.12 }, 8);
+    assert.deepEqual(paused, { frames: 0, elapsed: 0 });
+
+    let watch = createSlowWatch();
+    const resumed = observeFrame(watch, 8);
+    assert.equal(resumed.tooSlow, false);
+    assert.equal(resumed.watch.settled, false);
+    assert.equal(resumed.watch.frames, 0);
+
+    watch = resumed.watch;
+    for (let i = 0; i < 70; i += 1) {
+      const step = observeFrame(watch, 1 / 30);
+      watch = step.watch;
+      assert.equal(step.tooSlow, false);
+    }
+    assert.equal(watch.settled, true);
+  });
+
+  it("needs two slow stretches, so one loading hitch does not remove the avatar", () => {
+    let watch = createSlowWatch();
+    let flagged = false;
+    for (let i = 0; i < 8; i += 1) {
+      const step = observeFrame(watch, 0.25);
+      watch = step.watch;
+      flagged = step.tooSlow;
+    }
+    assert.equal(flagged, false);
+    assert.equal(watch.settled, false);
+    assert.equal(watch.slowWindows, 1);
+
+    for (let i = 0; i < 70; i += 1) {
+      const step = observeFrame(watch, 1 / 30);
+      watch = step.watch;
+      assert.equal(step.tooSlow, false);
+    }
+    assert.equal(watch.settled, true);
+  });
+
+  it("drops the 3D view after two slow stretches in a row", () => {
+    let watch = createSlowWatch();
+    let flagged = false;
+    for (let n = 0; n < 2 && !flagged; n += 1) {
+      for (let i = 0; i < 8; i += 1) {
+        const step = observeFrame(watch, 0.25);
+        watch = step.watch;
+        flagged = step.tooSlow;
+      }
+    }
+    assert.equal(flagged, true);
+    assert.equal(watch.settled, true);
+  });
+
+  it("notices a graphics context that has died, and ignores a surface that has not drawn yet", () => {
+    assert.equal(graphicsContextIsLost({ isContextLost: () => false, drawingBufferWidth: 100 }, false), false);
+    assert.equal(graphicsContextIsLost({ isContextLost: () => true, drawingBufferWidth: 100 }, true), true);
+    assert.equal(graphicsContextIsLost({ isContextLost: () => false, drawingBufferWidth: 0 }, false), false);
+    assert.equal(graphicsContextIsLost({ isContextLost: () => false, drawingBufferWidth: 0 }, true), true);
+    assert.equal(graphicsContextIsLost(null, false), false);
+    assert.equal(graphicsContextIsLost(null, true), true);
+    assert.equal(
+      graphicsContextIsLost({
+        isContextLost() {
+          throw new Error("context gone");
+        },
+      }, true),
+      true,
+    );
   });
 
   it("fades idle clips within a third to a half of a second", () => {

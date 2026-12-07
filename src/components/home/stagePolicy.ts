@@ -61,6 +61,80 @@ export function isFrameRateTooSlow(frames: number, elapsedSeconds: number): bool
 }
 
 /**
+ * A gap this long is a pause (the app went to the background) or a one-time hitch.
+ * It is not a frame the phone failed to draw.
+ */
+export const FRAME_GAP_SECONDS = 1;
+
+/** Two slow stretches in a row, with no healthy stretch between them, mean the phone should drop 3D. */
+export const SLOW_WINDOWS_REQUIRED = 2;
+
+export type FrameWindow = { frames: number; elapsed: number };
+
+export type SlowWatch = FrameWindow & {
+  slowWindows: number;
+  settled: boolean;
+};
+
+export function createSlowWatch(): SlowWatch {
+  return { frames: 0, elapsed: 0, slowWindows: 0, settled: false };
+}
+
+/** Drop the current stretch when a single gap is a pause, so that time is not scored as slowness. */
+export function noteFrame(window: FrameWindow, deltaSeconds: number): FrameWindow {
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0 || deltaSeconds > FRAME_GAP_SECONDS) {
+    return { frames: 0, elapsed: 0 };
+  }
+  return { frames: window.frames + 1, elapsed: window.elapsed + deltaSeconds };
+}
+
+/**
+ * Watch a stream of frame gaps.
+ * A healthy two-second stretch keeps the avatar.
+ * One slow stretch is not enough, because loading the model can hitch once.
+ * Time spent paused is thrown out and the stretch starts over.
+ */
+export function observeFrame(watch: SlowWatch, deltaSeconds: number): { watch: SlowWatch; tooSlow: boolean } {
+  if (watch.settled) return { watch, tooSlow: false };
+
+  const next = noteFrame(watch, deltaSeconds);
+  if (next.elapsed < SLOW_FRAME_WINDOW_SECONDS) {
+    return { watch: { ...watch, frames: next.frames, elapsed: next.elapsed }, tooSlow: false };
+  }
+
+  if (!isFrameRateTooSlow(next.frames, next.elapsed)) {
+    return { watch: { frames: 0, elapsed: 0, slowWindows: 0, settled: true }, tooSlow: false };
+  }
+
+  const slowWindows = watch.slowWindows + 1;
+  const tooSlow = slowWindows >= SLOW_WINDOWS_REQUIRED;
+  return {
+    watch: { frames: 0, elapsed: 0, slowWindows, settled: tooSlow },
+    tooSlow,
+  };
+}
+
+type GraphicsContext = {
+  isContextLost?: () => boolean;
+  drawingBufferWidth?: number;
+} | null | undefined;
+
+/**
+ * The phone canvas stand-in does not emit webglcontextlost.
+ * The live context reports loss itself, or its drawing size drops to nothing after it had pixels.
+ */
+export function graphicsContextIsLost(context: GraphicsContext, seenPixels: boolean): boolean {
+  if (!context) return seenPixels;
+  try {
+    if (typeof context.isContextLost === "function" && context.isContextLost()) return true;
+  } catch {
+    return true;
+  }
+  const width = context.drawingBufferWidth;
+  return seenPixels && typeof width === "number" && width <= 0;
+}
+
+/**
  * Idle clips are the ones whose name contains "idle".
  * Other clips (a wave, a walk) are left alone until we know they are wanted.
  */

@@ -10,9 +10,11 @@ import {
   TARGET_FPS,
   canvasDrawScale,
   canvasFrameloop,
-  SLOW_FRAME_WINDOW_SECONDS,
-  isFrameRateTooSlow,
+  createSlowWatch,
+  graphicsContextIsLost,
+  observeFrame,
   pickIdleClipName,
+  type SlowWatch,
 } from "./stagePolicy";
 
 type Props = {
@@ -73,10 +75,6 @@ export function CompanionCanvas({
               state.gl.setClearColor(0x000000, 0);
               state.scene.background = null;
               if (state.gl.shadowMap) state.gl.shadowMap.enabled = false;
-              state.gl.domElement?.addEventListener?.("webglcontextlost", (event: Event) => {
-                event.preventDefault?.();
-                onContextLost();
-              });
             }}
           >
             <ambientLight intensity={0.85} />
@@ -84,6 +82,7 @@ export function CompanionCanvas({
             <FramePacer fps={TARGET_FPS} enabled={active} />
             <GlFrameCount counter={frameCount} />
             <SlowFrameWatch onSlow={onSlow} />
+            <GraphicsWatch onLost={onContextLost} />
             {sway ? <GentleSway /> : null}
             <Suspense fallback={null}>
               <CompanionAvatar source={source} playIdle={playIdle} />
@@ -127,19 +126,37 @@ function GlFrameCount({ counter }: { counter: { current: number } }) {
 function SlowFrameWatch({ onSlow }: { onSlow: () => void }) {
   const onSlowRef = useRef(onSlow);
   onSlowRef.current = onSlow;
-  const frames = useRef(0);
-  const started = useRef<number | null>(null);
-  const done = useRef(false);
+  const watch = useRef<SlowWatch>(createSlowWatch());
 
-  useFrame((state) => {
-    if (done.current) return;
-    const now = state.clock.elapsedTime;
-    if (started.current == null) started.current = now;
-    frames.current += 1;
-    const elapsed = now - started.current;
-    if (elapsed < SLOW_FRAME_WINDOW_SECONDS) return;
-    done.current = true;
-    if (isFrameRateTooSlow(frames.current, elapsed)) onSlowRef.current();
+  useFrame((_state, delta) => {
+    const result = observeFrame(watch.current, delta);
+    watch.current = result.watch;
+    if (result.tooSlow) onSlowRef.current();
+  });
+
+  return null;
+}
+
+/**
+ * Ask the real graphics context if it has died.
+ * The canvas stand-in never fires webglcontextlost, so a listener on it stays quiet
+ * while a dead surface can keep sitting on top of the cabin.
+ */
+function GraphicsWatch({ onLost }: { onLost: () => void }) {
+  const gl = useThree((state) => state.gl);
+  const onLostRef = useRef(onLost);
+  onLostRef.current = onLost;
+  const reported = useRef(false);
+  const seenPixels = useRef(false);
+
+  useFrame(() => {
+    if (reported.current) return;
+    const context = gl.getContext() as { isContextLost?: () => boolean; drawingBufferWidth?: number } | null;
+    const width = context?.drawingBufferWidth;
+    if (typeof width === "number" && width > 0) seenPixels.current = true;
+    if (!graphicsContextIsLost(context, seenPixels.current)) return;
+    reported.current = true;
+    onLostRef.current();
   });
 
   return null;
