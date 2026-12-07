@@ -1,14 +1,17 @@
 import { devError, devLog, devWarn } from '../lib/log';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
 import { Id } from '../../convex/_generated/dataModel';
+import { detectSafetyConcern, SAFETY_REPLY } from '../../convex/lib/safety';
+import { isLocalSafetyNoteHidden, serverReplyAlreadyVisible } from '../lib/localSafetyNotes';
 
 // Adapter to match existing ChatScreen 'Message' type
 export type Message = {
     _id: string;
     text: string;
     createdAt: Date;
+    safety?: boolean;
     user: {
         _id: number;
         name: string;
@@ -19,6 +22,13 @@ export type Message = {
 export function useChat() {
     const [conversationId, setConversationId] = useState<Id<"conversations"> | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    // Shown when we must offer help even if a chat session is not open yet.
+    // baselineSafetyIds is the saved help replies already on screen when this
+    // note was created. null means that list had not loaded yet.
+    const [localMessages, setLocalMessages] = useState<(Message & {
+        baselineSafetyIds: string[] | null;
+        attemptedAt: number;
+    })[]>([]);
 
     // Convex Hooks
     // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
@@ -58,17 +68,77 @@ export function useChat() {
     }, []);
 
     // Transform Convex Messages to UI Messages
-    const messages: Message[] = (rawMessages || []).map((msg: any) => ({
+    const serverMessages: Message[] = (rawMessages || []).map((msg: any) => ({
         _id: msg._id,
         text: msg.content,
         createdAt: new Date(msg.timestamp),
+        safety: msg.metadata?.safety === true,
         user: {
             _id: msg.role === 'user' ? 1 : 2,
             name: msg.role === 'user' ? 'User' : 'Soul Kindred',
         }
     }));
+    const serverLoaded = Boolean(conversationId) && rawMessages !== undefined;
+    const serverSafety = serverMessages
+        .filter((msg) => msg.safety)
+        .map((msg) => ({ id: msg._id, createdAt: msg.createdAt.getTime() }));
+    const serverSafetyRef = useRef(serverSafety);
+    const serverLoadedRef = useRef(serverLoaded);
+    serverSafetyRef.current = serverSafety;
+    serverLoadedRef.current = serverLoaded;
+    const visibleLocal = localMessages.filter((msg) => !isLocalSafetyNoteHidden({
+        conversationOpen: Boolean(conversationId),
+        serverLoaded,
+        note: msg,
+        serverSafety,
+    }));
+    const messages: Message[] = [...visibleLocal, ...serverMessages].sort(
+        (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+
+    const showSafetyReply = useCallback((attemptedAt: number, idsAtStart: string[] | null) => {
+        const current = serverSafetyRef.current;
+        if (serverReplyAlreadyVisible(idsAtStart, current, attemptedAt)) return;
+        setLocalMessages((prev) => [
+            {
+                _id: `local-safety-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                text: SAFETY_REPLY,
+                createdAt: new Date(),
+                safety: true,
+                baselineSafetyIds: idsAtStart,
+                attemptedAt,
+                user: { _id: 2, name: 'Soul Kindred' },
+            },
+            ...prev,
+        ]);
+    }, []);
 
     const sendMessage = useCallback(async (text: string) => {
+        const concern = detectSafetyConcern(text);
+        if (concern.flagged) {
+            // No session yet: still show help. Do not keep their words on screen.
+            // Don't show the normal "Thinking..." state for this.
+            if (!conversationId) {
+                showSafetyReply(Date.now(), null);
+                return;
+            }
+            const attemptedAt = Date.now();
+            const idsAtStart = serverLoadedRef.current
+                ? serverSafetyRef.current.map((msg) => msg.id)
+                : null;
+            try {
+                await sendMessageAction({
+                    conversationId,
+                    content: text,
+                    voiceId: "21m00Tcm4TlvDq8ikWAM"
+                });
+            } catch (error) {
+                devError("Safety reply failed to save");
+                showSafetyReply(attemptedAt, idsAtStart);
+            }
+            return;
+        }
+
         if (!conversationId) {
             devWarn("No active conversation ID");
             return;
@@ -88,7 +158,7 @@ export function useChat() {
         } finally {
             setIsLoading(false);
         }
-    }, [conversationId, sendMessageAction]);
+    }, [conversationId, sendMessageAction, showSafetyReply]);
 
     const addSystemMessage = (text: string) => {
         // Logic to inject local-only system message if needed, 

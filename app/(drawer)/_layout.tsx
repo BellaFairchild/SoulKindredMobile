@@ -30,9 +30,9 @@ export default function DrawerLayout() {
 
       <Drawer.Screen name="vault" options={{ title: 'Vault' }} />
       <Drawer.Screen name="scenes" options={{ title: 'Scenes' }} />
-      <Drawer.Screen name="support" options={{ title: 'Support' }} />
+      <Drawer.Screen name="support" options={{ title: 'Get Help' }} />
       <Drawer.Screen name="settings" options={{ title: 'Settings' }} />
-      <Drawer.Screen name="resources" options={{ title: 'Resources' }} />
+      <Drawer.Screen name="resources" options={{ title: 'Get Help' }} />
       <Drawer.Screen name="management" options={{ title: 'App Management' }} />
     </Drawer>
   );

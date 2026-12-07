@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, internalQuery } from "./_generated/server";
-import { requireUser } from "./lib/auth";
+import { mutation, internalMutation, internalQuery } from "./_generated/server";
+import { requireUser, getOwnedConversation } from "./lib/auth";
+import { isSafetyCategory } from "./lib/safety";
 
 const MAX_TITLE_CHARS = 100;
 
@@ -22,6 +23,38 @@ export const create = mutation({
             userId: user.clerkId,
             startedAt: Date.now(),
             title: title || "New Session",
+        });
+    },
+});
+
+// Server-only: remember that this chat needed crisis support.
+// Stores category names only, never the person's words.
+export const recordSafety = internalMutation({
+    args: {
+        conversationId: v.id("conversations"),
+        userId: v.string(),
+        categories: v.array(v.string()),
+    },
+    handler: async (ctx, args) => {
+        const conversation = await getOwnedConversation(ctx, args.conversationId, args.userId);
+        if (!conversation) {
+            throw new ConvexError("Conversation not found");
+        }
+
+        const incoming = args.categories.filter(isSafetyCategory);
+        const existing = conversation.safetyFlags ?? [];
+        const merged = [...existing];
+        for (const category of incoming) {
+            if (!merged.includes(category)) {
+                merged.push(category);
+            }
+        }
+        if (incoming.length === 0) {
+            return;
+        }
+        await ctx.db.patch(conversation._id, {
+            safetyFlags: merged,
+            updatedAt: Date.now(),
         });
     },
 });

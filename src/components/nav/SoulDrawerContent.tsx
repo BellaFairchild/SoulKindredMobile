@@ -17,9 +17,8 @@ const menuItems = [
   { key: 'companion', label: 'Companion', icon: 'heart-outline' },
   { key: 'vault', label: 'Soul Vault', icon: 'file-tray-full-outline' },
   { key: 'scenes', label: 'Scenes', icon: 'film-outline' },
-  { key: 'support', label: 'Support', icon: 'help-buoy-outline' },
+  { key: 'support', label: 'Get Help', icon: 'call-outline' },
   { key: 'settings', label: 'Settings', icon: 'settings-outline' },
-  { key: 'resources', label: 'Resources', icon: 'book-outline' },
 ];
 
 export function SoulDrawerContent(props: DrawerContentComponentProps) {
@@ -71,6 +70,8 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
               <Pressable
                 key={item.key}
                 onPress={() => handleNavigate(item.key)}
+                accessibilityRole="button"
+                accessibilityLabel={item.key === 'support' ? 'Get Help. Crisis lines including 988' : item.label}
                 style={({ pressed }) => [
                   styles.menuItem,
                   { borderColor: colors.border },

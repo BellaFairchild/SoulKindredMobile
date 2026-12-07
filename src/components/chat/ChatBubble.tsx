@@ -1,14 +1,16 @@
 import React from "react";
-import { View, Text, StyleSheet, Image } from "react-native";
+import { View, Text, StyleSheet, Image, Pressable } from "react-native";
 import { useTheme } from '@/context/AppTheme';
 
 type Props = {
   message: string;
   isUser?: boolean;
   avatar?: string;
+  safety?: boolean;
+  onGetHelp?: () => void;
 };
 
-export default function ChatBubble({ message, isUser = false, avatar }: Props) {
+export default function ChatBubble({ message, isUser = false, avatar, safety = false, onGetHelp }: Props) {
   const { theme } = useTheme() as any;
   const isLight = theme.mode === "light";
 
@@ -28,24 +30,36 @@ export default function ChatBubble({ message, isUser = false, avatar }: Props) {
         </View>
       )}
 
-      <View style={[
-        styles.bubble,
-        {
-          backgroundColor: isUser ? userBg : aiBg,
-          marginLeft: !isUser && avatar ? 10 : 0
-        }
-      ]}>
-        <Text style={[
-          styles.text,
+      <View style={[styles.column, { marginLeft: !isUser && avatar ? 10 : 0 }]}>
+        <View style={[
+          styles.bubble,
           {
-            color: textColor,
-            fontFamily: isUser ? theme.typography.main : undefined,
-            fontSize: 18,
-            lineHeight: 26
+            backgroundColor: isUser ? userBg : aiBg,
+            maxWidth: "100%",
           }
         ]}>
-          {message}
-        </Text>
+          <Text style={[
+            styles.text,
+            {
+              color: textColor,
+              fontFamily: isUser ? theme.typography.main : undefined,
+              fontSize: 18,
+              lineHeight: 26
+            }
+          ]}>
+            {message}
+          </Text>
+        </View>
+        {safety && !isUser && onGetHelp ? (
+          <Pressable
+            onPress={onGetHelp}
+            accessibilityRole="button"
+            accessibilityLabel="Open Get Help. Crisis lines including call or text 988."
+            style={({ pressed }) => [styles.helpBtn, pressed && styles.helpBtnPressed]}
+          >
+            <Text style={styles.helpBtnLabel}>Open Get Help</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -69,8 +83,11 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  bubble: {
+  column: {
     maxWidth: "80%",
+    flexShrink: 1,
+  },
+  bubble: {
     borderRadius: 20,
     paddingHorizontal: 18,
     paddingVertical: 14,
@@ -82,5 +99,25 @@ const styles = StyleSheet.create({
   },
   text: {
     fontWeight: '500',
+  },
+  helpBtn: {
+    minHeight: 56,
+    marginTop: 8,
+    borderRadius: 16,
+    backgroundColor: "#0F766E",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  helpBtnPressed: {
+    opacity: 0.85,
+  },
+  helpBtnLabel: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: "800",
+    textAlign: "center",
   },
 });
