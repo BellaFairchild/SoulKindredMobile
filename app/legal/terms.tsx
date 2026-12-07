@@ -14,7 +14,7 @@ export default function TermsOfServiceScreen() {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <Text style={[styles.title, { color: theme.text }]}>Terms of Service</Text>
-                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: January 11, 2026</Text>
+                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: December 7, 2026</Text>
 
                 <Text style={[styles.p, { color: theme.text }]}>
                     Welcome to <Text style={styles.bold}>Soul Kindred</Text>. By using our app, you agree to these terms.
@@ -22,7 +22,7 @@ export default function TermsOfServiceScreen() {
 
                 <Text style={[styles.h2, { color: theme.primaryText }]}>1. Basics</Text>
                 <View style={styles.bullet}>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Age:</Text> You must be at least 17 years old.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Age:</Text> You must be 18 years of age or older.</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Use:</Text> Personal, non-commercial use only.</Text>
                 </View>
 

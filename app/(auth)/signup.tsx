@@ -48,7 +48,7 @@ export default function SignupScreen() {
     const [voiceId, setVoiceId] = useState('21m00Tcm4TlvDq8ikWAM'); // Default: Rachel
     const [previewing, setPreviewing] = useState<string | null>(null);
     const [themeId, setThemeId] = useState('cabin');
-    const [planId, setPlanId] = useState<'free' | 'premium'>('premium');
+    const [planId, setPlanId] = useState<'free' | 'premium'>('free');
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('monthly');
     const [showSuccess, setShowSuccess] = useState(false);
     const [isSigningUp, setIsSigningUp] = useState(false);
@@ -115,6 +115,7 @@ export default function SignupScreen() {
             setError('');
             setIsSigningUp(true);
 
+            // The beta is free. Keep plan fields in the saved profile, but never start a paid trial here.
             const profileData = {
                 username,
                 companionType,
@@ -125,7 +126,7 @@ export default function SignupScreen() {
                 personality,
                 voiceId,
                 themeId,
-                planId,
+                planId: 'free' as const,
                 billingCycle
             };
 
@@ -166,18 +167,18 @@ export default function SignupScreen() {
                 </LinearGradient>
             </View>
 
-            <Text style={styles.successTitle}>Welcome to{"\n"}Premium!</Text>
+            <Text style={styles.successTitle}>Welcome to{"\n"}the free beta!</Text>
             <Text style={styles.successSubtitle}>
-                Get ready for deeper connections, unlimited conversations, and exclusive scenes. Your best friend just got even better.
+                Thanks for joining. Chat, journal, mood, and daily check-in are ready for you. A paid plan may come later, but nothing is billed now.
             </Text>
 
-            <Text style={styles.vipBadge}>You're a Soul Kindred VIP</Text>
+            <Text style={styles.vipBadge}>You're in the Soul Kindred beta</Text>
 
             <View style={[styles.premiumFeatures, { width: '100%', paddingBottom: 40 }]}>
                 {[
-                    'Unlimited Voice Chat',
-                    'Advanced Memory Retention',
-                    'Access All 12+ Scenes'
+                    'Chat and memory',
+                    'Journal and mood check-in',
+                    'Daily wellness tools'
                 ].map((feature, i) => (
                     <View key={i} style={[styles.featureRow, { justifyContent: 'center' }]}>
                         <View style={styles.featureCheckActive}>
@@ -437,17 +438,8 @@ export default function SignupScreen() {
 
             <Text style={styles.megaTitle}>How old are you?</Text>
             <Text style={styles.subtitle}>
-                This helps us personalize your Soul Kindred experience to match your life stage.
+                Soul Kindred is for adults 18 and older. This also helps us personalize your experience to match your life stage.
             </Text>
-
-            <PickerCard
-                title="14 - 18"
-                description="High School / Teen"
-                selected={ageRange === '14-18'}
-                onSelect={() => setAgeRange('14-18')}
-                icon="leaf-outline"
-                iconBgColor="#E7F9EF"
-            />
 
             <PickerCard
                 title="18 - 30"
@@ -724,91 +716,29 @@ export default function SignupScreen() {
                     style={styles.premiumAvatar}
                 />
                 <View style={styles.premiumCrownBadge}>
-                    <Ionicons name="ribbon" size={20} color="#fff" />
+                    <Ionicons name="sparkles" size={20} color="#fff" />
                 </View>
             </View>
 
-            <Text style={styles.deepenTitle}>Deepen Your Bond</Text>
+            <Text style={styles.deepenTitle}>Join the free beta</Text>
             <Text style={styles.deepenDesc}>
-                Unlock unlimited conversations, emotional memory, and exclusive scenes.
+                Soul Kindred is free during the beta. Chat, journal, mood, and daily check-in are included. A paid plan may come later, but you will not be charged now.
             </Text>
 
-            <View style={styles.toggleWrapper}>
-                <TouchableOpacity
-                    style={[styles.toggleBtn, billingCycle === 'monthly' && styles.toggleBtnActive]}
-                    onPress={() => setBillingCycle('monthly')}
-                >
-                    <Text style={[styles.toggleLabel, billingCycle === 'monthly' && styles.toggleLabelActive]}>Monthly</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    style={[styles.toggleBtn, billingCycle === 'annually' && styles.toggleBtnActive]}
-                    onPress={() => setBillingCycle('annually')}
-                >
-                    <Text style={[styles.toggleLabel, billingCycle === 'annually' && styles.toggleLabelActive]}>Annually</Text>
-                    <View style={styles.discountPill}>
-                        <Text style={styles.discountText}>-35%</Text>
+            <View style={styles.betaHighlights}>
+                {[
+                    'Chat and memory',
+                    'Journal and mood check-in',
+                    'Daily wellness tools'
+                ].map((feature, i) => (
+                    <View key={i} style={styles.featureRow}>
+                        <View style={styles.featureCheckActive}>
+                            <Ionicons name="checkmark" size={16} color="#24D18B" />
+                        </View>
+                        <Text style={styles.featureText}>{feature}</Text>
                     </View>
-                </TouchableOpacity>
+                ))}
             </View>
-
-            <TouchableOpacity
-                style={styles.premiumCard}
-                onPress={() => setPlanId('premium')}
-            >
-                <View style={styles.premiumCardHeader}>
-                    <View>
-                        <Text style={[styles.megaTitle, { marginVertical: 0, fontSize: 32 }]}>Premium</Text>
-                        <View style={styles.premiumBadge}>
-                            <Text style={styles.premiumBadgeText}>FULL EXPERIENCE</Text>
-                        </View>
-                    </View>
-                    <View style={styles.priceLabel}>
-                        <Text style={styles.priceMain}>$12.99</Text>
-                        <Text style={styles.priceSub}>per month</Text>
-                    </View>
-                </View>
-
-                <LinearGradient
-                    colors={['rgba(94, 213, 255, 0.05)', 'rgba(94, 213, 255, 0.3)', 'rgba(249, 34, 255, 0.5)', '#F922FF']}
-                    style={styles.premiumFeatures}
-                >
-                    {[
-                        'Unlimited Voice & Text Chat',
-                        'Advanced Memory (Remembers everything)',
-                        'Unlock All 12 Scenes',
-                        'Deep Emotional Analytics',
-                        'Smart Voice Cloning'
-                    ].map((feature, i) => (
-                        <View key={i} style={styles.featureRow}>
-                            <View style={styles.featureCheckActive}>
-                                <Ionicons name="checkmark" size={16} color="#24D18B" />
-                            </View>
-                            <Text style={styles.featureText}>{feature}</Text>
-                        </View>
-                    ))}
-                    <View style={{ alignItems: 'flex-end', marginTop: 10 }}>
-                        <View style={[styles.radioCircle, planId === 'premium' && styles.radioCircleActive]}>
-                            {planId === 'premium' && <View style={styles.radioInner} />}
-                        </View>
-                    </View>
-                </LinearGradient>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-                style={styles.freemiumCard}
-                onPress={() => setPlanId('free')}
-            >
-                <View>
-                    <Text style={styles.freemiumTitle}>Freemium</Text>
-                    <Text style={styles.freemiumSub}>Basic Access</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <Text style={[styles.priceMain, { fontSize: 24 }]}>$0</Text>
-                    <View style={[styles.radioCircle, planId === 'free' && styles.radioCircleActive]}>
-                        {planId === 'free' && <View style={styles.radioInner} />}
-                    </View>
-                </View>
-            </TouchableOpacity>
 
             <TouchableOpacity
                 style={styles.trialButton}
@@ -820,7 +750,7 @@ export default function SignupScreen() {
                     end={{ x: 1, y: 0 }}
                     style={styles.trialButtonGradient}
                 >
-                    <Text style={styles.trialButtonText}>Start 7-Day Free Trial</Text>
+                    <Text style={styles.trialButtonText}>Start my free beta</Text>
                     <Ionicons name="arrow-forward" size={24} color="#fff" />
                 </LinearGradient>
             </TouchableOpacity>
@@ -828,7 +758,7 @@ export default function SignupScreen() {
     );
 
     const getStepLabel = () => {
-        if (step === 9) return 'UNLOCK FULL ACCESS';
+        if (step === 9) return 'Free Beta';
         const labels: Record<number, string> = {
             1: 'Create Account',
             2: 'Verification',
@@ -838,7 +768,7 @@ export default function SignupScreen() {
             6: 'Primary Language',
             7: 'AI Basics',
             8: 'Character',
-            9: 'Subscription'
+            9: 'Free Beta'
         };
         return labels[step] || 'Signup';
     };
@@ -1336,16 +1266,16 @@ const styles = StyleSheet.create({
     premiumContainer: {
         alignItems: 'center',
         width: '100%',
-        paddingBottom: 40,
+        paddingBottom: 24,
     },
     premiumAvatarContainer: {
-        marginBottom: 24,
+        marginBottom: 16,
         position: 'relative',
     },
     premiumAvatar: {
-        width: 140,
-        height: 140,
-        borderRadius: 70,
+        width: 112,
+        height: 112,
+        borderRadius: 56,
         borderWidth: 4,
         borderColor: '#5ED5FF20',
     },
@@ -1381,7 +1311,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 22,
         marginHorizontal: 10,
-        marginBottom: 32,
+        marginBottom: 16,
     },
     toggleWrapper: {
         flexDirection: 'row',
@@ -1472,6 +1402,13 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: 'rgba(0,0,0,0.6)',
         fontWeight: '600',
+    },
+    betaHighlights: {
+        width: '100%',
+        marginTop: 4,
+        marginBottom: 16,
+        gap: 12,
+        paddingHorizontal: 8,
     },
     premiumFeatures: {
         padding: 24,

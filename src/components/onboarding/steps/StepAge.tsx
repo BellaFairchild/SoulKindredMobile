@@ -3,7 +3,6 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const AGE_RANGES = [
-    { id: '14-18', label: '14 - 18' },
     { id: '18-30', label: '18 - 30' },
     { id: '30-40', label: '30 - 40' },
     { id: '50-60', label: '50 - 60' },
