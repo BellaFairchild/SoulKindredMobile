@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { View, Pressable, StyleSheet, Text, Dimensions, Image, Alert } from "react-native";
-import { CabinScene } from "@/components/livingWorld/CabinScene";
+import { View, Pressable, StyleSheet, Text, Image, Alert } from "react-native";
+import { CompanionStage } from "@/components/home/CompanionStage";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
 import { DrawerNavigationProp } from "@react-navigation/drawer";
@@ -14,14 +14,12 @@ import { useTheme } from '@/context/AppTheme';
 import { useAppStore, VaultItem } from "@/state/store";
 import DailyDropOverlay from "@/components/overlays/DailyDropOverlay";
 
-const { width, height } = Dimensions.get("window");
-
 export default function Home() {
   const { theme } = useTheme() as any;
   const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { rpmGlbUrl, moodKey, displayName, environment } = useSoulKindred();
+  const { moodKey, displayName, environment } = useSoulKindred();
   const isLight = theme.mode === "light";
 
   // Daily Drop Logic
@@ -58,20 +56,23 @@ export default function Home() {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-      {/* Background Image Layer */}
-      <View style={StyleSheet.absoluteFill}>
-        <Image
-          source={getBackgroundImage()}
-          style={[StyleSheet.absoluteFill, { top: 80 }]}
-          resizeMode="cover"
-        />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: isLight ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.3)" }]} />
-      </View>
-
-      {/* 3D Background Scene - DISABLED for Debugging Grey Screen */}
-      <View style={StyleSheet.absoluteFill}>
-        {/* <CabinScene /> */}
-        <View style={{ flex: 1, backgroundColor: theme.primary }} />
+      {/* Cabin picture, with a transparent companion view when a model is bundled. */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {environment === "cabin" ? (
+          <CompanionStage />
+        ) : (
+          <>
+            <Image
+              source={getBackgroundImage()}
+              style={[StyleSheet.absoluteFill, { top: 80 }]}
+              resizeMode="cover"
+            />
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { backgroundColor: isLight ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.3)" }]}
+            />
+          </>
+        )}
       </View>
 
       {/* Top Header / Bar */}
