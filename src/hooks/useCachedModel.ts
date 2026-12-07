@@ -1,6 +1,6 @@
 import { devLog, devWarn } from '../lib/log';
 import { useState, useEffect } from 'react';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 
 export function useCachedModel(url?: string) {
     const [localUri, setLocalUri] = useState<string | null>(null);

@@ -37,12 +37,35 @@ const tokenCache = {
     },
 };
 
-// Legacy AuthContext Shape (to minimize refactoring elsewhere for now)
+// The sign-in screens still call these. Clerk is the live sign-in.
+// These keep the same result the screens already get today:
+// email login does not sign anyone in, and the other buttons report that they are unavailable.
+type SignupProfile = {
+    username: string;
+    companionType: string | null;
+    avatarId: string | null;
+    aiName: string;
+    ageRange: string | null;
+    language: string;
+    personality: Record<string, number>;
+    voiceId: string;
+    themeId: string;
+    planId: string;
+    billingCycle: string;
+};
+
 interface AuthContextType {
     user: any | null; // Clerk User
     loading: boolean;
-    login: () => void; // Placeholder, Clerk handles UI usually
+    login: (email?: string, password?: string) => void;
     logout: () => Promise<void>;
+    signup: (email: string, password: string, profile: SignupProfile) => Promise<void>;
+    signInWithGoogle: () => Promise<void>;
+    signInWithFacebook: () => Promise<void>;
+}
+
+function unavailable(name: string): Promise<void> {
+    return Promise.reject(new Error(`${name} is not a function`));
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -64,13 +87,17 @@ function AuthContextWrapper({ children }: { children: React.ReactNode }) {
         await signOut();
     };
 
-    // Placeholder login - usually we just redirect to a SignedOut view which has <SignIn />
-    const login = () => {
+    // Placeholder login. Extra email and password arguments are ignored, same as before.
+    const login = (_email?: string, _password?: string) => {
         devLog("Trigger login flow logic here if needed");
     };
 
+    const signup: AuthContextType['signup'] = () => unavailable('signup');
+    const signInWithGoogle = () => unavailable('signInWithGoogle');
+    const signInWithFacebook = () => unavailable('signInWithFacebook');
+
     return (
-        <AuthContext.Provider value={{ user, loading, login, logout }}>
+        <AuthContext.Provider value={{ user, loading, login, logout, signup, signInWithGoogle, signInWithFacebook }}>
             {children}
         </AuthContext.Provider>
     );
@@ -99,7 +126,15 @@ export function useAuth() {
     if (!context) {
         // Graceful fallback for components inside Clerk but outside our wrapper?
         // Usually we throw, but for migration safety:
-        return { user: null, loading: true, login: () => { }, logout: async () => { } };
+        return {
+            user: null,
+            loading: true,
+            login: () => { },
+            logout: async () => { },
+            signup: () => unavailable('signup'),
+            signInWithGoogle: () => unavailable('signInWithGoogle'),
+            signInWithFacebook: () => unavailable('signInWithFacebook'),
+        };
     }
     return context;
 }

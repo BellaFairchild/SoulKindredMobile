@@ -6,7 +6,16 @@ import { useAuth } from '@/auth/useAuth';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { statusCodes } from '@react-native-google-signin/google-signin';
+
+function googleCancelledCode(): string | number | undefined {
+    if (Platform.OS === 'web') return undefined;
+    // Loaded only on a phone, and only after Google sign-in reports an error.
+    // Importing it on web crashes because that package requires a phone module.
+    const { statusCodes } = require('@react-native-google-signin/google-signin') as {
+        statusCodes: { SIGN_IN_CANCELLED: string | number };
+    };
+    return statusCodes.SIGN_IN_CANCELLED;
+}
 
 export default function LoginScreen() {
     const [email, setEmail] = useState('');
@@ -46,7 +55,7 @@ export default function LoginScreen() {
             router.replace('/');
         } catch (e: any) {
             devError('Google sign-in failed');
-            if (e.code === statusCodes.SIGN_IN_CANCELLED) {
+            if (Platform.OS !== 'web' && e.code === googleCancelledCode()) {
                 // Ignore cancellation
             } else if (e.code === 'auth/invalid-credential' || e.message?.includes('invalid-credential')) {
                 setError('Configuration Error: Add SHA-1 fingerprint to Firebase Console.');

@@ -35,16 +35,30 @@ export const initRevenueCat = async () => {
   }
 };
 
-export const fetchOfferings = async (): Promise<PurchasesPackage[]> => {
+export type Offering = {
+  id: string;
+  title: string;
+  description: string;
+};
+
+export const fetchOfferings = async (): Promise<Offering[]> => {
   try {
     const offerings = await Purchases.getOfferings();
-    if (offerings.current && offerings.current.availablePackages.length > 0) {
-      return offerings.current.availablePackages;
-    }
+    const packages = offerings.current?.availablePackages ?? [];
+    return packages.map((pack) => ({
+      id: pack.identifier,
+      title: pack.product.title,
+      description: pack.product.description,
+    }));
   } catch (e) {
     devError('Error fetching offerings');
   }
   return [];
+};
+
+export const fetchEntitlement = async (): Promise<EntitlementStatus> => {
+  const info = await getCustomerInfo();
+  return isPremium(info) ? 'active' : 'inactive';
 };
 
 export const getCustomerInfo = async (): Promise<CustomerInfo | null> => {

@@ -17,9 +17,11 @@ export default function CompanionScreen() {
         companionName,
         companionAge,
         companionGender,
-        companionPersonality,
-        selectedVoiceId
+        companionTraits,
+        companionVoiceId,
     } = useAppStore();
+    const companionPersonality = companionTraits.join(', ');
+    const selectedVoiceId = companionVoiceId;
 
     const SettingCard = ({ icon, title, subtitle, onPress }: any) => (
         <TouchableOpacity onPress={onPress}>

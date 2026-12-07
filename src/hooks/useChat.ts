@@ -33,9 +33,6 @@ export function useChat() {
     // Convex Hooks
     // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
     // Ideally we'd query "latest conversation" here.
-    const createConversation = useMutation(api.conversations.create ?? api.messages.setup); // Fallback if specific api not defined yet, assuming user will define 'create'
-    // Actually, let's just assume we need to trigger creation once.
-
     // For this migration, we'll rely on a manual effect to generic validation.
     // Instead of querying "latest", let's create a NEW conversation on mount for "Session-based" chat.
     // In a real app, you'd list previous conversations.

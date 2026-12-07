@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NotebookPen, MessageCircle, Sparkles, SmilePlus, X } from 'lucide-react';
+import { NotebookPen, MessageCircle, Sparkles, SmilePlus, X, type LucideIcon } from 'lucide-react';
 import { colors } from '../theme/colors';
 
 type DialActionKey = 'mood' | 'text' | 'journal';
@@ -12,7 +12,7 @@ interface MiniOrbProps {
   action: DialActionKey;
   label: string;
   description: string;
-  icon: React.ComponentType<{ size?: number }>;
+  icon: LucideIcon;
   color: string;
   open: boolean;
   onSelect: (action: DialActionKey) => void;
@@ -111,7 +111,7 @@ const PrimaryOrbButton: React.FC<PrimaryOrbButtonProps> = ({ open, toggle }) => 
 export const SpeedDial: React.FC<SpeedDialProps> = ({ onSelect }) => {
   const [open, setOpen] = useState(false);
 
-  const actions: { key: DialActionKey; label: string; description: string; icon: React.ComponentType<{ size?: number }>; color: string }[] = [
+  const actions: { key: DialActionKey; label: string; description: string; icon: LucideIcon; color: string }[] = [
     { key: 'mood', label: 'Mood', description: 'Quick pulse check', icon: SmilePlus, color: colors.mood },
     { key: 'text', label: 'Text', description: 'Message your companion', icon: MessageCircle, color: colors.text },
     { key: 'journal', label: 'Journal', description: 'Capture a thought', icon: NotebookPen, color: colors.journal }
