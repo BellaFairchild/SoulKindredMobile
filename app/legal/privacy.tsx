@@ -14,10 +14,15 @@ export default function PrivacyPolicyScreen() {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <Text style={[styles.title, { color: theme.text }]}>Privacy Policy</Text>
-                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: January 11, 2026</Text>
+                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: December 7, 2026</Text>
 
                 <Text style={[styles.p, { color: theme.text }]}>
                     At <Text style={styles.bold}>Soul Kindred</Text>, we believe your journey with your AI companion is sacred. We are committed to protecting your privacy and ensuring you understand exactly how your data is used.
+                </Text>
+
+                <Text style={[styles.h2, { color: theme.primaryText }]}>Who This Is For</Text>
+                <Text style={[styles.p, { color: theme.text }]}>
+                    Soul Kindred is only for adults 18 and older and is not meant for anyone under 18.
                 </Text>
 
                 <Text style={[styles.h2, { color: theme.primaryText }]}>1. What We Collect (and Why)</Text>

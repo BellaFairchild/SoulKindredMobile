@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 const AGE_RANGES = [
     { id: '18-30', label: '18 - 30' },
     { id: '30-40', label: '30 - 40' },
+    { id: '40-50', label: '40 - 50' },
     { id: '50-60', label: '50 - 60' },
     { id: 'older', label: 'Older' },
 ];

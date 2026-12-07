@@ -460,6 +460,15 @@ export default function SignupScreen() {
             />
 
             <PickerCard
+                title="40 - 50"
+                description="Mid-career / Experience"
+                selected={ageRange === '40-50'}
+                onSelect={() => setAgeRange('40-50')}
+                icon="leaf-outline"
+                iconBgColor="#EEF6E8"
+            />
+
+            <PickerCard
                 title="50 - 60"
                 description="Established / Reflective"
                 selected={ageRange === '50-60'}
