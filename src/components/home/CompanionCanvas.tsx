@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef } from "react";
-import { PixelRatio, StyleSheet, View } from "react-native";
+import { AppState, PixelRatio, StyleSheet, View } from "react-native";
 import { Asset } from "expo-asset";
 import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
 import { useAnimations, useGLTF } from "@react-three/drei/native";
@@ -10,10 +10,14 @@ import {
   TARGET_FPS,
   canvasDrawScale,
   canvasFrameloop,
+  advanceContextWatch,
+  createContextWatch,
   createSlowWatch,
   graphicsContextIsLost,
+  noteContextSample,
   observeFrame,
   pickIdleClipName,
+  type ContextWatch,
   type SlowWatch,
 } from "./stagePolicy";
 
@@ -82,7 +86,7 @@ export function CompanionCanvas({
             <FramePacer fps={TARGET_FPS} enabled={active} />
             <GlFrameCount counter={frameCount} />
             <SlowFrameWatch onSlow={onSlow} />
-            <GraphicsWatch onLost={onContextLost} />
+            <GraphicsWatch active={active} onLost={onContextLost} />
             {sway ? <GentleSway /> : null}
             <Suspense fallback={null}>
               <CompanionAvatar source={source} playIdle={playIdle} />
@@ -139,24 +143,32 @@ function SlowFrameWatch({ onSlow }: { onSlow: () => void }) {
 
 /**
  * Ask the real graphics context if it has died.
- * The canvas stand-in never fires webglcontextlost, so a listener on it stays quiet
- * while a dead surface can keep sitting on top of the cabin.
+ * The canvas stand-in never fires webglcontextlost.
+ * We ask rarely, and only while the screen is on. A phone drops this surface
+ * in the background, and that must not turn the avatar off for good.
+ * Asking also flushes the draw queue, so this does not run on every frame.
  */
-function GraphicsWatch({ onLost }: { onLost: () => void }) {
+function GraphicsWatch({ active, onLost }: { active: boolean; onLost: () => void }) {
   const gl = useThree((state) => state.gl);
   const onLostRef = useRef(onLost);
   onLostRef.current = onLost;
-  const reported = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const watch = useRef<ContextWatch>(createContextWatch());
   const seenPixels = useRef(false);
 
-  useFrame(() => {
-    if (reported.current) return;
+  useFrame((_state, delta) => {
+    const screenActive = activeRef.current && AppState.currentState === "active";
+    const advanced = advanceContextWatch(watch.current, delta, screenActive);
+    watch.current = advanced.watch;
+    if (!advanced.shouldSample) return;
+
     const context = gl.getContext() as { isContextLost?: () => boolean; drawingBufferWidth?: number } | null;
     const width = context?.drawingBufferWidth;
     if (typeof width === "number" && width > 0) seenPixels.current = true;
-    if (!graphicsContextIsLost(context, seenPixels.current)) return;
-    reported.current = true;
-    onLostRef.current();
+    const sample = noteContextSample(watch.current, graphicsContextIsLost(context, seenPixels.current));
+    watch.current = sample.watch;
+    if (sample.failed) onLostRef.current();
   });
 
   return null;

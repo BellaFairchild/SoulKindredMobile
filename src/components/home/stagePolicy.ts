@@ -120,8 +120,10 @@ type GraphicsContext = {
 } | null | undefined;
 
 /**
+ * One reading of the live graphics context.
  * The phone canvas stand-in does not emit webglcontextlost.
- * The live context reports loss itself, or its drawing size drops to nothing after it had pixels.
+ * A lost context, or a drawing size that drops to nothing after it had pixels, is one bad reading.
+ * One reading is not enough to give up. See `noteContextSample`.
  */
 export function graphicsContextIsLost(context: GraphicsContext, seenPixels: boolean): boolean {
   if (!context) return seenPixels;
@@ -132,6 +134,53 @@ export function graphicsContextIsLost(context: GraphicsContext, seenPixels: bool
   }
   const width = context.drawingBufferWidth;
   return seenPixels && typeof width === "number" && width <= 0;
+}
+
+/** How often to ask the graphics context if it is still alive. Asking flushes the phone's draw queue. */
+export const CONTEXT_SAMPLE_SECONDS = 0.5;
+
+/** Lost readings in a row, while the screen is actually on, before we drop the 3D view. */
+export const CONTEXT_LOST_STREAK = 3;
+
+export type ContextWatch = {
+  sinceSample: number;
+  lostStreak: number;
+  reported: boolean;
+};
+
+export function createContextWatch(): ContextWatch {
+  return { sinceSample: 0, lostStreak: 0, reported: false };
+}
+
+/**
+ * Decide whether this frame should ask the graphics context anything.
+ * A pause, a hitch, or the screen being off resets the streak and does not ask.
+ * Phones drop the graphics surface in the background. That is normal and must not stick.
+ */
+export function advanceContextWatch(
+  watch: ContextWatch,
+  deltaSeconds: number,
+  screenActive: boolean,
+): { watch: ContextWatch; shouldSample: boolean } {
+  if (watch.reported) return { watch, shouldSample: false };
+  if (!screenActive || !Number.isFinite(deltaSeconds) || deltaSeconds > FRAME_GAP_SECONDS) {
+    return { watch: { ...watch, sinceSample: 0, lostStreak: 0 }, shouldSample: false };
+  }
+  if (deltaSeconds <= 0) return { watch, shouldSample: false };
+  const sinceSample = watch.sinceSample + deltaSeconds;
+  if (sinceSample < CONTEXT_SAMPLE_SECONDS) {
+    return { watch: { ...watch, sinceSample }, shouldSample: false };
+  }
+  return { watch: { ...watch, sinceSample: 0 }, shouldSample: true };
+}
+
+/** Fold one reading into the streak. A healthy reading clears it. */
+export function noteContextSample(watch: ContextWatch, lost: boolean): { watch: ContextWatch; failed: boolean } {
+  if (watch.reported) return { watch, failed: false };
+  if (!lost) return { watch: { ...watch, lostStreak: 0 }, failed: false };
+  const lostStreak = watch.lostStreak + 1;
+  const failed = lostStreak >= CONTEXT_LOST_STREAK;
+  return { watch: { ...watch, lostStreak, reported: failed }, failed };
 }
 
 /**

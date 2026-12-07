@@ -9,11 +9,14 @@ import {
   IDLE_FADE_SECONDS,
   SLOW_FRAME_THRESHOLD,
   TARGET_FPS,
+  advanceContextWatch,
   canvasDrawScale,
   canvasFrameloop,
   clampDpr,
+  createContextWatch,
   createSlowWatch,
   graphicsContextIsLost,
+  noteContextSample,
   isFrameRateTooSlow,
   noteFrame,
   observeFrame,
@@ -105,6 +108,49 @@ describe("stage policy", () => {
     }
     assert.equal(flagged, true);
     assert.equal(watch.settled, true);
+  });
+
+  it("does not treat a backgrounded graphics surface as a broken one", () => {
+    let watch = createContextWatch();
+    const paused = advanceContextWatch(watch, 0.5, false);
+    assert.equal(paused.shouldSample, false);
+    assert.equal(paused.watch.lostStreak, 0);
+
+    watch = noteContextSample(paused.watch, true).watch;
+    assert.equal(watch.lostStreak, 1);
+    const background = advanceContextWatch(watch, 3, false);
+    assert.equal(background.watch.lostStreak, 0);
+    assert.equal(background.shouldSample, false);
+
+    let failed = false;
+    watch = background.watch;
+    for (let i = 0; i < 2; i += 1) {
+      const ready = advanceContextWatch(watch, 0.5, true);
+      watch = ready.watch;
+      assert.equal(ready.shouldSample, true);
+      const sample = noteContextSample(watch, true);
+      watch = sample.watch;
+      failed = sample.failed;
+    }
+    assert.equal(failed, false);
+    const cleared = noteContextSample(watch, false);
+    assert.equal(cleared.watch.lostStreak, 0);
+    assert.equal(cleared.failed, false);
+  });
+
+  it("drops the 3D view only after repeated lost readings while the screen is on", () => {
+    let watch = createContextWatch();
+    let failed = false;
+    for (let i = 0; i < 3; i += 1) {
+      const stepped = advanceContextWatch(watch, 0.5, true);
+      assert.equal(stepped.shouldSample, true);
+      const sample = noteContextSample(stepped.watch, true);
+      watch = sample.watch;
+      failed = sample.failed;
+    }
+    assert.equal(failed, true);
+    assert.equal(watch.reported, true);
+    assert.equal(advanceContextWatch(watch, 0.5, true).shouldSample, false);
   });
 
   it("notices a graphics context that has died, and ignores a surface that has not drawn yet", () => {
