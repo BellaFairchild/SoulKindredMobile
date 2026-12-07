@@ -1,6 +1,7 @@
+import { devLog } from '../src/lib/log';
 import React, { useState } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
-import Paywall from 'react-native-purchases-ui';
+import RevenueCatUI from 'react-native-purchases-ui';
 import { useNavigation, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '@/context/AppTheme';
@@ -18,17 +19,17 @@ export default function PaywallScreen() {
     // Callback when purchase is completed
     const onPurchaseCompleted = ({ customerInfo }: { customerInfo: any }) => {
         if (isPremium(customerInfo)) {
-            console.log('Purchase successful, unlocking content...');
+            devLog('Purchase successful, unlocking content...');
             router.back(); // Or navigate to a "Success" screen
         }
     };
 
     const onRestoreCompleted = ({ customerInfo }: { customerInfo: any }) => {
         if (isPremium(customerInfo)) {
-            console.log('Restore successful');
+            devLog('Restore successful');
             router.back();
         } else {
-            console.log('Restore completed but no active entitlement found');
+            devLog('Restore completed but no active entitlement found');
             // Optionally show an alert here
         }
     };
@@ -37,15 +38,13 @@ export default function PaywallScreen() {
         <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
             <StatusBar style="light" />
 
-            <Paywall
+            <RevenueCatUI.Paywall
                 onPurchaseCompleted={onPurchaseCompleted}
                 onRestoreCompleted={onRestoreCompleted}
                 options={{
                     displayCloseButton: true,
+                    fontFamily: theme.typography.body,
                 }}
-                fontFamily={theme.typography.body}
-            // You can customize colors here if the native UI allows, 
-            // or rely on RevenueCat dashboard configuration
             />
         </View>
     );

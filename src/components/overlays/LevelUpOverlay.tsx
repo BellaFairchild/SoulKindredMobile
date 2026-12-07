@@ -10,7 +10,7 @@ import { useAppStore } from '@/state/store';
 const { width, height } = Dimensions.get('window');
 
 export default function LevelUpOverlay() {
-    const { hideOverlay } = useOverlay();
+    const { closeOverlay } = useOverlay();
     const insets = useSafeAreaInsets();
     const level = useAppStore(state => state.level) || 1;
     const resonance = useAppStore(state => state.resonance) || 0;
@@ -84,7 +84,7 @@ export default function LevelUpOverlay() {
                     </View>
                 </View>
 
-                <TouchableOpacity style={styles.button} onPress={hideOverlay}>
+                <TouchableOpacity style={styles.button} onPress={closeOverlay}>
                     <Text style={styles.buttonText}>Continue Journey</Text>
                 </TouchableOpacity>
 

@@ -1,3 +1,4 @@
+import { devError, devWarn } from '../lib/log';
 import Purchases, { PurchasesPackage, CustomerInfo, LOG_LEVEL } from 'react-native-purchases';
 import { Platform } from 'react-native';
 
@@ -18,7 +19,7 @@ export const initRevenueCat = async () => {
     } else if (Platform.OS === 'android' && API_KEY_ANDROID) {
       await Purchases.configure({ apiKey: API_KEY_ANDROID });
     } else {
-      console.warn('RevenueCat API keys not found via initRevenueCat.');
+      devWarn('RevenueCat API keys not found via initRevenueCat.');
       return;
     }
 
@@ -26,31 +27,45 @@ export const initRevenueCat = async () => {
     await Purchases.setLogLevel(LOG_LEVEL.DEBUG);
   } catch (error: any) {
     if (error.message?.includes("Invalid API key") || error.message?.includes("native store is not available")) {
-      console.warn("RevenueCat Initialization Skipped: Running in Expo Go without Test Store key.");
+      devWarn("RevenueCat Initialization Skipped: Running in Expo Go without Test Store key.");
       // App continues in "Free" mode gracefully
     } else {
-      console.error("RevenueCat Init Error:", error);
+      devError("RevenueCat init error");
     }
   }
 };
 
-export const fetchOfferings = async (): Promise<PurchasesPackage[]> => {
+export type Offering = {
+  id: string;
+  title: string;
+  description: string;
+};
+
+export const fetchOfferings = async (): Promise<Offering[]> => {
   try {
     const offerings = await Purchases.getOfferings();
-    if (offerings.current && offerings.current.availablePackages.length > 0) {
-      return offerings.current.availablePackages;
-    }
+    const packages = offerings.current?.availablePackages ?? [];
+    return packages.map((pack) => ({
+      id: pack.identifier,
+      title: pack.product.title,
+      description: pack.product.description,
+    }));
   } catch (e) {
-    console.error('Error fetching offerings:', e);
+    devError('Error fetching offerings');
   }
   return [];
+};
+
+export const fetchEntitlement = async (): Promise<EntitlementStatus> => {
+  const info = await getCustomerInfo();
+  return isPremium(info) ? 'active' : 'inactive';
 };
 
 export const getCustomerInfo = async (): Promise<CustomerInfo | null> => {
   try {
     return await Purchases.getCustomerInfo();
   } catch (e) {
-    console.error('Error getting customer info:', e);
+    devError('Error getting customer info');
     return null;
   }
 };
@@ -61,7 +76,7 @@ export const purchasePackage = async (pack: PurchasesPackage): Promise<boolean> 
     return isPremium(customerInfo);
   } catch (e: any) {
     if (!e.userCancelled) {
-      console.error('Error purchasing package:', e);
+      devError('Error purchasing package');
     }
     return false;
   }
@@ -72,7 +87,7 @@ export const restorePurchases = async (): Promise<boolean> => {
     const customerInfo = await Purchases.restorePurchases();
     return isPremium(customerInfo);
   } catch (e) {
-    console.error('Error restoring purchases:', e);
+    devError('Error restoring purchases');
     return false;
   }
 };

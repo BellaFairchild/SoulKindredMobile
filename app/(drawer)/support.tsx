@@ -1,10 +1,5 @@
-import { ComingSoon } from '@/components/tools/ComingSoon';
+import GetHelpScreen from '@/components/help/GetHelpScreen';
 
 export default function SupportScreen() {
-  return (
-    <ComingSoon
-      title="Soul Support"
-      subtitle="Need guidance? Our team and your companion are working on a dedicated portal to help you navigate the Kindred."
-    />
-  );
+  return <GetHelpScreen />;
 }

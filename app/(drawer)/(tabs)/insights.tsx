@@ -12,7 +12,7 @@ import { useTheme } from '@/context/AppTheme';
 import { GlowCard } from '@/components/tools/GlowCard';
 import { useStreak } from '@/state/selectors';
 import { useOverlay } from '@/context/OverlayContext';
-import { TAB_BAR_HEIGHT, TAB_BAR_BOTTOM_MARGIN } from '@/constants/layout';
+import { tabBarScrollPadding } from '@/constants/layout';
 
 const { width } = Dimensions.get('window');
 
@@ -69,6 +69,13 @@ export default function InsightsScreen() {
         return media.length > 0 ? media.slice(0, 5) : vaultItems.slice(0, 5);
     }, [vaultItems]);
 
+    // Short day names (e.g. "Mon") so all 7 fit at a readable size on small phones
+    const dayLabels = useMemo(() => {
+        const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const today = new Date().getDay();
+        return Array.from({ length: 7 }, (_, i) => (i === 6 ? 'Today' : names[(today - 6 + i + 7) % 7]));
+    }, []);
+
     // Chart Data
     const chartPath = useMemo(() => {
         // Get last 7 values
@@ -105,7 +112,7 @@ export default function InsightsScreen() {
             <ScrollView
                 contentContainerStyle={[
                     styles.scrollContent,
-                    { paddingTop: 120, paddingBottom: TAB_BAR_HEIGHT + TAB_BAR_BOTTOM_MARGIN + insets.bottom + 20 }
+                    { paddingTop: 120, paddingBottom: tabBarScrollPadding(insets.bottom) }
                 ]}
                 showsVerticalScrollIndicator={false}
             >
@@ -114,7 +121,7 @@ export default function InsightsScreen() {
                     <Text style={[styles.heroTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
                         Weekly Mindful Check
                     </Text>
-                    <Text style={[styles.heroSubtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)', fontFamily: theme.typography.main }]}>
+                    <Text style={[styles.heroSubtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.6)', fontFamily: theme.typography.main }]}>
                         Your emotional rhythm is {moodHistory.length < 3 ? 'stabilizing' : 'flowing'}.
                     </Text>
                 </View>
@@ -128,20 +135,20 @@ export default function InsightsScreen() {
                                 Emotional Rhythm
                             </Text>
                         </View>
-                        <Text style={[styles.cardAction, { color: theme.primary, fontFamily: theme.typography.button }]}>7 Days</Text>
+                        <Text style={[styles.cardAction, { color: theme.primaryText, fontFamily: theme.typography.button }]}>7 Days</Text>
                     </View>
 
                     <View style={styles.chartContainer}>
                         {/* Y-Axis Labels */}
                         <View style={styles.yAxis}>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)' }]}>High</Text>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)' }]}>Avg</Text>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)' }]}>Low</Text>
+                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>High</Text>
+                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Avg</Text>
+                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Low</Text>
                         </View>
 
                         {/* Chart Area */}
                         <View style={styles.graphArea}>
-                            <Svg height="100" width="100%" viewBox="0 0 260 100">
+                            <Svg height="100" width="100%" viewBox="0 0 260 100" preserveAspectRatio="none">
                                 <Defs>
                                     <SvgGradient id="grad" x1="0" y1="0" x2="100%" y2="0">
                                         <Stop offset="0" stopColor={theme.alert} stopOpacity="1" />
@@ -149,9 +156,11 @@ export default function InsightsScreen() {
                                     </SvgGradient>
                                 </Defs>
                                 {/* Dynamic Curve */}
+                                {/* Soft fill under the curve (was solid black before) */}
                                 <Path
-                                    d={`M0,100 ${chartPath}`}
-                                // Hack: prepend/update path logic if needed, but 'chartPath' is full path now
+                                    d={`${chartPath} L 260,100 L 0,100 Z`}
+                                    fill="url(#grad)"
+                                    fillOpacity={0.15}
                                 />
                                 <Path
                                     d={chartPath}
@@ -166,8 +175,8 @@ export default function InsightsScreen() {
 
                     {/* X-Axis Labels */}
                     <View style={styles.xAxis}>
-                        {['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Today'].map((day, i) => (
-                            <Text key={i} style={[styles.axisDay, { fontSize: 8, color: isLight ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.4)' }]}>{day}</Text>
+                        {dayLabels.map((day, i) => (
+                            <Text key={i} style={[styles.axisDay, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>{day}</Text>
                         ))}
                     </View>
                 </GlowCard>
@@ -183,7 +192,7 @@ export default function InsightsScreen() {
                                     <Text style={[styles.statValue, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
                                         {streak}
                                     </Text>
-                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', fontFamily: theme.typography.h3 }]}>
+                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>
                                         Day Streak
                                     </Text>
                                 </View>
@@ -200,7 +209,7 @@ export default function InsightsScreen() {
                                     <Text style={[styles.statValue, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
                                         42m
                                     </Text>
-                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.5)', fontFamily: theme.typography.h3 }]}>
+                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>
                                         Mindful
                                     </Text>
                                 </View>
@@ -215,7 +224,7 @@ export default function InsightsScreen() {
                         Recent Unlocks
                     </Text>
                     <Pressable onPress={() => navigation.navigate("vault")}>
-                        <Text style={[styles.seeAll, { color: theme.secondary, fontFamily: theme.typography.button }]}>See Vault</Text>
+                        <Text style={[styles.seeAll, { color: theme.secondaryText, fontFamily: theme.typography.button }]}>See Vault</Text>
                     </Pressable>
                 </View>
 
@@ -262,8 +271,8 @@ export default function InsightsScreen() {
                     <Pressable style={{ flex: 1 }} onPress={() => router.push('/(drawer)/(tabs)/journal')}>
                         <GlowCard isLight={isLight} gradientColors={['#F472B6', '#C084FC']}>
                             <View style={styles.actionBtnContent}>
-                                <Ionicons name="pencil" size={32} color="#FFFFFF" />
-                                <Text style={[styles.actionBtnText, { fontFamily: theme.typography.button }]}>Log Mood</Text>
+                                <Ionicons name="pencil" size={32} color={isLight ? '#BE185D' : '#FFFFFF'} />
+                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#BE185D' : '#FFFFFF', fontFamily: theme.typography.button }]}>Log Mood</Text>
                             </View>
                         </GlowCard>
                     </Pressable>
@@ -271,8 +280,8 @@ export default function InsightsScreen() {
                     <Pressable style={{ flex: 1 }} onPress={() => showOverlay('breath')}>
                         <GlowCard isLight={isLight} gradientColors={['#22D3EE', '#38BDF8']}>
                             <View style={styles.actionBtnContent}>
-                                <Ionicons name="leaf" size={32} color="#FFFFFF" />
-                                <Text style={[styles.actionBtnText, { fontFamily: theme.typography.button }]}>Breathe</Text>
+                                <Ionicons name="leaf" size={32} color={isLight ? '#0E7490' : '#FFFFFF'} />
+                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#0E7490' : '#FFFFFF', fontFamily: theme.typography.button }]}>Breathe</Text>
                             </View>
                         </GlowCard>
                     </Pressable>
@@ -280,8 +289,8 @@ export default function InsightsScreen() {
                     <Pressable style={{ flex: 1 }} onPress={() => showOverlay('burn')}>
                         <GlowCard isLight={isLight} gradientColors={['#EF4444', '#B91C1C']}>
                             <View style={styles.actionBtnContent}>
-                                <Ionicons name="flame" size={32} color="#FFFFFF" />
-                                <Text style={[styles.actionBtnText, { fontFamily: theme.typography.button }]}>Burn Worry</Text>
+                                <Ionicons name="flame" size={32} color={isLight ? '#B91C1C' : '#FFFFFF'} />
+                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#B91C1C' : '#FFFFFF', fontFamily: theme.typography.button }]}>Burn Worry</Text>
                             </View>
                         </GlowCard>
                     </Pressable>
@@ -339,7 +348,7 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     axisText: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
         textAlign: 'right',
     },
@@ -357,7 +366,7 @@ const styles = StyleSheet.create({
         paddingRight: 10,
     },
     axisDay: {
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
     },
     // Grid Stats
@@ -434,7 +443,7 @@ const styles = StyleSheet.create({
     // Action Grid
     actionGrid: {
         flexDirection: 'row',
-        gap: 16,
+        gap: 10,
     },
     actionBtnContent: {
         alignItems: 'center',
@@ -444,9 +453,8 @@ const styles = StyleSheet.create({
     },
     actionBtnText: {
         color: '#fff',
-        fontSize: 16,
+        fontSize: 13, // fits "Breathe" on one line even on the smallest phones
         fontWeight: '800',
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        textAlign: 'center',
     }
 });

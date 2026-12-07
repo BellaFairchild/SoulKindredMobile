@@ -86,13 +86,13 @@ export default function BurnOverlay() {
                                 style={[styles.input, { color: isLight ? '#0F172A' : '#FFFFFF', fontFamily: theme.typography.main }]}
                                 multiline
                                 placeholder="Write down what is troubling you..."
-                                placeholderTextColor={isLight ? '#94A3B8' : '#64748B'}
+                                placeholderTextColor={isLight ? '#64748B' : '#94A3B8'}
                                 value={worry}
                                 onChangeText={setWorry}
                                 autoFocus
                             />
                         </View>
-                        <Text style={[styles.hint, { color: theme.secondary }]}>
+                        <Text style={[styles.hint, { color: theme.secondaryText }]}>
                             When you are ready, burn it away.
                         </Text>
                     </Animated.View>
@@ -120,7 +120,7 @@ export default function BurnOverlay() {
                             Gone.
                         </Text>
                         <Pressable onPress={closeOverlay} style={styles.doneBtn}>
-                            <Text style={{ color: theme.primary, fontWeight: 'bold' }}>Close</Text>
+                            <Text style={{ color: theme.primaryText, fontWeight: 'bold' }}>Close</Text>
                         </Pressable>
                     </View>
                 )}

@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 
 // Use documentDirectory so it survives longer than cache
 const DIR = `${FileSystem.documentDirectory}rpm-icons/`;

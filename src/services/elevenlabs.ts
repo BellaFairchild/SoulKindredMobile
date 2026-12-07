@@ -1,61 +1,11 @@
-const apiKey = process.env.EXPO_PUBLIC_ELEVENLABS_API_KEY;
-
-if (!apiKey) {
-    console.warn("ElevenLabs API Key is missing. Voice features will be limited.");
-}
-
+/**
+ * ElevenLabs is no longer called from the phone app.
+ * Voice is switched off for the first beta, and when it returns it will run on the
+ * server so no voice key lives inside the app.
+ *
+ * Kept as a harmless placeholder so screens that import it still work.
+ */
 export const elevenLabsService = {
-    /**
-     * Fetch all available voices from the authenticated account.
-     */
-    getVoices: async () => {
-        try {
-            if (!apiKey) return [];
-
-            const response = await fetch('https://api.elevenlabs.io/v1/voices', {
-                method: 'GET',
-                headers: {
-                    'xi-api-key': apiKey,
-                    'Content-Type': 'application/json'
-                }
-            });
-
-            if (!response.ok) {
-                const errorText = await response.text();
-                console.error("ElevenLabs API Error:", response.status, errorText);
-                return [];
-            }
-
-            const data = await response.json();
-            return data.voices || [];
-        } catch (error) {
-            console.error("Failed to fetch voices:", error);
-            return [];
-        }
-    },
-
-    /**
-     * Get a specific voice by ID.
-     */
-    getVoice: async (voiceId: string) => {
-        try {
-            // Note: Since we are listing all voices, we typically already have the data.
-            // But if we need to fetch specifically:
-            if (!apiKey) return null;
-
-            const response = await fetch(`https://api.elevenlabs.io/v1/voices/${voiceId}`, {
-                method: 'GET',
-                headers: {
-                    'xi-api-key': apiKey,
-                    'Content-Type': 'application/json'
-                }
-            });
-
-            if (!response.ok) return null;
-            return await response.json();
-        } catch (error) {
-            console.error(`Failed to fetch voice ${voiceId}:`, error);
-            return null;
-        }
-    }
+    getVoices: async (): Promise<any[]> => [],
+    getVoice: async (_voiceId: string): Promise<any | null> => null,
 };

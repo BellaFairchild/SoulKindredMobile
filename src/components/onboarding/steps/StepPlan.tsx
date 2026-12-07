@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
         marginTop: 4,
         alignSelf: 'flex-start',
     },
-    badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+    badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
     features: { gap: 12 },
     featureRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     featureText: { fontSize: 15, color: 'rgba(255,255,255,0.6)' },

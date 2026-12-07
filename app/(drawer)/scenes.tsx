@@ -79,7 +79,7 @@ export default function ScenesScreen() {
       >
         {/* Greetings */}
         <View style={styles.heroSection}>
-          <Text style={[styles.subtitle, { color: isLight ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.5)", fontFamily: theme.typography.main }]}>
+          <Text style={[styles.subtitle, { color: isLight ? "rgba(0,0,0,0.6)" : "rgba(255,255,255, 0.7)", fontFamily: theme.typography.main }]}>
             Lets Start On Our Journey, {displayName}
           </Text>
           <Text style={[styles.title, { color: isLight ? theme.neutralDark : "#FFF", fontFamily: theme.typography.h2 }]}>
@@ -153,7 +153,7 @@ export default function ScenesScreen() {
             >
               <Text style={[
                 styles.categoryText,
-                { color: activeCategory === cat ? "#FFF" : isLight ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.6)" }
+                { color: activeCategory === cat ? "#FFF" : isLight ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.6)" }
               ]}>
                 {cat}
               </Text>
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   ratingText: {
-    fontSize: 10,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.7)',
     fontWeight: '600',
   },

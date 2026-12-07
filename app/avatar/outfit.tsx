@@ -48,7 +48,7 @@ export default function OutfitCreator() {
       if (!id) return;
 
       const glb = `https://models.readyplayer.me/${id}.glb`;
-      const remoteIcon = rpm2dUrl(id, { size: 256, camera: "portrait", pose: "relaxed" });
+      const remoteIcon = rpm2dUrl(id);
 
       const nextVersion = version + 1;
       bumpVersion(nextVersion);

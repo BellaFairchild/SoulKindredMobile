@@ -11,14 +11,15 @@ import { setJSExceptionHandler, setNativeExceptionHandler } from 'react-native-e
 
 const errorHandler = (error: any, isFatal?: boolean) => {
   // TODO: send error to your server
-  console.log(error, isFatal);
+  // Never print crash details in a real build: they can contain personal data.
+  if (__DEV__) console.log(error, isFatal);
 };
 
 setJSExceptionHandler(errorHandler);
 
 setNativeExceptionHandler((errorString: string) => {
   // TODO: send error to your server
-  console.log(errorString);
+  if (__DEV__) console.log(errorString);
 });
 
 

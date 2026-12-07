@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 function CabinModel() {
   // Attempting the BIG file again, but with sanitation
-  const { scene } = useGLTF(require('../../../assets/models/CabinScene.glb'));
+  const gltf = useGLTF(require('../../../assets/models/CabinScene.glb'));
+  const scene = Array.isArray(gltf) ? gltf[0].scene : gltf.scene;
 
   // "Geometry Extraction Mode": The Ultimate Sanitizer 🛡️
   const safeScene = useMemo(() => {

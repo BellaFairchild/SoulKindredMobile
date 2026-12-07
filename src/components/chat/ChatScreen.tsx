@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, Pressable, FlatList, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/context/AppTheme';
 import { useChat } from '@/hooks/useChat';
+import { VOICE_ENABLED, VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE } from '@/constants/features';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { useAuth } from '@/auth/useAuth';
 import { useTextToSpeech } from '@/hooks/useTextToSpeech';
@@ -24,6 +26,8 @@ import { Image } from 'react-native';
 export default function ChatScreen() {
   const { theme } = useTheme() as any;
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const openHelp = () => router.push('/(drawer)/support');
 
   // Header is absolute ~64pt height.
   const headerHeight = 64;
@@ -46,7 +50,6 @@ export default function ChatScreen() {
 
   useEffect(() => {
     if (energy <= 0 || isTired) {
-      console.log("Force refilling energy for testing...");
       refill();
     }
   }, [energy, isTired]);
@@ -92,6 +95,7 @@ export default function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [isHandsFree, setIsHandsFree] = useState(false);
   const [sceneSelectorVisible, setSceneSelectorVisible] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const flatListRef = useRef<FlatList>(null);
   const currentSceneId = useAppStore(state => state.currentSceneId);
 
@@ -102,26 +106,18 @@ export default function ChatScreen() {
   useEffect(() => {
     let timeout: NodeJS.Timeout;
 
-    // Debug Log
-    if (isHandsFree) {
-      console.log("Hands-Free Check:", { isSpeaking, isRecording, msgCount: messages.length });
-    }
-
     // If Hands-Free is ON, we are NOT speaking, and NOT recording...
     // ...and we have messages (meaning the AI likely just finished replying)
     if (isHandsFree && !isSpeaking && !isRecording && messages.length > 0) {
       const lastMsg = messages[0];
       // Only auto-record if the last message was from AI (user: 2)
       if (lastMsg.user._id === 2 && !lastMsg.text.includes("...")) {
-        console.log("Hands-Free: Auto-starting recording in 1200ms...");
         // Add a small delay so it doesn't cut in instantly
         timeout = setTimeout(() => {
           // Double check conditions haven't changed
           if (isHandsFree && !isSpeaking && !isRecording) {
-            console.log("Hands-Free: Starting Recording NOW.");
             startRecording((text) => {
               // This callback runs when VAD detects silence and finishes transcribing
-              console.log("Hands-Free: Received text:", text);
               if (text && text.trim()) {
                 sendMessage(text);
               }
@@ -187,6 +183,12 @@ export default function ChatScreen() {
   };
 
   const isLight = theme.mode === 'light';
+  // Shorter phones get a smaller welcome so it doesn't slide under the message bar.
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const compact = screenHeight < 700;
+  // On phones the three tool icons steal space from the message box, so they
+  // collapse into one + button. Tablets keep the icons in the row.
+  const compactComposer = screenWidth < 420;
 
   return (
     <KeyboardAvoidingView
@@ -215,14 +217,14 @@ export default function ChatScreen() {
       {/* Messages or Empty State */}
       {messages.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={[styles.emptyIconCircle, { backgroundColor: isLight ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.05)' }]}>
+          <View style={[styles.emptyIconCircle, compact && styles.emptyIconCircleCompact, { backgroundColor: isLight ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.05)' }]}>
             <Ionicons name="sparkles" size={48} color={theme.primary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>Soul Kindred</Text>
-          <Text style={[styles.emptySubtitle, { color: theme.secondary }]}>
+          <Text style={[styles.emptyTitle, compact && styles.emptyTitleCompact, { color: theme.text }]}>Soul Kindred</Text>
+          <Text style={[styles.emptySubtitle, compact && styles.emptySubtitleCompact, { color: theme.secondaryText }, isLight && styles.lightGlow]}>
             I'm here to listen, support, and grow with you.
           </Text>
-          <Text style={[styles.emptyTip, { color: theme.secondary }]}>
+          <Text style={[styles.emptyTip, compact && styles.emptyTipCompact, { color: theme.secondaryText }, isLight && styles.lightGlow]}>
             Say "Hello" or tap the microphone to start.
           </Text>
         </View>
@@ -235,6 +237,8 @@ export default function ChatScreen() {
             <ChatBubble
               message={item.text}
               isUser={item.user._id === 1}
+              safety={item.safety}
+              onGetHelp={openHelp}
             />
           )}
           style={styles.list}
@@ -246,17 +250,9 @@ export default function ChatScreen() {
       {isLoading && messages.length > 0 && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={[styles.loadingText, { color: theme.secondary }]}>Thinking...</Text>
+          <Text style={[styles.loadingText, { color: theme.secondaryText }]}>Thinking...</Text>
         </View>
       )}
-
-      {/* Debug: Test Voice Button */}
-      <Pressable
-        style={{ alignSelf: 'center', marginVertical: 10, padding: 8, backgroundColor: '#333', borderRadius: 8 }}
-        onPress={() => speak("This is a test of the voice system.")}
-      >
-        <Text style={{ color: '#4ade80', fontSize: 10, fontWeight: 'bold' }}>Test Voice (Updated)</Text>
-      </Pressable>
 
       {/* Input Bar */}
       <BlurView
@@ -273,12 +269,34 @@ export default function ChatScreen() {
           }
         ]}
       >
+        <Pressable
+          onPress={openHelp}
+          accessibilityRole="button"
+          accessibilityLabel="Need help now. Call or text 988. Opens more crisis lines."
+          accessibilityHint="Opens free crisis lines, including call or text 988"
+          style={({ pressed }) => [
+            styles.helpEntry,
+            {
+              backgroundColor: isLight ? '#FFFFFF' : '#1E293B',
+              borderColor: isLight ? '#CBD5E1' : '#475569',
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Text style={[styles.helpEntryText, { color: isLight ? '#0F172A' : '#F8FAFC' }]}>
+            Need help now?
+          </Text>
+          <Text style={[styles.helpEntrySub, { color: isLight ? '#334155' : '#E2E8F0' }]}>
+            Call or text 988
+          </Text>
+        </Pressable>
+
         {/* Voice Energy Bar (Free Only) */}
-        {!isPremium && (
+        {VOICE_ENABLED && !isPremium && (
           <View style={{ marginBottom: 4 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-              <Text style={{ fontSize: 10, color: theme.secondary, fontWeight: '700', letterSpacing: 1 }}>VOICE ENERGY</Text>
-              <Text style={{ fontSize: 10, color: theme.secondary }}>{Math.round(energy)}%</Text>
+              <Text style={{ fontSize: 12, color: theme.secondaryText, fontWeight: '700', letterSpacing: 1 }}>VOICE ENERGY</Text>
+              <Text style={{ fontSize: 12, color: theme.secondaryText }}>{Math.round(energy)}%</Text>
             </View>
             <View style={{ height: 4, backgroundColor: isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.1)', borderRadius: 2, overflow: 'hidden' }}>
               <View style={{
@@ -290,43 +308,94 @@ export default function ChatScreen() {
           </View>
         )}
 
+        {compactComposer && toolsOpen && (
+          <View style={styles.toolsRow}>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Voice chat"
+            >
+              <Ionicons name={isHandsFree ? "infinite" : "headset-outline"} size={22} color={isHandsFree ? theme.primary : theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Voice</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                handlePickImage();
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Share a photo"
+            >
+              <Ionicons name="images-outline" size={22} color={theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Photo</Text>
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              onPress={() => {
+                setToolsOpen(false);
+                setSceneSelectorVisible(true);
+              }}
+              style={[styles.toolChip, { backgroundColor: isLight ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.12)' }]}
+              accessibilityLabel="Choose a scene"
+            >
+              <Ionicons name="earth" size={22} color={theme.secondary} />
+              <Text style={[styles.toolChipLabel, { color: theme.secondaryText }]}>Scene</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
 
-          {/* Hands Free Toggle (Premium Check REMOVED for Testing) */}
-          <Pressable
-            hitSlop={10} // Easier to tap
-            onPress={() => {
-              console.log("Hands-Free Toggle Pressed! Current State:", isHandsFree);
-              // TEMPORARY: Unlocked for testing
-              setIsHandsFree(!isHandsFree);
-              if (!isHandsFree) {
-                Alert.alert("Hands-Free Active", "I'll keep listening after I reply, so you can just talk!");
-              }
-            }}
-            style={[styles.iconBtn, { marginRight: 8, opacity: isHandsFree ? 1 : 0.6 }]}
-          >
-            <Ionicons
-              name={isHandsFree ? "infinite" : "headset-outline"}
-              size={24}
-              color={isHandsFree ? theme.primary : theme.secondary}
-            />
-          </Pressable>
+          {compactComposer ? (
+            <Pressable
+              hitSlop={10}
+              onPress={() => setToolsOpen((open) => !open)}
+              style={[styles.iconBtn, { marginRight: 8 }]}
+              accessibilityLabel={toolsOpen ? "Hide extra chat tools" : "More chat tools"}
+            >
+              <Ionicons name={toolsOpen ? "close" : "add"} size={28} color={theme.secondary} />
+            </Pressable>
+          ) : (
+            <>
+              {/* Hands Free Toggle (Premium Check REMOVED for Testing) */}
+              <Pressable
+                hitSlop={10}
+                onPress={() => {
+                  Alert.alert(VOICE_COMING_SOON_TITLE, VOICE_COMING_SOON_MESSAGE);
+                }}
+                style={[styles.iconBtn, { marginRight: 8, opacity: isHandsFree ? 1 : 0.6 }]}
+              >
+                <Ionicons
+                  name={isHandsFree ? "infinite" : "headset-outline"}
+                  size={24}
+                  color={isHandsFree ? theme.primary : theme.secondary}
+                />
+              </Pressable>
 
-          {/* Share Image Button */}
-          <Pressable
-            onPress={handlePickImage}
-            style={[styles.iconBtn, { marginRight: 8 }]}
-          >
-            <Ionicons name="images-outline" size={24} color={theme.secondary} />
-          </Pressable>
+              {/* Share Image Button */}
+              <Pressable
+                onPress={handlePickImage}
+                hitSlop={10}
+                style={[styles.iconBtn, { marginRight: 8 }]}
+              >
+                <Ionicons name="images-outline" size={24} color={theme.secondary} />
+              </Pressable>
 
-          {/* Scene Selector Button (New) */}
-          <Pressable
-            onPress={() => setSceneSelectorVisible(true)}
-            style={[styles.iconBtn, { marginRight: 8 }]}
-          >
-            <Ionicons name="earth" size={24} color={theme.secondary} />
-          </Pressable>
+              {/* Scene Selector Button (New) */}
+              <Pressable
+                onPress={() => setSceneSelectorVisible(true)}
+                hitSlop={10}
+                style={[styles.iconBtn, { marginRight: 8 }]}
+              >
+                <Ionicons name="earth" size={24} color={theme.secondary} />
+              </Pressable>
+            </>
+          )}
 
           <TextInput
             style={[styles.input, {
@@ -334,7 +403,7 @@ export default function ChatScreen() {
               color: theme.text,
             }]}
             placeholder={isRecording ? "Listening..." : "Type a message..."}
-            placeholderTextColor={theme.secondary}
+            placeholderTextColor={theme.secondaryText}
             value={inputText}
             onChangeText={setInputText}
             editable={!isRecording}
@@ -370,7 +439,7 @@ export default function ChatScreen() {
                     StyleSheet.absoluteFill,
                     {
                       backgroundColor: '#a855f7', // Purple-500
-                      borderRadius: 20,
+                      borderRadius: 22,
                       zIndex: -1,
                     },
                     animatedPulseStyle
@@ -386,7 +455,7 @@ export default function ChatScreen() {
                     {
                       borderColor: '#d8b4fe', // Purple-300
                       borderWidth: 2,
-                      borderRadius: 20,
+                      borderRadius: 22,
                       zIndex: -2,
                       transform: [{ scale: 1.2 }] // Static slightly larger ring
                     }
@@ -422,7 +491,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { flex: 1 },
   loadingContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10 },
-  loadingText: { fontSize: 12 },
+  loadingText: { fontSize: 14 },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,17 +499,61 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
   },
+  helpEntry: {
+    minHeight: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  helpEntryText: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  helpEntrySub: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 2,
+  },
   input: {
     flex: 1,
+    minWidth: 0,
     height: 44,
     borderRadius: 22,
     paddingHorizontal: 16,
     fontSize: 16,
     marginRight: 10,
   },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  micBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { padding: 4 },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  micBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  toolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolChip: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  toolChipLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
 
   // Empty State Styles
   emptyContainer: {
@@ -448,7 +561,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
-    minHeight: 300,
+    minHeight: 240,
   },
   emptyIconCircle: {
     width: 80,
@@ -472,7 +585,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 32,
     marginBottom: 24,
-    opacity: 0.8,
     textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
@@ -480,10 +592,19 @@ const styles = StyleSheet.create({
   emptyTip: {
     fontSize: 20,
     textAlign: 'center',
-    opacity: 0.5,
+    lineHeight: 26,
     fontStyle: 'italic',
     textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
-  }
+  },
+  emptyIconCircleCompact: { width: 64, height: 64, borderRadius: 32, marginBottom: 16 },
+  emptyTitleCompact: { fontSize: 32 },
+  emptySubtitleCompact: { fontSize: 19, lineHeight: 26, marginBottom: 16 },
+  emptyTipCompact: { fontSize: 16, lineHeight: 22 },
+  // On light backgrounds a soft white glow reads better than a dark shadow.
+  lightGlow: {
+    textShadowColor: 'rgba(255, 255, 255, 0.9)',
+    textShadowRadius: 6,
+  },
 });

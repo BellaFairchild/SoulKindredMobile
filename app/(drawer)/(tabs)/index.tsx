@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
 import { DrawerNavigationProp } from "@react-navigation/drawer";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tabBarScrollPadding } from "@/constants/layout";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSoulKindred } from "@/state/useSoulKindred";
@@ -16,14 +17,12 @@ import DailyDropOverlay from "@/components/overlays/DailyDropOverlay";
 const { width, height } = Dimensions.get("window");
 
 export default function Home() {
-  console.log("=== HOME SCREEN MOUNTING ===");
   const { theme } = useTheme() as any;
   const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { rpmGlbUrl, moodKey, displayName, environment } = useSoulKindred();
   const isLight = theme.mode === "light";
-  console.log("Home: Theme loaded, displayName:", displayName);
 
   // Daily Drop Logic
   const isDropAvailable = useAppStore((state) => state.isDropAvailable);
@@ -119,13 +118,13 @@ export default function Home() {
       {/* Centered Top Text */}
       <View style={styles.topCenterArea}>
         <Text style={[styles.welcomeTitle, { color: "#FFFFFF", fontFamily: theme.typography.h1 }]}>Hello, {displayName}</Text>
-        <Text style={[styles.welcomeSubtitle, { color: "rgba(255,255,255,0.9)", fontFamily: theme.typography.h2 }]}>
+        <Text style={[styles.welcomeSubtitle, { color: "#FFFFFF", fontFamily: theme.typography.h2 }]}>
           {isDropAvailable ? "A spirit gift awaits you." : "Your companion is waiting for you."}
         </Text>
       </View>
 
       {/* Bottom Interface Area */}
-      <View style={[styles.bottomArea, { paddingBottom: insets.bottom + 160 }]}>
+      <View style={[styles.bottomArea, { paddingBottom: tabBarScrollPadding(insets.bottom) }]}>
         <View style={styles.actionRow}>
           <Pressable
             onPress={() => router.push("/chat")}
@@ -245,14 +244,20 @@ const styles = StyleSheet.create({
     fontSize: 36,
     fontWeight: "800",
     color: "#fff",
-    textShadowColor: "rgba(0,0,0,0.5)",
+    textAlign: "center",
+    textShadowColor: "rgba(3,9,33,0.6)",
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 10,
   },
   welcomeSubtitle: {
     fontSize: 18,
     color: "rgba(255,255,255,0.8)",
-    fontWeight: "500",
+    fontWeight: "600",
+    textAlign: "center",
+    // Same soft shadow as the title so white text stands out on the bright background
+    textShadowColor: "rgba(3,9,33,0.6)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
   },
   actionRow: {
     flexDirection: "row",

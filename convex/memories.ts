@@ -1,36 +1,39 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 
-// Helper to retrieve memories by ID (used by the chat action RAG flow)
-export const getMemoriesByIds = query({
-    args: { ids: v.array(v.id("memories")) },
+// Memories are private. Nothing here can be called from the phone: only our own server
+// code (the chat action) uses these, and it always passes the signed-in person's id.
+
+// Fetch memories by id, but only the ones that belong to this person.
+export const getMemoriesByIds = internalQuery({
+    args: { ids: v.array(v.id("memories")), userId: v.string() },
     handler: async (ctx, args) => {
         const documents = [];
-        for (const id of args.ids) {
+        for (const id of args.ids.slice(0, 20)) {
             const doc = await ctx.db.get(id);
-            if (doc) documents.push(doc);
+            if (doc && doc.userId === args.userId) {
+                documents.push(doc);
+            }
         }
         return documents;
     },
 });
 
-export const saveMemory = mutation({
+// Save a memory for this person.
+export const saveMemory = internalMutation({
     args: {
-        userId: v.id("users"),
-        text: v.string(),
+        userId: v.string(), // Clerk user id of the owner
+        type: v.optional(v.string()),
+        content: v.string(),
         embedding: v.array(v.number()),
     },
     handler: async (ctx, args) => {
         await ctx.db.insert("memories", {
             userId: args.userId,
-            text: args.text,
+            type: args.type ?? "fact",
+            content: args.content.slice(0, 2000),
             embedding: args.embedding,
-            createdAt: Date.now(),
+            timestamp: Date.now(),
         });
     },
 });
-
-// Since we referenced api.messages.saveMessage in chat.ts, we define it here or in a messages.ts file.
-// For simplicity/grouping, let's put message logic in a 'messages.ts' file if preferred,
-// but often mutations can live alongside related domains.
-// The user asked for "memories.ts", so let's stick to memory logic here.

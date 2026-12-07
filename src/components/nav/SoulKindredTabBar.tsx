@@ -52,14 +52,23 @@ export function SoulKindredTabBar({ state, descriptors, navigation }: BottomTabB
 
   const renderTab = (route: typeof routes[number]) => {
     const { options } = descriptors[route.key];
-    const label =
+    const isFocused = state.index === routes.indexOf(route);
+    const color = isFocused ? '#22c55e' : '#94a3b8';
+    const rawLabel =
       options.tabBarLabel !== undefined
         ? options.tabBarLabel
         : options.title !== undefined
           ? options.title
           : route.name;
-    const isFocused = state.index === routes.indexOf(route);
-    const color = isFocused ? '#22c55e' : '#94a3b8';
+    const label =
+      typeof rawLabel === 'function'
+        ? rawLabel({
+            focused: isFocused,
+            color,
+            position: 'below-icon',
+            children: options.title ?? route.name,
+          })
+        : rawLabel;
 
     const onPress = () => {
       const event = navigation.emit({

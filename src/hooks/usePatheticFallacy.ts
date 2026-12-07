@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { useAppStore } from '@/state/store';
-import { MoodState } from '@/utils/mood';
 
 export type WeatherType = 'clear' | 'rain' | 'snow' | 'ember' | 'wind';
 
@@ -11,7 +10,9 @@ export type EnvironmentalTheme = {
     intensity: number; // 0 to 1
 };
 
-export const MOOD_ENV_MAP: Record<MoodState, EnvironmentalTheme> = {
+type ThemeMood = 'anxious' | 'sad' | 'grounded' | 'angry' | 'overwhelmed' | 'neutral';
+
+export const MOOD_ENV_MAP: Record<ThemeMood, EnvironmentalTheme> = {
     anxious: {
         weather: 'wind',
         primaryColor: '#F59E0B',
@@ -54,7 +55,12 @@ export function usePatheticFallacy() {
     const mood = useAppStore((state) => state.mood);
 
     const environment = useMemo(() => {
-        return MOOD_ENV_MAP[mood] || MOOD_ENV_MAP.neutral;
+        switch (mood) {
+            case 'grounded':
+                return MOOD_ENV_MAP.grounded;
+            default:
+                return MOOD_ENV_MAP.neutral;
+        }
     }, [mood]);
 
     return environment;

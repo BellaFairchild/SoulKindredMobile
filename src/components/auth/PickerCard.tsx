@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
     },
     description: {
         fontSize: 14,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '500',
     },
     checkbox: {

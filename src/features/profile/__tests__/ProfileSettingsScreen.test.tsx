@@ -11,18 +11,18 @@ jest.mock('expo-router', () => ({
 }));
 
 describe('ProfileSettingsScreen', () => {
-    it('renders correctly for account section', () => {
-        const { getByText } = render(<ProfileSettingsScreen section="account" />);
+    it('renders correctly for account section', async () => {
+        const { getByText } = await render(<ProfileSettingsScreen section="account" />);
         expect(getByText('Account Details')).toBeTruthy();
     });
 
-    it('renders correctly for privacy section', () => {
-        const { getByText } = render(<ProfileSettingsScreen section="privacy" />);
+    it('renders correctly for privacy section', async () => {
+        const { getByText } = await render(<ProfileSettingsScreen section="privacy" />);
         expect(getByText('Privacy and Security')).toBeTruthy();
     });
 
-    it('renders configuration text', () => {
-        const { getByText } = render(<ProfileSettingsScreen section="general" />);
+    it('renders configuration text', async () => {
+        const { getByText } = await render(<ProfileSettingsScreen section="general" />);
         expect(getByText('Configuring: general')).toBeTruthy();
     });
 });

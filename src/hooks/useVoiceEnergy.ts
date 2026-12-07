@@ -1,3 +1,4 @@
+import { devLog } from '../lib/log';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -55,7 +56,7 @@ export const useVoiceEnergy = create<VoiceEnergyState>()(
                 const last = new Date(state.lastResetDate);
 
                 if (!isSameDay(now, last)) {
-                    console.log('Voice Energy: New day detected, resetting energy.');
+                    devLog('Voice Energy: New day detected, resetting energy.');
                     set({
                         energy: 100,
                         lastResetDate: now.toISOString(),

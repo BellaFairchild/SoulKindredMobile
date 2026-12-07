@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Colors } from 'react-native/Libraries/NewAppScreen'; // Fallback or strict theme usage if available
 
 // Strict Props Interface
 export interface ProfileSettingsScreenProps {

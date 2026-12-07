@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     },
     brandSubtitle: {
         fontSize: 14,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         marginTop: 2,
         fontWeight: '600',
     },
@@ -115,12 +115,12 @@ const styles = StyleSheet.create({
     },
     stepInfo: {
         fontSize: 14,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '500',
     },
     stepLabel: {
         fontSize: 14,
-        color: '#4CC9F0',
+        color: '#0E7490',
         fontWeight: '700',
     },
     progressBarBg: {

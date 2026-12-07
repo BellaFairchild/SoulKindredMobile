@@ -51,7 +51,7 @@ export default function EnvironmentScreen() {
 
                 {/* Time of Day */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: theme.secondary }]}>TIME OF DAY</Text>
+                    <Text style={[styles.sectionTitle, { color: theme.secondaryText }]}>TIME OF DAY</Text>
                     <View style={styles.row}>
                         <Pressable
                             onPress={() => setAppTheme('day')}
@@ -72,7 +72,7 @@ export default function EnvironmentScreen() {
 
                 {/* Environment Selection */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, { color: theme.secondary }]}>ENVIRONMENT</Text>
+                    <Text style={[styles.sectionTitle, { color: theme.secondaryText }]}>ENVIRONMENT</Text>
                     <View style={styles.grid}>
                         {ENVIRONMENTS.map((env) => {
                             const isActive = environment === env.id;

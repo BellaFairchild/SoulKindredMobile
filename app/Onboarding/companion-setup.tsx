@@ -1,3 +1,4 @@
+import { devError } from '../../src/lib/log';
 import React from "react";
 import { View, StyleSheet, Alert } from "react-native";
 import { useRouter } from "expo-router";
@@ -28,7 +29,7 @@ export default function CompanionSetup() {
 
       router.replace("/(drawer)/(tabs)/");
     } catch (e: any) {
-      console.error("Setup Error:", e);
+      devError("Setup error");
       Alert.alert("Error", "Could not create companion. Please try again.");
       throw e; // Re-throw to let Wizard handle UI state
     }

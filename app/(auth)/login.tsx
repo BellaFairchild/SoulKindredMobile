@@ -1,3 +1,4 @@
+import { devError } from '../../src/lib/log';
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,7 +6,16 @@ import { useAuth } from '@/auth/useAuth';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { statusCodes } from '@react-native-google-signin/google-signin';
+
+function googleCancelledCode(): string | number | undefined {
+    if (Platform.OS === 'web') return undefined;
+    // Loaded only on a phone, and only after Google sign-in reports an error.
+    // Importing it on web crashes because that package requires a phone module.
+    const { statusCodes } = require('@react-native-google-signin/google-signin') as {
+        statusCodes: { SIGN_IN_CANCELLED: string | number };
+    };
+    return statusCodes.SIGN_IN_CANCELLED;
+}
 
 export default function LoginScreen() {
     const [email, setEmail] = useState('');
@@ -21,7 +31,7 @@ export default function LoginScreen() {
             await login(email.trim(), password);
             router.replace('/(drawer)/(tabs)');
         } catch (e: any) {
-            console.error(e);
+            devError('Login failed');
             if (e.code === 'auth/invalid-credential' || e.message.includes('invalid-credential')) {
                 setError('Incorrect email or password. Please try again or Sign Up.');
             } else if (e.code === 'auth/user-not-found') {
@@ -39,18 +49,13 @@ export default function LoginScreen() {
     const handleGoogleSignIn = async () => {
         try {
             setError('');
-            console.log('LoginScreen: await signInWithGoogle() START');
             await signInWithGoogle();
-            console.log('LoginScreen: signInWithGoogle() COMPLETE');
 
             // Short delay to ensure AuthContext updates?
-            console.log('LoginScreen: Attempting router.replace("/")');
             router.replace('/');
-            console.log('LoginScreen: router.replace("/") CALLED');
         } catch (e: any) {
-            console.error('LoginScreen Google Error:', e);
-            // console.error(e);
-            if (e.code === statusCodes.SIGN_IN_CANCELLED) {
+            devError('Google sign-in failed');
+            if (Platform.OS !== 'web' && e.code === googleCancelledCode()) {
                 // Ignore cancellation
             } else if (e.code === 'auth/invalid-credential' || e.message?.includes('invalid-credential')) {
                 setError('Configuration Error: Add SHA-1 fingerprint to Firebase Console.');
@@ -91,7 +96,7 @@ export default function LoginScreen() {
                                 <TextInput
                                     style={styles.input}
                                     placeholder="hello@soulkindred.com"
-                                    placeholderTextColor="#CBD5E1"
+                                    placeholderTextColor="#64748B"
                                     value={email}
                                     onChangeText={setEmail}
                                     autoCapitalize="none"
@@ -108,7 +113,7 @@ export default function LoginScreen() {
                                 <TextInput
                                     style={styles.input}
                                     placeholder="Enter your password"
-                                    placeholderTextColor="#CBD5E1"
+                                    placeholderTextColor="#64748B"
                                     value={password}
                                     onChangeText={setPassword}
                                     secureTextEntry
@@ -152,7 +157,7 @@ export default function LoginScreen() {
                         {/* Sign Up Link */}
                         <View style={styles.signupContainer}>
                             <Text style={styles.signupText}>Don't have an account? </Text>
-                            <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
+                            <TouchableOpacity onPress={() => router.push('/(auth)/signup')} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
                                 <Text style={styles.signupLink}>Sign Up</Text>
                             </TouchableOpacity>
                         </View>
@@ -281,7 +286,7 @@ const styles = StyleSheet.create({
     },
     dividerText: {
         marginHorizontal: 16,
-        color: '#94A3B8',
+        color: '#64748B',
         fontSize: 14,
     },
     googleButton: {
@@ -310,7 +315,7 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
     signupLink: {
-        color: '#8B5CF6',
+        color: '#7C3AED',
         fontSize: 14,
         fontWeight: '700',
     },

@@ -1,3 +1,4 @@
+import { devWarn } from '../lib/log';
 import { app } from "@/firebase/client";
 import { getFunctions, httpsCallable } from "firebase/functions";
 
@@ -11,11 +12,9 @@ export const getAIReply = async (message: string, traits: string[] = []) => {
 
   try {
     const functions = app ? getFunctions(app, "us-central1") : undefined;
-    const { auth } = await import("@/lib/firebase");
-    console.log("getAIReply: Calling function. Auth User:", auth?.currentUser?.uid || "NONE", "IsAnonymous:", auth?.currentUser?.isAnonymous);
 
     if (!functions) {
-      console.warn("Firebase Functions not configured; returning fallback reply.");
+      devWarn("Firebase Functions not configured; returning fallback reply.");
       return fallbackReply(trimmed);
     }
 
@@ -26,11 +25,7 @@ export const getAIReply = async (message: string, traits: string[] = []) => {
     const res = await callable({ message: trimmed, traits });
     return res.data?.reply?.trim() || fallbackReply(trimmed);
   } catch (error: any) {
-    console.warn("getAIReply error:", {
-      code: error?.code,
-      message: error?.message,
-      details: error?.details,
-    });
+    devWarn("getAIReply error");
     return fallbackReply(trimmed);
   }
 };

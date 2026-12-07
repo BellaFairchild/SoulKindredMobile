@@ -17,9 +17,8 @@ const menuItems = [
   { key: 'companion', label: 'Companion', icon: 'heart-outline' },
   { key: 'vault', label: 'Soul Vault', icon: 'file-tray-full-outline' },
   { key: 'scenes', label: 'Scenes', icon: 'film-outline' },
-  { key: 'support', label: 'Support', icon: 'help-buoy-outline' },
+  { key: 'support', label: 'Get Help', icon: 'call-outline' },
   { key: 'settings', label: 'Settings', icon: 'settings-outline' },
-  { key: 'resources', label: 'Resources', icon: 'book-outline' },
 ];
 
 export function SoulDrawerContent(props: DrawerContentComponentProps) {
@@ -55,7 +54,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
         />
         <View style={styles.headerTextCol}>
           <Text style={[styles.appName, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.h1 }]}>Soul Kindred</Text>
-          <Text style={[styles.tagline, { color: isLight ? 'rgba(30, 41, 59, 0.5)' : '#94a3b8', fontFamily: theme.typography.main }]}>Calm, Caring, Connection</Text>
+          <Text style={[styles.tagline, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : '#94a3b8', fontFamily: theme.typography.main }]}>Calm, Caring, Connection</Text>
         </View>
       </View>
 
@@ -71,6 +70,8 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
               <Pressable
                 key={item.key}
                 onPress={() => handleNavigate(item.key)}
+                accessibilityRole="button"
+                accessibilityLabel={item.key === 'support' ? 'Get Help. Crisis lines including 988' : item.label}
                 style={({ pressed }) => [
                   styles.menuItem,
                   { borderColor: colors.border },
@@ -118,7 +119,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
           ]}
         >
           <Ionicons name={user ? "log-out-outline" : "log-in-outline"} size={20} color={theme.secondary} />
-          <Text style={[styles.authText, { color: theme.secondary, fontFamily: theme.typography.button }]}>
+          <Text style={[styles.authText, { color: theme.secondaryText, fontFamily: theme.typography.button }]}>
             {user ? 'Log Out' : 'Log In'}
           </Text>
         </Pressable>
@@ -158,7 +159,8 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 22,
     fontWeight: '900',
-    letterSpacing: 2,
+    letterSpacing: 1,
+    textAlign: "center",
     marginBottom: 4,
   },
   tagline: {

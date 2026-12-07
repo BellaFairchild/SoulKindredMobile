@@ -17,9 +17,9 @@ const { width } = Dimensions.get('window');
 
 
 type DailyDropOverlayProps = {
-    visible: boolean;
-    item: VaultItem | null;
-    onClose: () => void;
+    visible?: boolean;
+    item?: VaultItem | null;
+    onClose?: () => void;
 };
 
 export default function DailyDropOverlay({ visible, item, onClose }: DailyDropOverlayProps) {
@@ -41,7 +41,7 @@ export default function DailyDropOverlay({ visible, item, onClose }: DailyDropOv
     if (!item) return null; // Or loading state
 
     const handleClaim = () => {
-        onClose();
+        onClose?.();
         if (!isPremium) {
             // Optional: Upsell flow
             // router.push('/paywall');
@@ -76,7 +76,7 @@ export default function DailyDropOverlay({ visible, item, onClose }: DailyDropOv
                             </Text>
                             <View style={styles.tagContainer}>
                                 <Ionicons name="pricetag" size={14} color={theme.accent} />
-                                <Text style={[styles.tagText, { color: theme.accent }]}>{item.tags?.[0]}</Text>
+                                <Text style={[styles.tagText, { color: theme.accentText }]}>{item.tags?.[0]}</Text>
                             </View>
                         </View>
                     </GlowCard>

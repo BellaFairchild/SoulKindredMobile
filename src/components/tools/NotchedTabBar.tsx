@@ -189,9 +189,13 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
   const colors = {
     activeIcon: theme.primary,
     inactiveIcon: isLight ? "#64748b" : "#FFFFFF", // White icons in dark mode
-    activeLabel: theme.primary,
-    inactiveLabel: isLight ? "rgba(71, 85, 105, 0.7)" : "#FFFFFF", // White labels in dark mode
+    activeLabel: theme.primaryText,
+    inactiveLabel: isLight ? "#475569" : "#FFFFFF", // White labels in dark mode
   };
+
+  // On very small phones the wide brand font doesn't fit under each icon,
+  // so the labels switch to the narrower system font there.
+  const labelFont = barWidth > 0 && barWidth < 320 ? undefined : theme.typography.button;
 
   const goTo = (name: string) => {
     setOpen(false);
@@ -242,7 +246,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
               <React.Fragment key={t.key}>
                 <Pressable onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
-                  <Text style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: theme.typography.button }]}>{t.label}</Text>
+                  <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
                 {/* Visual Separator */}
                 {idx === 0 && <View style={[styles.separator, { backgroundColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)' }]} />}
@@ -257,7 +261,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
               <React.Fragment key={t.key}>
                 <Pressable onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
-                  <Text style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: theme.typography.button }]}>{t.label}</Text>
+                  <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
                 {/* Visual Separator */}
                 {idx === 0 && <View style={[styles.separator, { backgroundColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)' }]} />}
@@ -365,7 +369,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 4,
   },
   side: {
     flex: 1,
@@ -380,7 +384,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   centerSpacer: {
-    width: 90,
+    width: 84,
   },
   tabBtn: {
     flex: 1,
@@ -390,9 +394,9 @@ const styles = StyleSheet.create({
   },
   label: {
     marginTop: 6,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "800",
-    letterSpacing: 0.2,
+    letterSpacing: 0,
     textTransform: 'lowercase',
   },
   centerBtnWrap: {

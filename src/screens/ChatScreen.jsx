@@ -1,5 +1,6 @@
 // src/screens/ChatScreen.jsx
 
+import { devLog } from '../lib/log';
 import React, { useState } from "react";
 import {
   View,
@@ -67,7 +68,7 @@ export default function ChatScreen() {
       await speakReply(replyText);
 
     } catch (err) {
-      console.log("AI Error:", err);
+      devLog("AI Error");
 
       setMessages((prev) => [
         ...prev,

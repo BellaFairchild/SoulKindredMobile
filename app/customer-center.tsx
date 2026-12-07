@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { CustomerCenter } from 'react-native-purchases-ui';
+import RevenueCatUI from 'react-native-purchases-ui';
 import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '@/context/AppTheme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,7 @@ export default function CustomerCenterScreen() {
     return (
         <View style={[styles.container, { backgroundColor: theme.appBackground, paddingTop: insets.top }]}>
             <StatusBar style="light" />
-            <CustomerCenter
+            <RevenueCatUI.CustomerCenterView
                 onDismiss={() => {
                     if (router.canGoBack()) {
                         router.back();

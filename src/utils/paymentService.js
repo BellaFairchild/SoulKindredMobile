@@ -1,3 +1,4 @@
+import { devLog } from '../lib/log';
 // src/utils/paymentService.js
 // Replace with Stripe/RevenueCat/etc integrations later.
 
@@ -10,6 +11,6 @@ export async function fetchPlans() {
 }
 
 export async function startSubscription(planId) {
-  console.log("startSubscription (stub)", planId);
+  devLog("startSubscription (stub)");
   return { success: true, planId };
 }

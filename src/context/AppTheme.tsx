@@ -18,6 +18,12 @@ const lightTheme = {
     neutral: "#FFFFFF",
     neutralDark: "#1E293B",
 
+    // Text-safe versions of the brand colors (easy to read on light backgrounds)
+    primaryText: "#0369A1",
+    secondaryText: "#0E7490",
+    accentText: "#6D28D9",
+    alertText: "#A21CAF",
+
     // Chat bubbles
     userBubbleBg: "#D8EEFF",
     userBubbleBorder: "rgba(35,150,224,0.25)",
@@ -57,6 +63,12 @@ const darkTheme = {
     alert: "#F922FF",
     neutral: "#FFFFFF",
     neutralDark: "#1E293B",
+
+    // Text-safe versions of the brand colors (easy to read on dark backgrounds)
+    primaryText: "#38BDF8",
+    secondaryText: "#22D3EE",
+    accentText: "#A78BFA",
+    alertText: "#F922FF",
 
     // Chat bubbles
     userBubbleBg: "rgba(56, 189, 248, 0.25)", // Using Primary

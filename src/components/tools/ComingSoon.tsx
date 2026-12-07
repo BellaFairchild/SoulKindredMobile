@@ -27,7 +27,7 @@ export function ComingSoon({ title, subtitle }: ComingSoonProps) {
                     {title}
                 </Text>
                 {subtitle && (
-                    <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.5)' : '#94a3b8', fontFamily: theme.typography.main }]}>
+                    <Text style={[styles.subtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : '#94a3b8', fontFamily: theme.typography.main }]}>
                         {subtitle}
                     </Text>
                 )}

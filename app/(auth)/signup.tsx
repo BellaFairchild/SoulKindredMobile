@@ -1,3 +1,4 @@
+import { devError } from '../../src/lib/log';
 import React, { useState } from 'react';
 import {
     View,
@@ -22,6 +23,8 @@ import PickerCard from '@/components/auth/PickerCard';
 import { LinearGradient } from 'expo-linear-gradient';
 // import { speakReply } from '@/utils/voiceService';
 import { useSoulKindred } from '@/state/useSoulKindred';
+import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, ageGateMessage } from '@/constants/age';
+import AdultAgeCheckbox from '@/components/age/AdultAgeCheckbox';
 import SoulLoader from '@/components/tools/SoulLoader';
 
 const { width } = Dimensions.get('window');
@@ -41,6 +44,7 @@ export default function SignupScreen() {
     const [avatarId, setAvatarId] = useState<string | null>(null);
     const [aiName, setAiName] = useState('');
     const [ageRange, setAgeRange] = useState<string | null>(null);
+    const [adultConfirmed, setAdultConfirmed] = useState(false);
     const [language, setLanguage] = useState('English (US)');
     // Personality State with Points (1-10)
     const [personality, setPersonality] = useState<Record<string, number>>({});
@@ -85,8 +89,9 @@ export default function SignupScreen() {
             }
             setStep(5);
         } else if (step === 5) {
-            if (!ageRange) {
-                setError("Please select your age range");
+            const ageMessage = ageGateMessage(ageRange, adultConfirmed);
+            if (ageMessage) {
+                setError(ageMessage);
                 return;
             }
             setStep(6);
@@ -110,9 +115,15 @@ export default function SignupScreen() {
     };
 
     const handleFinalSignup = async () => {
+        const ageMessage = ageGateMessage(ageRange, adultConfirmed);
+        if (ageMessage) {
+            setError(ageMessage);
+            setStep(5);
+            return;
+        }
+
         try {
             setError('');
-            console.log('Starting Signup Process...');
             setIsSigningUp(true);
 
             const profileData = {
@@ -137,14 +148,11 @@ export default function SignupScreen() {
                 voiceId
             });
             setUser({ name: username });
-
-            console.log('Calling auth.signup...');
             await signup(email.trim(), password, profileData);
-            console.log('Signup successful!');
             setIsSigningUp(false);
             setShowSuccess(true);
         } catch (e: any) {
-            console.error(e);
+            devError('Signup failed');
             setIsSigningUp(false);
             if (e.code === 'auth/email-already-in-use') {
                 setError('This email is already registered. Please Log In.');
@@ -234,7 +242,7 @@ export default function SignupScreen() {
                 <TextInput
                     style={styles.inputUnderline}
                     placeholder="Email/Mobile"
-                    placeholderTextColor="rgba(0,0,0,0.3)"
+                    placeholderTextColor="rgba(0,0,0,0.55)"
                     value={email}
                     onChangeText={setEmail}
                     keyboardType="email-address"
@@ -246,12 +254,12 @@ export default function SignupScreen() {
                 <TextInput
                     style={styles.inputUnderline}
                     placeholder="Username"
-                    placeholderTextColor="rgba(0,0,0,0.3)"
+                    placeholderTextColor="rgba(0,0,0,0.55)"
                     value={username}
                     onChangeText={setUsername}
                 />
                 <View style={styles.hintContainer}>
-                    <Ionicons name="information-circle" size={16} color="rgba(0,0,0,0.3)" />
+                    <Ionicons name="information-circle" size={16} color="rgba(0,0,0,0.55)" />
                     <Text style={styles.hintText}>This is what your AI friend will call you.</Text>
                 </View>
             </View>
@@ -322,7 +330,7 @@ export default function SignupScreen() {
             </View>
 
             <Text style={styles.resendText}>
-                Resend code in <Text style={{ color: '#F922FF', fontWeight: 'bold' }}>00:41</Text>
+                Resend code in <Text style={{ color: '#A21CAF', fontWeight: 'bold' }}>00:41</Text>
             </Text>
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -351,7 +359,7 @@ export default function SignupScreen() {
                 <TextInput
                     style={styles.inputUnderline}
                     placeholder="Password"
-                    placeholderTextColor="rgba(0,0,0,0.3)"
+                    placeholderTextColor="rgba(0,0,0,0.55)"
                     value={password}
                     onChangeText={setPassword}
                     secureTextEntry
@@ -362,7 +370,7 @@ export default function SignupScreen() {
                 <TextInput
                     style={styles.inputUnderline}
                     placeholder="Confirm Password"
-                    placeholderTextColor="rgba(0,0,0,0.3)"
+                    placeholderTextColor="rgba(0,0,0,0.55)"
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
@@ -432,6 +440,11 @@ export default function SignupScreen() {
         </View>
     );
 
+    const chooseAge = (range: string) => {
+        setAgeRange(range);
+        if (error) setError(ageGateMessage(range, adultConfirmed) ?? '');
+    };
+
     const renderStep5 = () => (
         <View style={styles.stepContainer}>
             <View style={styles.iconCircleHeader}>
@@ -443,20 +456,16 @@ export default function SignupScreen() {
                 This helps us personalize your Soul Kindred experience to match your life stage.
             </Text>
 
-            <PickerCard
-                title="14 - 18"
-                description="High School / Teen"
-                selected={ageRange === '14-18'}
-                onSelect={() => setAgeRange('14-18')}
-                icon="leaf-outline"
-                iconBgColor="#E7F9EF"
-            />
+            <View style={styles.ageNotice} accessibilityRole="text">
+                <Text style={styles.ageNoticeTitle}>{ADULTS_ONLY_TITLE}</Text>
+                <Text style={styles.ageNoticeBody}>{ADULTS_ONLY_MESSAGE}</Text>
+            </View>
 
             <PickerCard
                 title="18 - 30"
                 description="Young Adult / Student"
                 selected={ageRange === '18-30'}
-                onSelect={() => setAgeRange('18-30')}
+                onSelect={() => chooseAge('18-30')}
                 icon="rocket-outline"
                 iconBgColor="#EBF5FF"
             />
@@ -465,7 +474,7 @@ export default function SignupScreen() {
                 title="30 - 40"
                 description="Career / Family"
                 selected={ageRange === '30-40'}
-                onSelect={() => setAgeRange('30-40')}
+                onSelect={() => chooseAge('30-40')}
                 icon="briefcase-outline"
                 iconBgColor="#F5EFFF"
             />
@@ -474,7 +483,7 @@ export default function SignupScreen() {
                 title="50 - 60"
                 description="Established / Reflective"
                 selected={ageRange === '50-60'}
-                onSelect={() => setAgeRange('50-60')}
+                onSelect={() => chooseAge('50-60')}
                 icon="wine-outline"
                 iconBgColor="#FFF4EB"
             />
@@ -483,10 +492,32 @@ export default function SignupScreen() {
                 title="Older"
                 description="Wisdom / Leisure"
                 selected={ageRange === 'older'}
-                onSelect={() => setAgeRange('older')}
+                onSelect={() => chooseAge('older')}
                 icon="trail-sign-outline"
                 iconBgColor="#E7F9F7"
             />
+
+            <View style={styles.adultCheck}>
+                <AdultAgeCheckbox
+                    tone="light"
+                    checked={adultConfirmed}
+                    invalid={!!error && !adultConfirmed}
+                    onChange={(checked) => {
+                        setAdultConfirmed(checked);
+                        if (error) setError(ageGateMessage(ageRange, checked) ?? '');
+                    }}
+                />
+            </View>
+
+            {error ? (
+                <Text
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    style={styles.ageError}
+                >
+                    {error}
+                </Text>
+            ) : null}
 
             <View style={styles.footerLock}>
                 <Ionicons name="lock-closed" size={16} color="rgba(0,0,0,0.2)" />
@@ -580,7 +611,7 @@ export default function SignupScreen() {
                 <TextInput
                     style={styles.inputUnderline}
                     placeholder="e.g. Luna"
-                    placeholderTextColor="rgba(0,0,0,0.3)"
+                    placeholderTextColor="rgba(0,0,0,0.55)"
                     value={aiName}
                     onChangeText={setAiName}
                 />
@@ -696,7 +727,6 @@ export default function SignupScreen() {
                                 onPress={async () => {
                                     setPreviewing(voice.id);
                                     // await speakReply(`Hi, I'm ${voice.name}. I can be your Soul Kindred.`, voice.id);
-                                    console.log("Speak Reply disabled for debugging");
                                     setPreviewing(null);
                                 }}
                                 style={styles.previewBtn}
@@ -935,7 +965,7 @@ const styles = StyleSheet.create({
     },
     subtitle: {
         fontSize: 16,
-        color: 'rgba(0,0,0,0.5)',
+        color: 'rgba(0,0,0,0.6)',
         textAlign: 'center',
         marginBottom: 32,
         lineHeight: 22,
@@ -960,7 +990,7 @@ const styles = StyleSheet.create({
     hintText: {
         fontSize: 12,
         fontStyle: 'italic',
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
     },
     errorText: {
         color: '#ff4d4d',
@@ -979,11 +1009,11 @@ const styles = StyleSheet.create({
         marginTop: 24,
     },
     footerText: {
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
         fontSize: 16,
     },
     linkText: {
-        color: '#4CC9F0',
+        color: '#0E7490',
         fontWeight: 'bold',
         fontSize: 16,
     },
@@ -993,7 +1023,7 @@ const styles = StyleSheet.create({
     },
     legalText: {
         fontSize: 12,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         marginBottom: 2,
     },
     legalLink: {
@@ -1019,18 +1049,22 @@ const styles = StyleSheet.create({
         height: 40,
     },
     changeEmailText: {
-        color: '#4CC9F0',
+        color: '#0E7490',
         fontWeight: '600',
         marginBottom: 40,
     },
     otpContainer: {
         flexDirection: 'row',
-        gap: 16,
+        justifyContent: 'center',
+        alignSelf: 'stretch',
+        gap: 12,
         marginBottom: 40,
     },
     otpBox: {
-        width: 64,
-        height: 64,
+        // Shrinks on small phones so all 4 boxes fit.
+        flex: 1,
+        maxWidth: 64,
+        aspectRatio: 1,
         borderRadius: 32,
         borderWidth: 1,
         borderColor: 'rgba(0,0,0,0.05)',
@@ -1048,7 +1082,7 @@ const styles = StyleSheet.create({
         color: '#000',
     },
     resendText: {
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         fontSize: 14,
         marginBottom: 8,
     },
@@ -1091,7 +1125,7 @@ const styles = StyleSheet.create({
     },
     infoText: {
         fontSize: 14,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '600',
     },
     avatarGrid: {
@@ -1154,7 +1188,7 @@ const styles = StyleSheet.create({
     chipText: {
         fontSize: 14,
         fontWeight: '600',
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
     },
     chipTextActive: {
         color: '#fff',
@@ -1248,7 +1282,7 @@ const styles = StyleSheet.create({
     planPrice: {
         fontSize: 16,
         fontWeight: '700',
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
         marginTop: 2,
     },
     footerLock: {
@@ -1260,8 +1294,41 @@ const styles = StyleSheet.create({
     },
     footerLockText: {
         fontSize: 12,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         textAlign: 'center',
+    },
+    ageNotice: {
+        width: '100%',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        padding: 16,
+        marginBottom: 16,
+    },
+    ageNoticeTitle: {
+        fontSize: 16,
+        lineHeight: 22,
+        fontWeight: '800',
+        color: '#0F172A',
+        marginBottom: 6,
+    },
+    ageNoticeBody: {
+        fontSize: 15,
+        lineHeight: 22,
+        color: '#1E293B',
+    },
+    adultCheck: {
+        width: '100%',
+        marginTop: 4,
+    },
+    ageError: {
+        width: '100%',
+        color: '#9F1239',
+        fontSize: 15,
+        lineHeight: 22,
+        textAlign: 'center',
+        marginTop: 12,
     },
     requestLanguage: {
         flexDirection: 'row',
@@ -1270,11 +1337,11 @@ const styles = StyleSheet.create({
     },
     requestPrefix: {
         fontSize: 14,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
     },
     requestLink: {
         fontSize: 14,
-        color: '#4CC9F0',
+        color: '#0E7490',
         fontWeight: '700',
     },
     planDesc: {
@@ -1288,7 +1355,7 @@ const styles = StyleSheet.create({
     },
     pointsLabel: {
         fontSize: 12,
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '700',
         marginBottom: 8,
         textTransform: 'uppercase',
@@ -1377,7 +1444,7 @@ const styles = StyleSheet.create({
     },
     deepenDesc: {
         fontSize: 15,
-        color: 'rgba(0,0,0,0.5)',
+        color: 'rgba(0,0,0,0.6)',
         textAlign: 'center',
         lineHeight: 22,
         marginHorizontal: 10,
@@ -1411,20 +1478,20 @@ const styles = StyleSheet.create({
     toggleLabel: {
         fontSize: 14,
         fontWeight: '800',
-        color: 'rgba(0,0,0,0.3)',
+        color: 'rgba(0,0,0,0.6)',
     },
     toggleLabelActive: {
         color: '#1a1a1a',
     },
     discountPill: {
-        backgroundColor: '#24D18B',
+        backgroundColor: '#047857',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 10,
     },
     discountText: {
         color: '#fff',
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '900',
     },
     premiumCard: {
@@ -1456,7 +1523,7 @@ const styles = StyleSheet.create({
     },
     premiumBadgeText: {
         color: '#3062C8',
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '900',
         letterSpacing: 1,
     },
@@ -1470,7 +1537,7 @@ const styles = StyleSheet.create({
     },
     priceSub: {
         fontSize: 12,
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '600',
     },
     premiumFeatures: {
@@ -1538,7 +1605,7 @@ const styles = StyleSheet.create({
     },
     freemiumSub: {
         fontSize: 12,
-        color: 'rgba(0,0,0,0.4)',
+        color: 'rgba(0,0,0,0.6)',
         fontWeight: '600',
         marginTop: 2,
     },
@@ -1591,7 +1658,7 @@ const styles = StyleSheet.create({
     },
     successSubtitle: {
         fontSize: 16,
-        color: 'rgba(0,0,0,0.5)',
+        color: 'rgba(0,0,0,0.6)',
         textAlign: 'center',
         lineHeight: 24,
         marginBottom: 40,
@@ -1634,7 +1701,7 @@ const styles = StyleSheet.create({
         color: '#3062C8',
     },
     voiceNameActive: {
-        color: '#F922FF',
+        color: '#A21CAF',
     },
     previewBtn: {
         padding: 4,
