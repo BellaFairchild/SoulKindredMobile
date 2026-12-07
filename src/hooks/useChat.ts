@@ -124,11 +124,15 @@ export function useChat() {
                 ? serverSafetyRef.current.map((msg) => msg.id)
                 : null;
             try {
-                await sendMessageAction({
+                const result = await sendMessageAction({
                     conversationId,
                     content: text,
                     voiceId: "21m00Tcm4TlvDq8ikWAM"
                 });
+                // Over the speed limit: nothing new was saved, so show help on this phone.
+                if (result?.safety === true && result.saved === false) {
+                    showSafetyReply(attemptedAt, idsAtStart);
+                }
             } catch (error) {
                 devError("Safety reply failed to save");
                 showSafetyReply(attemptedAt, idsAtStart);

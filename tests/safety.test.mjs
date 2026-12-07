@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { detectSafetyConcern, prepareModelMessages } from "../convex/lib/safety.ts";
+import { detectSafetyConcern, planCrisisSend, prepareModelMessages, SAFETY_REPLY } from "../convex/lib/safety.ts";
 import { ageGateMessage, isUnder18AgeRange } from "../src/constants/age.ts";
 import { isLocalSafetyNoteHidden, serverReplyAlreadyVisible } from "../src/lib/localSafetyNotes.ts";
 
@@ -69,6 +69,23 @@ describe("detectSafetyConcern", () => {
         ]) {
             assert.equal(detectSafetyConcern(line).flagged, true, line);
         }
+    });
+});
+
+describe("planCrisisSend", () => {
+    it("counts a crisis send that is still inside the limit, and saves the help reply", () => {
+        assert.equal(planCrisisSend(true, true), "save");
+    });
+
+    it("still shows 988 help when a crisis send is over the limit, and does not save another row", () => {
+        assert.equal(planCrisisSend(true, false), "show-only");
+        assert.match(SAFETY_REPLY, /988/);
+        assert.match(SAFETY_REPLY, /Get Help/);
+    });
+
+    it("leaves an ordinary message to the normal chat path", () => {
+        assert.equal(planCrisisSend(false, true), "continue");
+        assert.equal(planCrisisSend(false, false), "continue");
     });
 });
 

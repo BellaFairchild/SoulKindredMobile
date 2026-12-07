@@ -504,6 +504,18 @@ export function prepareModelMessages(history: ModelTurn[], nextUserText: string)
     return cleaned;
 }
 
+/**
+ * After the speed limit is checked, this says what a crisis send should do.
+ * "show-only" still tells the person how to get help, and does not save another row.
+ */
+export function planCrisisSend(
+    flagged: boolean,
+    withinLimit: boolean
+): "save" | "show-only" | "continue" {
+    if (!flagged) return "continue";
+    return withinLimit ? "save" : "show-only";
+}
+
 export function detectSafetyConcern(text: string): SafetyResult {
     const normalized = normalizeForSafety(text);
     if (!normalized) {

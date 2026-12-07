@@ -1,7 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { detectSafetyConcern, prepareModelMessages, SAFETY_REPLY, SAFETY_USER_NOTE } from "./lib/safety";
+import { detectSafetyConcern, planCrisisSend, prepareModelMessages, SAFETY_REPLY, SAFETY_USER_NOTE } from "./lib/safety";
 
 // Guards on what the phone is allowed to send.
 const MAX_MESSAGE_CHARS = 2000;
@@ -46,10 +46,27 @@ export const sendMessage = action({
             throw new ConvexError("Conversation not found");
         }
 
-        // Crisis check before any model call. We do not send this text for embeddings,
-        // and we do not save the person's words. Only the category flags are kept.
+        // 4. Speed limit first, including crisis messages, so they count toward the cap.
+        // A crisis send that is already over the limit still returns the help text,
+        // and does not save another row.
         const concern = detectSafetyConcern(content);
-        if (concern.flagged) {
+        let withinLimit = true;
+        try {
+            await ctx.runMutation(internal.rateLimit.consume, { userId, action: "chat" });
+        } catch (error) {
+            if (!(error instanceof ConvexError) || !concern.flagged) {
+                throw error;
+            }
+            withinLimit = false;
+        }
+
+        const crisisPlan = planCrisisSend(concern.flagged, withinLimit);
+        if (crisisPlan === "show-only") {
+            return { text: SAFETY_REPLY, safety: true, saved: false };
+        }
+        if (crisisPlan === "save") {
+            // We do not send this text for embeddings, and we do not save the person's words.
+            // Only the category flags are kept.
             await ctx.runMutation(internal.conversations.recordSafety, {
                 conversationId: args.conversationId,
                 userId,
@@ -69,11 +86,8 @@ export const sendMessage = action({
                 content: SAFETY_REPLY,
                 metadata: { safety: true },
             });
-            return { text: SAFETY_REPLY, safety: true };
+            return { text: SAFETY_REPLY, safety: true, saved: true };
         }
-
-        // 4. Speed limit per person (throws a friendly error if they went over).
-        await ctx.runMutation(internal.rateLimit.consume, { userId, action: "chat" });
 
         // 5. Find this person's own memories that relate to the message (never anyone else's).
         let contextText = "";

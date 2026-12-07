@@ -13,11 +13,12 @@ export async function stopVoice() {
 import { devLog } from '../lib/log';
 import { httpsCallable } from "firebase/functions";
 import { Audio } from "expo-av";
-import { functions } from "../firebaseConfig";
+import { functions } from "../lib/firebase";
 
-const generateVoiceFn = httpsCallable(functions, "generateVoice");
+const generateVoiceFn = functions ? httpsCallable(functions, "generateVoice") : null;
 
 export async function speakReply(text, voiceId = "default") {
+  if (!generateVoiceFn) return;
   const res = await generateVoiceFn({ text, voiceId });
   const { audioBase64 } = res.data;
 

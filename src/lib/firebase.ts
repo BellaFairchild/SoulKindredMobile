@@ -4,25 +4,44 @@ import { getFirestore, Firestore } from 'firebase/firestore';
 import { getFunctions, Functions } from 'firebase/functions';
 import { Platform } from 'react-native';
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
+import { devWarn } from './log';
 
-const firebaseConfig = {
-    // The key is no longer saved in the code. Set it per build with EXPO_PUBLIC_FIREBASE_API_KEY.
-    // The fallback text only stops the app from crashing at start-up when it is missing;
-    // old Firebase features will simply fail until the key is set.
-    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || "missing-set-EXPO_PUBLIC_FIREBASE_API_KEY",
-    authDomain: "soulkindred.firebaseapp.com",
-    databaseURL: "https://soulkindred-default-rtdb.firebaseio.com",
-    projectId: "soulkindred",
-    storageBucket: "soulkindred.firebasestorage.app",
-    messagingSenderId: "740295586971",
-    appId: "1:740295586971:web:3e3234ba2bf85ecd28023e",
-    measurementId: "G-0QDTDGJZ99"
+type FirebaseConfig = {
+    apiKey: string;
+    authDomain: string;
+    projectId: string;
+    storageBucket: string;
+    messagingSenderId: string;
+    appId: string;
+    measurementId?: string;
+    databaseURL?: string;
 };
 
-let app: FirebaseApp;
-let auth: Auth;
-let db: Firestore;
-let functions: Functions;
+function readConfig(): FirebaseConfig | null {
+    const apiKey = process.env.EXPO_PUBLIC_FIREBASE_API_KEY;
+    const authDomain = process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN;
+    const projectId = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID;
+    const storageBucket = process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET;
+    const messagingSenderId = process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID;
+    const appId = process.env.EXPO_PUBLIC_FIREBASE_APP_ID;
+    const measurementId = process.env.EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID;
+    const databaseURL = process.env.EXPO_PUBLIC_FIREBASE_DATABASE_URL;
+
+    if (!apiKey || !authDomain || !projectId || !storageBucket || !messagingSenderId || !appId) {
+        return null;
+    }
+
+    return {
+        apiKey,
+        authDomain,
+        projectId,
+        storageBucket,
+        messagingSenderId,
+        appId,
+        ...(measurementId ? { measurementId } : {}),
+        ...(databaseURL ? { databaseURL } : {}),
+    };
+}
 
 function phonePersistence(): Persistence {
     // This helper exists in the React Native build of firebase/auth.
@@ -33,25 +52,57 @@ function phonePersistence(): Persistence {
     return authModule.getReactNativePersistence(ReactNativeAsyncStorage);
 }
 
-if (getApps().length === 0) {
-    app = initializeApp(firebaseConfig);
+function startAuth(firebaseApp: FirebaseApp): Auth {
     if (Platform.OS === 'web') {
-        auth = getAuth(app);
-    } else {
-        auth = initializeAuth(app, {
+        return getAuth(firebaseApp);
+    }
+    try {
+        return initializeAuth(firebaseApp, {
             persistence: phonePersistence(),
         });
+    } catch {
+        // Another copy of this module already started auth.
+        return getAuth(firebaseApp);
     }
-} else {
-    app = getApp();
-    auth = getAuth(app);
 }
 
-db = getFirestore(app);
-functions = getFunctions(app, "us-central1");
+function startFirebase(): {
+    app: FirebaseApp | null;
+    auth: Auth | null;
+    db: Firestore | null;
+    functions: Functions | null;
+} {
+    if (getApps().length > 0) {
+        const existing = getApp();
+        return {
+            app: existing,
+            auth: getAuth(existing),
+            db: getFirestore(existing),
+            functions: getFunctions(existing, 'us-central1'),
+        };
+    }
 
-export { app, app as firebaseApp, auth, db, functions };
+    const config = readConfig();
+    if (!config) {
+        devWarn('Firebase settings are missing, so the old Firebase features stay off.');
+        return { app: null, auth: null, db: null, functions: null };
+    }
 
-export const ensureFirebase = () => {
-    return app;
-};
+    const firebaseApp = initializeApp(config);
+    return {
+        app: firebaseApp,
+        auth: startAuth(firebaseApp),
+        db: getFirestore(firebaseApp),
+        functions: getFunctions(firebaseApp, 'us-central1'),
+    };
+}
+
+const started = startFirebase();
+
+export const app = started.app;
+export const firebaseApp = started.app;
+export const auth = started.auth;
+export const db = started.db;
+export const functions = started.functions;
+
+export const ensureFirebase = () => app;

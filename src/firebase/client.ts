@@ -10,7 +10,7 @@ export async function getAnalyticsInstance() {
   try {
     const { getAnalytics, isSupported } = await import("firebase/analytics");
     const { firebaseApp } = await import("@/lib/firebase");
-    if (await isSupported()) {
+    if (firebaseApp && (await isSupported())) {
       analyticsInstance = getAnalytics(firebaseApp);
       return analyticsInstance;
     }
