@@ -22,7 +22,7 @@ The 3D files.
 - **v2** is a later build. It is made from licensed base body assets, using the MPFB add-on inside Blender. The stage files are in `v2/`: `stage1_base.blend`, `stage2_face.blend`, `stage3_dressed.blend`, and `stage4_mpfb.blend`. What changed at each stage is in `v2/PROGRESS.md`. Where the base assets came from is in `v2/LICENSE_NOTES.md`.
 - `v2/scratch/` holds small helper scripts from the build. They are not the main model.
 - `v2/s3/` holds the scripts that dress the stage 3 model.
-- `previews/` is where the rendered preview pictures go, when they are stored with this backup.
+- `previews/` holds rendered pictures of the drafts: turnarounds, face close-ups, and front, side, and back views. `previews/v0/`, `previews/v1/`, and `previews/v2/` are the sets for each version. `previews/blue_hoodie_draft/` is an earlier hoodie colour try. The loose pictures sitting directly in `previews/` match the v0 set.
 
 ## How to open them
 
