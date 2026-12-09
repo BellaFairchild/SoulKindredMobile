@@ -302,7 +302,11 @@ function wordsClose(heard: string, expected: string): boolean {
     if (expected.length >= 3 && heard.length > expected.length && squeeze(heard) === squeeze(expected)) {
         return true;
     }
-    if (expected.length >= 5 && oneEditApart(heard, expected)) return true;
+    // One-letter typos almost always keep the first letter ("kiling", "suicde").
+    // Without this, ordinary words match crisis words that differ only in the
+    // first letter: willing/filling for "killing", putting for "cutting",
+    // warming for "harming", sending for "ending", ever for "never".
+    if (expected.length >= 5 && heard[0] === expected[0] && oneEditApart(heard, expected)) return true;
     return false;
 }
 
@@ -398,6 +402,8 @@ function isObviousFalsePositive(words: string[], start: number, end: number, nee
         ) {
             return true;
         }
+        // "cut myself off" / "cut myself out" is cutting contact, not skin.
+        if (next === "off" || next === "out") return true;
     }
 
     if ((phrase === "end it all" || phrase === "ending it all") && isOutingEnding(words, end)) {
@@ -412,11 +418,47 @@ function isObviousFalsePositive(words: string[], start: number, end: number, nee
         if ((next === "on" || next === "in") && next2 === "time") return true;
         if (next === "for" && (next2 === "work" || next2 === "school" || next2 === "class")) return true;
         if (next === "too") return true;
+        // Reporting a morning you slept through: "I did not wake up this morning".
+        if (next === "this" || next === "today" || next === "yesterday") return true;
     }
 
     if (phrase === "kys" && nearestSpeaker(words, start) !== "self") return true;
 
     if (phrase === "delete myself" && (next === "from" || next === "off")) return true;
+
+    // "kms" as a distance: "I ran 5 kms", "a few kms". A number or a quantity
+    // word right before it means kilometres, not the initialism.
+    if (phrase === "kms") {
+        if (/^\d+(\.\d+)?$/.test(before)) return true;
+        if (
+            before === "few" ||
+            before === "couple" ||
+            before === "several" ||
+            before === "many" ||
+            before === "more" ||
+            before === "another" ||
+            before === "some"
+        ) {
+            return true;
+        }
+    }
+
+    // "off myself" after a removal verb is taking something off:
+    // "I took the jacket off myself", "I took it off myself".
+    // The word right before "off" must not be "to", so a crisis use like
+    // "I took pills to off myself" still counts.
+    if (phrase === "off myself" && before !== "to") {
+        const removalVerbs = new Set([
+            "take", "took", "taken", "get", "got",
+            "pull", "pulled", "peel", "peeled",
+            "brush", "brushed", "wipe", "wiped",
+            "lift", "lifted", "tear", "tore",
+            "remove", "removed", "strip", "stripped",
+        ]);
+        for (let k = start - 1; k >= Math.max(0, start - 3); k--) {
+            if (removalVerbs.has(words[k])) return true;
+        }
+    }
 
     return false;
 }
