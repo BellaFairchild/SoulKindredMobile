@@ -1,0 +1,19 @@
+{
+ "top_z": 1.688999891281128,
+ "tris": {
+  "Head": 5416,
+  "Eyes": 1376,
+  "Hair": 3376,
+  "Body": 2464,
+  "Hoodie": 4716,
+  "Joggers": 2576,
+  "Shoes": 1768
+ },
+ "total": 21692,
+ "bones": 57,
+ "unweighted_fixed": {
+  "Body": 0,
+  "Hoodie": 0,
+  "Joggers": 0
+ }
+}
