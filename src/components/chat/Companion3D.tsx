@@ -10,9 +10,6 @@ import { useCachedModel } from '@/hooks/useCachedModel';
 import { Fireplace } from '@/components/home/Fireplace';
 import LottieView from 'lottie-react-native';
 
-// Spoken replies write a volume here. The 3D view can read it later for lip movement.
-export const VoiceAnalyzer = { volume: 0 };
-
 // Basic Error Boundary for 3D Rendering
 class ThreeErrorBoundary extends React.Component<{ children: React.ReactNode, onError: (e: any) => void }, { hasError: boolean }> {
     state = { hasError: false };

@@ -1,6 +1,6 @@
 import * as Speech from "expo-speech";
 
-import { VoiceAnalyzer } from "@/components/chat/Companion3D";
+import { VoiceAnalyzer } from "@/components/chat/VoiceAnalyzer";
 
 import { AudioModule, useAudioPlayer } from 'expo-audio';
 

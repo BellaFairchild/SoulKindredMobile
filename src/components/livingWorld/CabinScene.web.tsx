@@ -1,7 +1,28 @@
-import { View } from 'react-native';
+import { Image, StyleSheet, View } from "react-native";
 
-// The phone cabin is drawn with a native 3D view. Browsers skip that view
-// so the home screen can still open.
+/**
+ * Browsers skip the phone's 3D cabin and show the painted picture instead.
+ */
 export function CabinScene() {
-  return <View style={{ flex: 1 }} />;
+  return (
+    <View
+      style={styles.root}
+      accessibilityRole="image"
+      accessibilityLabel="Your companion is waiting in the cabin"
+    >
+      <Image
+        source={require("../../../assets/images/cabin_final.png")}
+        style={StyleSheet.absoluteFill}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#24160f",
+  },
+});
