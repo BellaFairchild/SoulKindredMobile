@@ -14,10 +14,8 @@ Two places hold settings:
 | ElevenLabs | Spoken voice (switched off for the beta) | none (removed) | `ELEVENLABS_API_KEY` (needed only when voice comes back) |
 | RevenueCat | Purchases (paid plan comes later) | `EXPO_PUBLIC_RC_IOS`, `EXPO_PUBLIC_RC_ANDROID` (public SDK keys) | none yet |
 | Sentry | Crash reports (no replay, no personal data) | `EXPO_PUBLIC_SENTRY_DSN` (off if empty) | none |
-| Firebase (old, being moved to Convex) | Old companion, user, mood and chat code | `EXPO_PUBLIC_FIREBASE_API_KEY` plus the other `EXPO_PUBLIC_FIREBASE_*` ids. Must be restricted in the Google console. | none |
-| Google Sign-In | "Sign in with Google" button (moves after the beta starts) | set up in its own config later | none |
+| Google and Facebook sign-in | Buttons on the sign-in screens. They show a clear "not available yet" message until Clerk sign-in is added. | none yet | none |
 | Ready Player Me, DiceBear | Avatar pictures | none (public web addresses) | none |
-| reCAPTCHA (web only) | Web sign-up check | `EXPO_PUBLIC_RECAPTCHA_SITE_KEY` (public by design) | none |
 | Expo / EAS | Builds | project id in `app.json` (public) | none |
 
 Never put these in the app: OpenAI, ElevenLabs, Anthropic or Clerk secret keys.

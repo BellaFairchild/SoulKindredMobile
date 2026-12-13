@@ -14,7 +14,7 @@ export default function PrivacyPolicyScreen() {
 
             <ScrollView contentContainerStyle={styles.content}>
                 <Text style={[styles.title, { color: theme.text }]}>Privacy Policy</Text>
-                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: January 11, 2026</Text>
+                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: December 13, 2026</Text>
 
                 <Text style={[styles.p, { color: theme.text }]}>
                     At <Text style={styles.bold}>Soul Kindred</Text>, we believe your journey with your AI companion is sacred. We are committed to protecting your privacy and ensuring you understand exactly how your data is used.
@@ -24,7 +24,7 @@ export default function PrivacyPolicyScreen() {
                 <Text style={[styles.p, { color: theme.text }]}>We only collect what is necessary to bring your companion to life:</Text>
 
                 <View style={styles.bullet}>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Account Info:</Text> Name, email, and authentication details (via Google/Apple Sign-In).</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Account Info:</Text> Name, email, and sign-in details (via Clerk).</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Chat & Voice Logs:</Text> Text and audio interactions are processed to generate AI responses.</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Companion Settings:</Text> Customizations like personality, voice, and scene.</Text>
                 </View>
@@ -40,7 +40,7 @@ export default function PrivacyPolicyScreen() {
                 <Text style={[styles.p, { color: theme.text }]}>We do not sell your data. We share only with essential partners:</Text>
                 <View style={styles.bullet}>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>OpenAI/ElevenLabs:</Text> For intelligence and voice generation.</Text>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Firebase (Google):</Text> For secure storage.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Convex:</Text> The app's backend, for secure storage.</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>RevenueCat:</Text> For subscription management.</Text>
                 </View>
 

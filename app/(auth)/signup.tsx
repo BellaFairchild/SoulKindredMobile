@@ -21,7 +21,6 @@ import AuthHeader from '@/components/auth/AuthHeader';
 import AuthButton from '@/components/auth/AuthButton';
 import PickerCard from '@/components/auth/PickerCard';
 import { LinearGradient } from 'expo-linear-gradient';
-// import { speakReply } from '@/utils/voiceService';
 import { useSoulKindred } from '@/state/useSoulKindred';
 import { ADULTS_ONLY_MESSAGE, ADULTS_ONLY_TITLE, ageGateMessage } from '@/constants/age';
 import AdultAgeCheckbox from '@/components/age/AdultAgeCheckbox';
@@ -151,18 +150,32 @@ export default function SignupScreen() {
             await signup(email.trim(), password, profileData);
             setIsSigningUp(false);
             setShowSuccess(true);
-        } catch (e: any) {
+        } catch (e: unknown) {
             devError('Signup failed');
             setIsSigningUp(false);
-            if (e.code === 'auth/email-already-in-use') {
+            const code = typeof e === 'object' && e !== null && 'code' in e
+                ? String((e as { code?: unknown }).code ?? '')
+                : '';
+            if (code === 'auth/email-already-in-use') {
                 setError('This email is already registered. Please Log In.');
-            } else if (e.code === 'auth/weak-password') {
+            } else if (code === 'auth/weak-password') {
                 setError('Password is too weak. Please use at least 6 characters.');
-            } else if (e.code === 'auth/invalid-email') {
+            } else if (code === 'auth/invalid-email') {
                 setError('Please enter a valid email address.');
             } else {
-                setError(e.message.replace('Firebase: Error (', '').replace(').', ''));
+                setError('Could not create your account. Please try again.');
             }
+        }
+    };
+
+    const handleSocialSignIn = async (signIn: () => Promise<void>) => {
+        try {
+            setError('');
+            await signIn();
+        } catch {
+            // Google and Facebook sign-in move to Clerk later.
+            devError('Social sign-in failed');
+            setError('That sign-in option is not available yet.');
         }
     };
 
@@ -274,14 +287,14 @@ export default function SignupScreen() {
 
             <AuthButton
                 label="Google Login"
-                onPress={signInWithGoogle}
+                onPress={() => { void handleSocialSignIn(signInWithGoogle); }}
                 type="google"
                 style={styles.marginB}
             />
 
             <AuthButton
                 label="Facebook Login"
-                onPress={signInWithFacebook}
+                onPress={() => { void handleSocialSignIn(signInWithFacebook); }}
                 type="facebook"
             />
 

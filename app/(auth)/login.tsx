@@ -7,14 +7,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-function googleCancelledCode(): string | number | undefined {
-    if (Platform.OS === 'web') return undefined;
-    // Loaded only on a phone, and only after Google sign-in reports an error.
-    // Importing it on web crashes because that package requires a phone module.
-    const { statusCodes } = require('@react-native-google-signin/google-signin') as {
-        statusCodes: { SIGN_IN_CANCELLED: string | number };
-    };
-    return statusCodes.SIGN_IN_CANCELLED;
+function errorCode(error: unknown): string {
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+        const code = (error as { code?: unknown }).code;
+        return typeof code === 'string' ? code : '';
+    }
+    return '';
+}
+
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : '';
 }
 
 export default function LoginScreen() {
@@ -30,18 +32,20 @@ export default function LoginScreen() {
             setError('');
             await login(email.trim(), password);
             router.replace('/(drawer)/(tabs)');
-        } catch (e: any) {
+        } catch (e: unknown) {
             devError('Login failed');
-            if (e.code === 'auth/invalid-credential' || e.message.includes('invalid-credential')) {
+            const code = errorCode(e);
+            const message = errorMessage(e);
+            if (code === 'auth/invalid-credential' || message.includes('invalid-credential')) {
                 setError('Incorrect email or password. Please try again or Sign Up.');
-            } else if (e.code === 'auth/user-not-found') {
+            } else if (code === 'auth/user-not-found') {
                 setError('No account found with this email. Please Sign Up.');
-            } else if (e.code === 'auth/wrong-password') {
+            } else if (code === 'auth/wrong-password') {
                 setError('Incorrect password.');
-            } else if (e.code === 'auth/too-many-requests') {
+            } else if (code === 'auth/too-many-requests') {
                 setError('Too many failed attempts. Please try again later.');
             } else {
-                setError(e.message.replace('Firebase: Error (', '').replace(').', ''));
+                setError('Could not sign in. Please try again.');
             }
         }
     };
@@ -50,18 +54,11 @@ export default function LoginScreen() {
         try {
             setError('');
             await signInWithGoogle();
-
-            // Short delay to ensure AuthContext updates?
             router.replace('/');
-        } catch (e: any) {
+        } catch {
+            // Google sign-in moves to Clerk later. Until then the button must fail quietly.
             devError('Google sign-in failed');
-            if (Platform.OS !== 'web' && e.code === googleCancelledCode()) {
-                // Ignore cancellation
-            } else if (e.code === 'auth/invalid-credential' || e.message?.includes('invalid-credential')) {
-                setError('Configuration Error: Add SHA-1 fingerprint to Firebase Console.');
-            } else {
-                setError(e.message.replace('Firebase: Error (', '').replace(').', ''));
-            }
+            setError('Google sign-in is not available yet.');
         }
     };
 

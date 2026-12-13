@@ -18,9 +18,6 @@ export default function Root({ children }: PropsWithChildren) {
         */}
                 <ScrollViewStyleReset />
 
-                {/* Add reCAPTCHA Enterprise script */}
-                <script src={`https://www.google.com/recaptcha/enterprise.js?render=${process.env.EXPO_PUBLIC_RECAPTCHA_SITE_KEY}`}></script>
-
                 {/* Add any additional <head> elements here */}
             </head>
             <body>{children}</body>

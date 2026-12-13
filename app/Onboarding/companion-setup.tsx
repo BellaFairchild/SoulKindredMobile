@@ -2,36 +2,67 @@ import { devError } from '../../src/lib/log';
 import React from "react";
 import { View, StyleSheet, Alert } from "react-native";
 import { useRouter } from "expo-router";
+import { useMutation } from "convex/react";
 import { useAuth } from "@/auth/useAuth";
-import { saveCompanion } from "@/services/companion";
 import OnboardingWizard from "@/components/onboarding/OnboardingWizard";
+import { api } from "../../convex/_generated/api";
+
+const SAVE_ERROR = "Could not create companion. Please try again.";
+
+type WizardData = {
+  language: string;
+  gender: string;
+  ageRange: string;
+  personality: string[];
+  personalityIntensity: number;
+  voiceId: string;
+  avatarId: string;
+  glbUrl: string;
+  sceneId: string;
+  plan: "free" | "premium";
+};
 
 export default function CompanionSetup() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const storeUser = useMutation(api.users.storeUser);
+  const completeOnboarding = useMutation(api.users.completeOnboarding);
 
-  const handleWizardComplete = async (data: any) => {
-    if (!user) return;
-
+  const handleWizardComplete = async (data: WizardData) => {
     try {
-      // Save Companion Data
-      await saveCompanion(user.uid, {
-        name: "Kindred", // Default name, or prompt for it? 
-        // The wizard collected: language, relationship, age, personality, voiceId, avatarId, glbUrl, plan
-        // We map 'personality' to 'persona'
-        persona: data.personality,
-        ...data,
+      // Clerk sign-in is wired in a later change. Until then, do not pretend the save worked.
+      if (loading || !user) {
+        throw new Error("Please sign in first.");
+      }
+
+      const traits = Array.isArray(data.personality) ? data.personality : [];
+
+      // The profile row has to exist before onboarding can update it.
+      await storeUser();
+      await completeOnboarding({
+        ageRange: data.ageRange,
+        language: data.language,
+        companion: {
+          name: "Kindred",
+          voiceId: data.voiceId,
+          personaPreset: traits.join(", "),
+          traitSliders: {
+            personality: traits,
+            personalityIntensity: data.personalityIntensity,
+            avatarId: data.avatarId,
+            glbUrl: data.glbUrl,
+            gender: data.gender,
+            sceneId: data.sceneId,
+            plan: data.plan,
+          },
+        },
       });
 
-      // Handle Plan Selection (e.g. Navigation to Paywall if Premium)
-      // For now, we save the preference and navigate home.
-      // If 'premium', a real app would check sub status or trigger purchase.
-
       router.replace("/(drawer)/(tabs)/");
-    } catch (e: any) {
+    } catch (e: unknown) {
       devError("Setup error");
-      Alert.alert("Error", "Could not create companion. Please try again.");
-      throw e; // Re-throw to let Wizard handle UI state
+      Alert.alert("Error", SAVE_ERROR);
+      throw e;
     }
   };
 
