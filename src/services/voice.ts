@@ -2,8 +2,8 @@ import { ELEVEN_LABS_VOICES } from "@/constants/voices";
 
 /**
  * Voice is switched off for the first beta.
- * The old version called ElevenLabs from the phone with a key stored inside the app,
- * and also called an old Firebase function. Both are removed. When voice returns it
+ * The old version called ElevenLabs from the phone with a key stored inside the app.
+ * That path is removed. When voice returns it
  * will go through our Convex server so no voice key lives in the app.
  */
 export const VoiceService = {
