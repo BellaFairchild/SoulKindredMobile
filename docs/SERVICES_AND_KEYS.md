@@ -7,7 +7,7 @@ Two places hold settings:
 
 | Service | What it does | App (public only) | Convex dashboard (secret) |
 |---|---|---|---|
-| Clerk | Sign-in | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | `CLERK_JWT_ISSUER_DOMAIN` (the Clerk "secret" key is never needed in the app) |
+| Clerk | Sign-in | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | `CLERK_JWT_ISSUER_DOMAIN`; `CLERK_SECRET_KEY` (server only, same Clerk instance, required by account deletion; never in Expo) |
 | Convex | Database and server code | `EXPO_PUBLIC_CONVEX_URL` | n/a |
 | Anthropic (Claude) | Chat replies | none | `ANTHROPIC_API_KEY`, optional `ANTHROPIC_MODEL` |
 | OpenAI | Memory search (embeddings) now; voice transcription later | none (removed) | `OPENAI_API_KEY` |

@@ -1,3 +1,5 @@
+import { Redirect } from "expo-router";
+import { BETA_PAYMENTS_ENABLED } from "@/constants/features";
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import RevenueCatUI from 'react-native-purchases-ui';
@@ -7,6 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 export default function CustomerCenterScreen() {
+    return BETA_PAYMENTS_ENABLED ? <PaidScreen /> : <Redirect href="/" />;
+}
+
+function PaidScreen() {
     const { theme } = useTheme() as any;
     const insets = useSafeAreaInsets();
     const router = useRouter();

@@ -3,13 +3,10 @@ import { View, StyleSheet, Animated, Pressable, Dimensions } from 'react-native'
 import { BlurView } from 'expo-blur';
 import { useOverlay } from '@/context/OverlayContext';
 import { useTheme } from '@/context/AppTheme';
-import { useAppStore } from '@/state/store';
 import BreathOverlay from './BreathOverlay';
 import TapOverlay from './TappingOverlay';
 import BodyOverlay from './BodyOverlay';
-import DailyDropOverlay from './DailyDropOverlay';
 import BurnOverlay from './BurnOverlay';
-import LevelUpOverlay from './LevelUpOverlay'; // Added LevelUpOverlay import
 
 const { height } = Dimensions.get('window');
 
@@ -20,19 +17,6 @@ export default function OverlayHost() {
 
     const anim = useRef(new Animated.Value(0)).current;
 
-    // Gamification Listener
-    const { showOverlay } = useOverlay();
-    const level = useAppStore(state => state.level); // Listen to level changes
-    const prevLevel = useRef(level);
-
-    useEffect(() => {
-        if (level > prevLevel.current) {
-            // Level Up detected!
-            showOverlay('levelup');
-        }
-        prevLevel.current = level;
-    }, [level]);
-
     useEffect(() => {
         Animated.spring(anim, {
             toValue: activeOverlay ? 1 : 0,
@@ -42,7 +26,7 @@ export default function OverlayHost() {
         }).start();
     }, [activeOverlay]);
 
-    if (!activeOverlay) return null;
+    if (!activeOverlay || activeOverlay === 'daily_drop' || activeOverlay === 'levelup') return null;
 
     const renderContent = () => {
         switch (activeOverlay) {
@@ -52,12 +36,8 @@ export default function OverlayHost() {
                 return <TapOverlay />;
             case 'body':
                 return <BodyOverlay />;
-            case 'daily_drop':
-                return <DailyDropOverlay />;
             case 'burn':
                 return <BurnOverlay />;
-            case 'levelup':
-                return <LevelUpOverlay />;
             default:
                 return null;
         }
@@ -89,7 +69,7 @@ export default function OverlayHost() {
                 }
             ]}>
                 {/* Custom rendering for full screen overlays to bypass sheet style */}
-                {(activeOverlay === 'tapping' || activeOverlay === 'body' || activeOverlay === 'levelup') ? (
+                {(activeOverlay === 'tapping' || activeOverlay === 'body') ? (
                     <View style={StyleSheet.absoluteFill}>
                         {renderContent()}
                     </View>

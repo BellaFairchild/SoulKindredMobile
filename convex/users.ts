@@ -62,17 +62,17 @@ export const storeUser = mutation({
 export const completeOnboarding = mutation({
     args: {
         name: v.optional(v.string()),
-        ageRange: v.optional(v.string()),
+
         language: v.optional(v.string()),
         companion: v.optional(v.any()),
         preferences: v.optional(v.any()),
     },
     handler: async (ctx, args) => {
         const user = await requireUser(ctx);
+        if (!user.adultConfirmed) throw new ConvexError("Complete the age check first.");
 
         if (
             (args.name !== undefined && args.name.length > MAX_NAME_CHARS) ||
-            (args.ageRange !== undefined && args.ageRange.length > MAX_SMALL_TEXT_CHARS) ||
             (args.language !== undefined && args.language.length > MAX_SMALL_TEXT_CHARS) ||
             tooBig(args.companion) ||
             tooBig(args.preferences)
@@ -85,11 +85,43 @@ export const completeOnboarding = mutation({
 
         await ctx.db.patch(user._id, {
             name: args.name || user.name,
-            ageRange: args.ageRange,
+            ageRange: undefined,
             language: args.language,
             onboardingComplete: true,
             companion: args.companion,
             preferences: { ...user.preferences, ...args.preferences },
+        });
+    },
+});
+
+// The client validates the date locally. No birth date enters this request.
+export const attestAdult = mutation({
+    args: {},
+    handler: async (ctx) => {
+        const user = await requireUser(ctx);
+        if (!user.adultConfirmed) {
+            await ctx.db.patch(user._id, { adultConfirmed: true, ageRange: undefined });
+        }
+    },
+});
+
+export const updateProfile = mutation({
+    args: { name: v.optional(v.string()), companionName: v.optional(v.string()), preset: v.optional(v.string()) },
+    handler: async (ctx, args) => {
+        const user = await requireUser(ctx);
+        const name = args.name?.trim();
+        const companionName = args.companionName?.trim();
+        if ((args.name !== undefined && (!name || name.length > 40)) ||
+            (args.companionName !== undefined && (!companionName || companionName.length > 40)) ||
+            (args.preset !== undefined && !["Grounded", "Curious", "Warm"].includes(args.preset))) {
+            throw new ConvexError("Check your name and companion choices.");
+        }
+        await ctx.db.patch(user._id, {
+            ...(name ? { name } : {}),
+            ...((companionName || args.preset) ? { companion: {
+                ...user.companion, ...(companionName ? { name: companionName } : {}),
+                ...(args.preset ? { personaPreset: args.preset } : {}),
+            } } : {}),
         });
     },
 });

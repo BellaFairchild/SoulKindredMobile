@@ -1,3 +1,5 @@
+import { Redirect } from "expo-router";
+import { BETA_PAYMENTS_ENABLED } from "@/constants/features";
 import { devLog } from '../src/lib/log';
 import React, { useState } from 'react';
 import { View, StyleSheet, Text, ActivityIndicator } from 'react-native';
@@ -10,6 +12,10 @@ import { isPremium, ENTITLEMENT_ID } from '@/services/revenuecat';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function PaywallScreen() {
+    return BETA_PAYMENTS_ENABLED ? <PaidScreen /> : <Redirect href="/" />;
+}
+
+function PaidScreen() {
     const router = useRouter();
     const navigation = useNavigation();
     const { theme } = useTheme() as any;

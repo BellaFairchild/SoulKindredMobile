@@ -10,7 +10,9 @@ export default defineSchema({
         createdAt: v.number(),
 
         // Profile & Onboarding
-        ageRange: v.optional(v.string()),
+        ageRange: v.optional(v.string()), // legacy rows only
+        adultConfirmed: v.optional(v.boolean()),
+        deletionPending: v.optional(v.boolean()),
         language: v.optional(v.string()),
         onboardingComplete: v.optional(v.boolean()),
 
@@ -85,7 +87,9 @@ export default defineSchema({
         content: v.string(),
         timestamp: v.number(),
         metadata: v.optional(v.any()), // Reactions, etc.
-    }).index("by_conversationId", ["conversationId"]),
+        requestId: v.optional(v.string()),
+    }).index("by_conversationId", ["conversationId"])
+        .index("by_conversation_request", ["conversationId", "requestId"]),
 
     // Memories: The "Brain" - stored as vector embeddings
     // Mapped to 'memory_facts' concept but kept flexible

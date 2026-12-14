@@ -1,6 +1,6 @@
 import { v, ConvexError } from "convex/values";
 import { mutation, internalMutation, internalQuery } from "./_generated/server";
-import { requireUser, getOwnedConversation } from "./lib/auth";
+import { requireBetaUser, getOwnedConversation } from "./lib/auth";
 import { isSafetyCategory } from "./lib/safety";
 
 const MAX_TITLE_CHARS = 100;
@@ -12,7 +12,7 @@ export const create = mutation({
         title: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-        const user = await requireUser(ctx);
+        const user = await requireBetaUser(ctx);
 
         const title = (args.title ?? "").trim();
         if (title.length > MAX_TITLE_CHARS) {
@@ -67,6 +67,8 @@ export const recentMessagesIfOwner = internalQuery({
         limit: v.number(),
     },
     handler: async (ctx, args) => {
+        const owner = await ctx.db.query("users").withIndex("by_clerkId", (q) => q.eq("clerkId", args.userId)).first();
+        if (!owner?.adultConfirmed || !owner.onboardingComplete || owner.deletionPending) return null;
         const conversation = await ctx.db.get(args.conversationId);
         if (!conversation || conversation.userId !== args.userId) {
             return null; // not found or not theirs
@@ -77,5 +79,19 @@ export const recentMessagesIfOwner = internalQuery({
             .order("desc")
             .take(Math.min(Math.max(args.limit, 0), 20));
         return rows.reverse().map((m) => ({ role: m.role, content: m.content }));
+    },
+});
+
+// Resume the latest chat, or create one atomically for a new beta tester.
+export const getOrCreate = mutation({
+    args: {},
+    handler: async (ctx) => {
+        const user = await requireBetaUser(ctx);
+        const latest = await ctx.db.query("conversations")
+            .withIndex("by_userId", (q) => q.eq("userId", user.clerkId))
+            .order("desc").first();
+        return latest?._id ?? await ctx.db.insert("conversations", {
+            userId: user.clerkId, startedAt: Date.now(), title: "Soul Kindred",
+        });
     },
 });

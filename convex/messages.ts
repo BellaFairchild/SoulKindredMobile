@@ -1,5 +1,5 @@
 import { v, ConvexError } from "convex/values";
-import { query, internalMutation } from "./_generated/server";
+import { query, internalMutation, internalQuery } from "./_generated/server";
 import { getClerkId, getOwnedConversation } from "./lib/auth";
 
 // Server-only: saves one chat message. The phone cannot call this directly, so nobody
@@ -51,5 +51,46 @@ export const list = query({
             .withIndex("by_conversationId", (q) => q.eq("conversationId", args.conversationId))
             .order("desc")
             .take(50);
+    },
+});
+
+export const savedReply = internalQuery({
+    args: { conversationId: v.id("conversations"), userId: v.string(), requestId: v.string() },
+    handler: async (ctx, args) => {
+        if (!await getOwnedConversation(ctx, args.conversationId, args.userId)) return null;
+        const row = await ctx.db.query("messages").withIndex("by_conversation_request",
+            (q) => q.eq("conversationId", args.conversationId).eq("requestId", args.requestId)).unique();
+        return row ? { text: row.content, safety: row.metadata?.safety === true, saved: true } : null;
+    },
+});
+
+// Both turns commit together. A retry after a lost connection will not duplicate
+// a successfully saved pair.
+export const saveExchange = internalMutation({
+    args: {
+        conversationId: v.id("conversations"), userId: v.string(),
+        requestId: v.optional(v.string()),
+        message: v.string(), reply: v.string(),
+        safety: v.optional(v.boolean()),
+    },
+    handler: async (ctx, args) => {
+        const conversation = await getOwnedConversation(ctx, args.conversationId, args.userId);
+        if (!conversation) throw new ConvexError("Conversation not found");
+        if (args.requestId) {
+            const requestId = args.requestId;
+            const existing = await ctx.db.query("messages").withIndex("by_conversation_request",
+                (q) => q.eq("conversationId", args.conversationId).eq("requestId", requestId)).unique();
+            if (existing) return { text: existing.content, safety: existing.metadata?.safety === true, saved: true };
+        }
+        const timestamp = Date.now();
+        const common = { conversationId: args.conversationId, userId: args.userId };
+        await ctx.db.insert("messages", { ...common, timestamp, role: "user", content: args.message });
+        await ctx.db.insert("messages", {
+            ...common, timestamp: timestamp + 1, role: "assistant", content: args.reply,
+            ...(args.requestId ? { requestId: args.requestId } : {}),
+            ...(args.safety ? { metadata: { safety: true } } : {}),
+        });
+        await ctx.db.patch(conversation._id, { updatedAt: timestamp + 1 });
+        return { text: args.reply, safety: args.safety === true, saved: true };
     },
 });

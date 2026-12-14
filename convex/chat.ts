@@ -16,8 +16,9 @@ export const sendMessage = action({
         // Voice is switched off for the first beta. Accepted and ignored so older
         // app builds that still send it do not break.
         voiceId: v.optional(v.string()),
+        requestId: v.optional(v.string()),
     },
-    handler: async (ctx, args) => {
+    handler: async (ctx, args): Promise<{ text: string; safety?: boolean; saved?: boolean }> => {
         // 1. Who is asking? Must be signed in.
         const identity = await ctx.auth.getUserIdentity();
         if (!identity) {
@@ -46,6 +47,16 @@ export const sendMessage = action({
             throw new ConvexError("Conversation not found");
         }
 
+        if (args.requestId && !/^[a-zA-Z0-9-]{8,80}$/.test(args.requestId)) {
+            throw new ConvexError("Couldn’t send this message. Try again.");
+        }
+        if (args.requestId) {
+            const prior = await ctx.runQuery(internal.messages.savedReply, {
+                conversationId: args.conversationId, userId, requestId: args.requestId,
+            });
+            if (prior) return prior;
+        }
+
         // 4. Speed limit first, including crisis messages, so they count toward the cap.
         // A crisis send that is already over the limit still returns the help text,
         // and does not save another row.
@@ -72,21 +83,10 @@ export const sendMessage = action({
                 userId,
                 categories: concern.categories,
             });
-            // A short stand-in keeps the next chat valid. Their own words are not saved.
-            await ctx.runMutation(internal.messages.save, {
-                conversationId: args.conversationId,
-                userId,
-                role: "user",
-                content: SAFETY_USER_NOTE,
+            return await ctx.runMutation(internal.messages.saveExchange, {
+                conversationId: args.conversationId, userId, requestId: args.requestId,
+                message: SAFETY_USER_NOTE, reply: SAFETY_REPLY, safety: true,
             });
-            await ctx.runMutation(internal.messages.save, {
-                conversationId: args.conversationId,
-                userId,
-                role: "assistant",
-                content: SAFETY_REPLY,
-                metadata: { safety: true },
-            });
-            return { text: SAFETY_REPLY, safety: true, saved: true };
         }
 
         // 5. Find this person's own memories that relate to the message (never anyone else's).
@@ -170,20 +170,10 @@ Safety rule, which overrides everything above: If the person may be thinking abo
             throw new ConvexError("Soul Kindred couldn't answer just now. Please try again.");
         }
 
-        // 7. Save both messages (server-only function, owner is checked again inside).
-        await ctx.runMutation(internal.messages.save, {
-            conversationId: args.conversationId,
-            userId,
-            role: "user",
-            content,
+        // 7. Commit both turns together.
+        return await ctx.runMutation(internal.messages.saveExchange, {
+            conversationId: args.conversationId, userId, requestId: args.requestId,
+            message: content, reply: replyText,
         });
-        await ctx.runMutation(internal.messages.save, {
-            conversationId: args.conversationId,
-            userId,
-            role: "assistant",
-            content: replyText,
-        });
-
-        return { text: replyText };
     },
 });

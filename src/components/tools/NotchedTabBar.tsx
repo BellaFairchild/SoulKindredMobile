@@ -244,7 +244,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
           <View style={styles.side}>
             {TABS.slice(0, 2).map((t, idx) => (
               <React.Fragment key={t.key}>
-                <Pressable onPress={() => goTo(t.key)} style={styles.tabBtn}>
+                <Pressable accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: activeRouteName === t.key }} onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
                   <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
@@ -259,7 +259,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
           <View style={styles.side}>
             {TABS.slice(2, 4).map((t, idx) => (
               <React.Fragment key={t.key}>
-                <Pressable onPress={() => goTo(t.key)} style={styles.tabBtn}>
+                <Pressable accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: activeRouteName === t.key }} onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
                   <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
@@ -272,6 +272,9 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
 
         {/* Central Button Area */}
         <Pressable
+          accessibilityLabel="Quick wellness tools"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
           onPress={() => setOpen(!open)}
           style={[styles.centerBtnWrap, { bottom: TAB_BAR_HEIGHT - CENTER_BUTTON_OVERHANG }]}
         >
@@ -308,9 +311,9 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
 
 const TABS: Array<{ key: string; label: string; icon: string }> = [
   { key: "index", label: "Home", icon: "home-outline" },
-  { key: "chat", label: "Chat", icon: "chatbubbles-outline" },
   { key: "journal", label: "Journal", icon: "book-outline" },
-  { key: "insights", label: "Insights", icon: "sparkles-outline" },
+  { key: "chat", label: "Chat", icon: "chatbubbles-outline" },
+  { key: "wellness", label: "Wellness", icon: "leaf-outline" },
 ];
 
 const styles = StyleSheet.create({

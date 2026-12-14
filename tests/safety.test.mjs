@@ -338,3 +338,21 @@ describe("crisis slang, spelling, and everyday phrases", () => {
         assert.equal(detectSafetyConcern("I can't sleep and I want to kms").flagged, true);
     });
 });
+
+describe("birth date age check", () => {
+    it("allows the eighteenth birthday, not the day before", async () => {
+        const { birthDateStatus } = await import("../src/constants/age.ts");
+        const today = new Date(2026, 11, 14);
+        assert.equal(birthDateStatus("2008-12-14", today), "adult");
+        assert.equal(birthDateStatus("2008-12-15", today), "underage");
+        assert.equal(birthDateStatus("2007-12-31", today), "adult");
+    });
+    it("rejects malformed, future and impossible dates", async () => {
+        const { birthDateStatus } = await import("../src/constants/age.ts");
+        const today = new Date(2026, 11, 14);
+        for (const invalid of ["", "12/14/2000", "2027-01-01", "2000-02-30", "2001-02-29", "2000-13-01"]) {
+            assert.equal(birthDateStatus(invalid, today), "invalid");
+        }
+        assert.equal(birthDateStatus("2000-02-29", today), "adult");
+    });
+});

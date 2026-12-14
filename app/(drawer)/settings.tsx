@@ -1,128 +1,67 @@
-import React from 'react';
-import { Text, View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '@/auth/useAuth';
+import { useState } from "react";
+import { TextInput, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
+import { api } from "../../convex/_generated/api";
+import { useTheme, type ThemeChoice } from "@/context/AppTheme";
+import { useAuth } from "@/auth/useAuth";
+import { Action, Copy, Screen } from "@/components/beta/Parts";
 
-import { useRouter } from 'expo-router';
-import { restorePurchases } from '@/services/revenuecat';
-import { Alert } from 'react-native';
-
-export default function SettingsScreen() {
-  const insets = useSafeAreaInsets();
-  const { logout } = useAuth();
+export default function Settings() {
   const router = useRouter();
-
-  const handleRestore = async () => {
-    const success = await restorePurchases();
-    if (success) {
-      Alert.alert('Success', 'Your purchases have been restored.');
-    } else {
-      Alert.alert('Notice', 'No active subscriptions found to restore.');
-    }
-  };
-
-  const SettingItem = ({ icon, label, onPress, destructive = false }: any) => (
-    <TouchableOpacity onPress={onPress}>
-      <BlurView intensity={10} style={styles.item}>
-        <View style={styles.itemLeft}>
-          <Ionicons name={icon} size={22} color={destructive ? '#ff4d4d' : '#4CC9F0'} />
-          <Text style={[styles.itemLabel, destructive && { color: '#ff4d4d' }]}>{label}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.3)" />
-      </BlurView>
-    </TouchableOpacity>
-  );
-
-  return (
-    <View style={styles.container}>
-      <LinearGradient colors={['#0f172a', '#020617']} style={StyleSheet.absoluteFill} />
-
-      <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
-        <Text style={styles.title}>Settings</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-          <SettingItem icon="notifications-outline" label="Notifications" />
-          <SettingItem icon="moon-outline" label="Quiet Hours" />
-          <SettingItem icon="color-palette-outline" label="Theme" />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Membership</Text>
-          <SettingItem icon="star-outline" label="Upgrade to Premium" onPress={() => router.push('/paywall')} />
-          <SettingItem icon="card-outline" label="Manage Subscription" onPress={() => router.push('/customer-center')} />
-          <SettingItem icon="refresh-outline" label="Restore Purchases" onPress={handleRestore} />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Legal</Text>
-          <SettingItem icon="document-text-outline" label="Privacy Policy" onPress={() => router.push('/legal/privacy')} />
-          <SettingItem icon="shield-checkmark-outline" label="Terms of Service" onPress={() => router.push('/legal/terms')} />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
-          <SettingItem icon="log-out-outline" label="Sign Out" onPress={logout} destructive />
-        </View>
-      </ScrollView>
+  const { theme, themeChoice, setThemeChoice } = useTheme();
+  const { logout } = useAuth();
+  const erase = useMutation(api.account.requestEraseMemories);
+  const remove = useMutation(api.account.requestDeletion);
+  const [confirm, setConfirm] = useState<"memories" | "account" | null>(null);
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  async function submit() {
+    if (busy || !confirm || (confirm === "account" && word !== "DELETE")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (confirm === "memories") {
+        await erase(); setNotice("Your saved memories are being erased.");
+      } else {
+        await remove();
+        // The drawer guard also blocks a pending account if sign-out is interrupted.
+        await logout().catch(() => undefined);
+        router.replace("/");
+        return;
+      }
+      setConfirm(null); setWord("");
+    } catch (e) {
+      setError(e instanceof ConvexError && typeof e.data === "string" ? e.data : "Couldn’t start that request. Try again.");
+    } finally { setBusy(false); }
+  }
+  return <Screen title="Settings">
+    <Copy>Appearance</Copy>
+    <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+      {(["system", "dark", "light"] as ThemeChoice[]).map((choice) => <Action key={choice}
+        label={choice.charAt(0).toUpperCase() + choice.slice(1)} selected={themeChoice === choice} onPress={() => setThemeChoice(choice)} />)}
     </View>
-  );
+    <Action subtle label="Insights" onPress={() => router.push("/(drawer)/insights")} />
+    <Action subtle label="Privacy policy" onPress={() => router.push("/legal/privacy")} />
+    <Action subtle label="Terms of service" onPress={() => router.push("/legal/terms")} />
+    <Action subtle label="Get Help" onPress={() => router.push("/get-help")} />
+    {!confirm ? <>
+      <Action subtle label="Erase companion memories" onPress={() => { setError(""); setNotice(""); setConfirm("memories"); }} />
+      <Action subtle label="Delete account" onPress={() => { setError(""); setNotice(""); setConfirm("account"); }} />
+      <Action subtle label="Sign out" onPress={() => void logout().then(() => router.replace("/")).catch(() => setError("Couldn’t sign out. Try again."))} />
+    </> : <>
+      {confirm === "account" ? <>
+        <Copy>This permanently deletes your sign-in, chats, saved memories, journal and mood check-ins. Type DELETE to confirm.</Copy>
+        <TextInput accessibilityLabel="Type DELETE to confirm" value={word} onChangeText={setWord} autoCapitalize="characters" autoCorrect={false}
+          editable={!busy} style={{ color: theme.primaryText, fontSize: 16, borderWidth: 1, borderColor: theme.secondaryText, borderRadius: 8, padding: 12 }} />
+      </> : <Copy>Erase the facts stored as companion memories? This won’t remove your chat history or journal.</Copy>}
+      <Action label={busy ? "Submitting…" : confirm === "account" ? "Permanently delete account" : "Erase memories"}
+        disabled={busy || (confirm === "account" && word !== "DELETE")} onPress={() => void submit()} />
+      <Action subtle disabled={busy} label="Cancel" onPress={() => { setConfirm(null); setWord(""); setError(""); }} />
+    </>}
+    {!!notice && <Copy>{notice}</Copy>}
+    {!!error && <Copy alert>{error}</Copy>}
+  </Screen>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#020617',
-  },
-  header: {
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  title: {
-    color: '#fff',
-    fontSize: 34,
-    fontWeight: '800',
-  },
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingBottom: 40,
-  },
-  section: {
-    marginBottom: 32,
-    gap: 12,
-  },
-  sectionTitle: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 18,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-  },
-  itemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  itemLabel: {
-    color: '#e2e8f0',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});

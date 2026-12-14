@@ -122,7 +122,6 @@ function RootLayout() {
         <SafeAreaProvider>
             <ThemeProvider>
                 <OverlayProvider>
-                    <OverlayHost />
                     <AuthProvider>
                         <SubscriptionProvider>
                             <View style={{ flex: 1, backgroundColor: '#030921' }}>
@@ -130,6 +129,7 @@ function RootLayout() {
                             </View>
                         </SubscriptionProvider>
                     </AuthProvider>
+                    <OverlayHost />
                 </OverlayProvider>
             </ThemeProvider>
         </SafeAreaProvider>

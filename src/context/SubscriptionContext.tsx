@@ -3,6 +3,8 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import Purchases, { CustomerInfo } from 'react-native-purchases';
 import { isPremium, initRevenueCat } from '@/services/revenuecat';
 
+import { BETA_PAYMENTS_ENABLED } from "@/constants/features";
+
 type SubscriptionContextType = {
     isPremium: boolean;
     isLoading: boolean;
@@ -13,7 +15,7 @@ const SubscriptionContext = createContext<SubscriptionContextType | undefined>(u
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
     const [premium, setPremium] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(BETA_PAYMENTS_ENABLED);
 
     const updateState = (info: CustomerInfo) => {
         const active = isPremium(info);
@@ -22,6 +24,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     };
 
     const refresh = async () => {
+        if (!BETA_PAYMENTS_ENABLED) return;
         try {
             const info = await Purchases.getCustomerInfo();
             updateState(info);
@@ -33,6 +36,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     };
 
     useEffect(() => {
+        if (!BETA_PAYMENTS_ENABLED) return;
         const init = async () => {
             // Ensure SDK is initialized first!
             await initRevenueCat();
@@ -49,10 +53,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         Purchases.addCustomerInfoUpdateListener(listener);
 
         return () => {
-            // Cleanup listener if supported/needed, though usually global
-            // React Native Purchases SDK handles listener removal differently in newer versions or
-            // it might not expose a direct remove method for the anonymous function easily without storing reference.
-            // But typically for App-level context, this is fine.
+            Purchases.removeCustomerInfoUpdateListener(listener);
         };
     }, []);
 

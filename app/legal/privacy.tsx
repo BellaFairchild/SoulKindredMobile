@@ -25,28 +25,28 @@ export default function PrivacyPolicyScreen() {
 
                 <View style={styles.bullet}>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Account Info:</Text> Name, email, and sign-in details (via Clerk).</Text>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Chat & Voice Logs:</Text> Text and audio interactions are processed to generate AI responses.</Text>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Companion Settings:</Text> Customizations like personality, voice, and scene.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Chats and reflections:</Text> Chat text, journal entries and mood check-ins are stored with your account. Voice is off in the beta.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Companion Settings:</Text> Your companion name and personality. We keep an eligibility confirmation, not your birth date.</Text>
                 </View>
 
                 <Text style={[styles.h2, { color: theme.primaryText }]}>2. How We Use AI</Text>
                 <Text style={[styles.p, { color: theme.text }]}>
-                    • <Text style={styles.bold}>Processing:</Text> Inputs are sent to providers like OpenAI or ElevenLabs to generate responses.{"\n"}
-                    • <Text style={styles.bold}>No Training:</Text> We do NOT use your personal conversations to train public AI models.{"\n"}
-                    • <Text style={styles.bold}>Voice:</Text> Audio is processed briefly to convert to text, then discarded.
+                    • <Text style={styles.bold}>Processing:</Text> Chat text is sent to Anthropic to generate replies and may be sent to OpenAI for matching relevant memories. Journal entries and mood check-ins are not sent by those features.{"\n"}
+
                 </Text>
 
                 <Text style={[styles.h2, { color: theme.primaryText }]}>3. Who Sees Your Data?</Text>
                 <Text style={[styles.p, { color: theme.text }]}>We do not sell your data. We share only with essential partners:</Text>
                 <View style={styles.bullet}>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>OpenAI/ElevenLabs:</Text> For intelligence and voice generation.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Anthropic and OpenAI:</Text> For the text chat functions described above.</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Convex:</Text> The app's backend, for secure storage.</Text>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>RevenueCat:</Text> For subscription management.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Clerk:</Text> For sign-in and account management.</Text>
                 </View>
 
                 <Text style={[styles.h2, { color: theme.primaryText }]}>4. Your Rights</Text>
                 <Text style={[styles.p, { color: theme.text }]}>
-                    • <Text style={styles.bold}>Delete:</Text> You can delete your account in Settings to wipe all data.{"\n"}
+                    • <Text style={styles.bold}>Delete:</Text> In Settings, you can request deletion of your account and its app data. Access is blocked while deletion is processed.{"\n"}
+                    • <Text style={styles.bold}>Erase memories:</Text> Settings can clear saved companion memories without deleting your journal or chat history.{"\n"}
                     • <Text style={styles.bold}>Export:</Text> Contact support for a copy of your data.
                 </Text>
 

@@ -15,8 +15,6 @@ import { useRouter } from 'expo-router';
 const menuItems = [
   { key: 'profile', label: 'Profile', icon: 'person-outline' },
   { key: 'companion', label: 'Companion', icon: 'heart-outline' },
-  { key: 'vault', label: 'Soul Vault', icon: 'file-tray-full-outline' },
-  { key: 'scenes', label: 'Scenes', icon: 'film-outline' },
   { key: 'support', label: 'Get Help', icon: 'call-outline' },
   { key: 'settings', label: 'Settings', icon: 'settings-outline' },
 ];
