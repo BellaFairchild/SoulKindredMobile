@@ -6,6 +6,8 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Action, Copy, Screen } from "@/components/beta/Parts";
 
+import { DaysTogether, DaysTogetherBoundary } from "@/components/beta/DaysTogether";
+
 export default function Home() {
   const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
@@ -25,6 +27,8 @@ export default function Home() {
     </ImageBackground>
     <Copy>Take a breath. You can talk, write, or just check in.</Copy>
     <Action label={"Talk to " + companion} onPress={() => router.navigate("/(drawer)/(tabs)/chat")} />
+    {profile?.adultConfirmed && profile?.onboardingComplete && !profile.deletionPending &&
+      <DaysTogetherBoundary key={profile.clerkId}><DaysTogether /></DaysTogetherBoundary>}
     <Action subtle label="How are you today?" onPress={() => router.push("/(drawer)/mood")} />
     <Action subtle label="Write in my journal" onPress={() => router.navigate("/(drawer)/(tabs)/journal")} />
   </Screen>;

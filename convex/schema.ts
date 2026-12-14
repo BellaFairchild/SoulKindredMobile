@@ -110,6 +110,20 @@ export default defineSchema({
             filterFields: ["userId"],
         }),
 
+    // Explicit private check-ins, separate from chat, journal and mood data.
+    dailyCheckins: defineTable({
+        userId: v.string(),
+        localDate: v.string(),
+        timeZone: v.string(),
+        recordedAt: v.number(),
+    }).index("by_userId", ["userId", "localDate"]),
+
+    userProgress: defineTable({
+        userId: v.string(),
+        timeZone: v.string(),
+        daysTogether: v.number(),
+    }).index("by_userId", ["userId"]),
+
     // Lunchbox Drops: Daily gamification
     lunchbox_drops: defineTable({
         date: v.string(), // YYYY-MM-DD (Global or User Local?)

@@ -26,6 +26,7 @@ export default function PrivacyPolicyScreen() {
                 <View style={styles.bullet}>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Account Info:</Text> Name, email, and sign-in details (via Clerk).</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Chats and reflections:</Text> Chat text, journal entries and mood check-ins are stored with your account. Voice is off in the beta.</Text>
+                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Days Together:</Text> If you choose Say Hello, we save the check-in time, time zone, local date and lifetime total with your account. This progress stays separate from chats and reflections and is not sent to AI providers.</Text>
                     <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Companion Settings:</Text> Your companion name and personality. We keep an eligibility confirmation, not your birth date.</Text>
                 </View>
 
