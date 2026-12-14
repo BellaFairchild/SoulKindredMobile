@@ -81,7 +81,6 @@ import { Angkor_400Regular } from '@expo-google-fonts/angkor';
 import { AuthProvider } from '@/context/AuthContext';
 import { OverlayProvider } from '@/context/OverlayContext';
 import OverlayHost from '@/components/overlays/OverlayHost';
-import { initRevenueCat } from '@/services/revenuecat';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
 
 function RootLayout() {
