@@ -35,7 +35,7 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 1. **Server-derived ownership only**: Every public Convex query, mutation, and action must resolve the signed-in user via Clerk auth helpers in [convex/lib/auth.ts](convex/lib/auth.ts) (`requireUser`, `requireBetaUser`, `getOwnedConversation`). Never accept or trust client-supplied `userId`, `ownerId`, balances, entitlements, or reward amounts.
 2. **Internal-only sensitive mutations**: Writing chat turns, memories, rate limits, ledgers, usage reservations, and deletion purges must stay in Convex `internal` functions so clients cannot invoke them directly.
-3. **Zero secrets in the mobile bundle**: Never put Anthropic, OpenAI, ElevenLabs, Meshy, RevenueCat secret, or Clerk secret keys in `EXPO_PUBLIC_*` or client code. Follow [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md).
+3. **Zero secrets in the mobile bundle**: Never put Anthropic, OpenAI, Inworld, LiveKit API secret, Meshy, RevenueCat secret, or Clerk secret keys in `EXPO_PUBLIC_*` or client code. Mobile voice sessions must connect only with short-lived, room-scoped LiveKit tokens minted server-side after ownership and quota checks. Follow [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md).
 4. **Crisis & sensitive data boundaries**:
    - Crisis detection ([convex/lib/safety.ts](convex/lib/safety.ts)) must never save or embed raw user crisis text—only category flags and the safe placeholder turn.
    - Never send private journal text, mood notes, or Worry Fire content to marketing analytics or unconsented third-party AI/voice providers.
