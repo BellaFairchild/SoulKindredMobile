@@ -45,11 +45,12 @@ test("local midnight controls credit; stale and future submissions cannot add da
     vi.useFakeTimers();
     setTime("2026-12-15T07:59:00Z");
     const t = setup(), a = await onboard(t, "midnight");
-    expect(await say(a, "2026-12-14")).toMatchObject({ daysTogether: 1 });
+    const zone = "America/Los_Angeles";
+    expect(await say(a, "2026-12-14", zone)).toMatchObject({ daysTogether: 1 });
     setTime("2026-12-15T08:01:00Z");
-    await expect(say(a, "2026-12-14")).rejects.toThrow();
-    await expect(say(a, "2026-12-16")).rejects.toThrow();
-    expect(await say(a, "2026-12-15")).toMatchObject({ daysTogether: 2 });
+    await expect(say(a, "2026-12-14", zone)).rejects.toThrow();
+    await expect(say(a, "2026-12-16", zone)).rejects.toThrow();
+    expect(await say(a, "2026-12-15", zone)).toMatchObject({ daysTogether: 2 });
 });
 
 test("a second device cannot change the stored time zone by travelling or resubmitting", async () => {
@@ -63,7 +64,7 @@ test("a second device cannot change the stored time zone by travelling or resubm
 });
 
 test("local dates remain stable across skipped and repeated DST hours", () => {
-    const zone = "America/Vancouver";
+    const zone = "America/Los_Angeles";
     expect(normalizeZone("+01:00")).toBeNull();
     for (const [stamp, date] of [
         ["2026-03-08T09:59:00Z", "2026-03-08"], ["2026-03-08T10:01:00Z", "2026-03-08"],
