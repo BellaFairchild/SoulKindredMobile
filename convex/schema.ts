@@ -398,4 +398,114 @@ export default defineSchema({
         .index("by_userId", ["userId"])
         .index("by_user_month", ["userId", "monthKey"])
         .index("by_sessionId", ["sessionId"]),
+
+    // Sparks Ledger: append-only atomic earn/spend events (earned-only, 40/day routine cap, never negative).
+    sparksLedger: defineTable({
+        userId: v.string(), // clerkId
+        eventId: v.string(), // idempotency key
+        direction: v.union(v.literal("earn"), v.literal("spend")),
+        activityType: v.union(
+            v.literal("daily_checkin"),
+            v.literal("mindful_moment"),
+            v.literal("reflect_release"),
+            v.literal("journey_together"),
+            v.literal("gratitude"),
+            v.literal("quiet_together"),
+            v.literal("discover_destination"),
+            v.literal("milestone_grant"),
+            v.literal("boutique_redemption")
+        ),
+        amount: v.number(), // positive integer magnitude
+        signedDelta: v.number(), // +amount for earn, -amount for spend
+        localDate: v.string(), // YYYY-MM-DD
+        balanceAfter: v.number(),
+        reason: v.string(),
+        referenceId: v.optional(v.string()),
+        ruleVersion: v.number(),
+        createdAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_event", ["userId", "eventId"])
+        .index("by_user_date", ["userId", "localDate"]),
+
+    // Sparks Wallets: server-computed atomic balance (never negative, no cash conversion).
+    sparksWallets: defineTable({
+        userId: v.string(), // clerkId
+        balance: v.number(),
+        lifetimeEarned: v.number(),
+        lifetimeSpent: v.number(),
+        updatedAt: v.number(),
+    }).index("by_userId", ["userId"]),
+
+    // Journey Passport: visited living sanctuaries & one-time discovery stamps.
+    journeyPassport: defineTable({
+        userId: v.string(), // clerkId
+        destinationId: v.union(
+            v.literal("companion_cabin"),
+            v.literal("reflection_lake"),
+            v.literal("worry_fire"),
+            v.literal("serenity_garden"),
+            v.literal("resting_room")
+        ),
+        visitCount: v.number(),
+        firstVisitedAt: v.number(),
+        lastVisitedAt: v.number(),
+        discoveryBonusAwarded: v.boolean(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_destination", ["userId", "destinationId"]),
+
+    // User Keepsakes: permanent symbolic keepsakes earned through Calm Journeys & Quiet Together.
+    userKeepsakes: defineTable({
+        userId: v.string(), // clerkId
+        keepsakeId: v.union(
+            v.literal("smooth_lake_pebble"),
+            v.literal("warm_ember_ash"),
+            v.literal("pressed_fern_leaf"),
+            v.literal("soft_starlight_bell")
+        ),
+        destinationId: v.string(),
+        title: v.string(),
+        description: v.string(),
+        earnedAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_keepsake", ["userId", "keepsakeId"]),
+
+    // Boutique Inventory: earned-only Sparks cosmetic unlocks (zero loot boxes).
+    boutiqueInventory: defineTable({
+        userId: v.string(), // clerkId
+        itemId: v.string(),
+        category: v.union(
+            v.literal("room_decor"),
+            v.literal("companion_style"),
+            v.literal("sanctuary_ambient")
+        ),
+        sparksPaid: v.number(),
+        equipped: v.boolean(),
+        acquiredAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_item", ["userId", "itemId"]),
+
+    // Co-Presence Sessions: Quiet Together / Focus Co-Presence timer sessions.
+    coPresenceSessions: defineTable({
+        userId: v.string(), // clerkId
+        eventId: v.string(), // idempotency key
+        destinationId: v.union(
+            v.literal("companion_cabin"),
+            v.literal("reflection_lake"),
+            v.literal("worry_fire"),
+            v.literal("serenity_garden"),
+            v.literal("resting_room")
+        ),
+        plannedMinutes: v.number(),
+        completedSeconds: v.number(),
+        lowPowerMode: v.boolean(),
+        status: v.union(v.literal("active"), v.literal("completed"), v.literal("ended_early")),
+        startedAt: v.number(),
+        endedAt: v.optional(v.number()),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_event", ["userId", "eventId"]),
 });
