@@ -16,6 +16,7 @@ export default defineSchema({
         language: v.optional(v.string()),
         onboardingComplete: v.optional(v.boolean()),
         memoryConsent: v.optional(v.boolean()),
+        memoryPaused: v.optional(v.boolean()),
         activeCompanionId: v.optional(v.id("companions")),
 
         // Companion Config (mirrored from active companion for compatibility)
@@ -94,18 +95,41 @@ export default defineSchema({
     }).index("by_conversationId", ["conversationId"])
         .index("by_conversation_request", ["conversationId", "requestId"]),
 
-    // Memories: The "Brain" - stored as vector embeddings
-    // Mapped to 'memory_facts' concept but kept flexible
+    // Memories: The "Brain" - user-owned autobiographical facts & embeddings
     memories: defineTable({
         userId: v.string(), // clerkId
-        type: v.string(), // "fact" | "chat_context" | "journal_insight"
+        companionId: v.optional(v.id("companions")),
+        scope: v.optional(v.union(v.literal("private"), v.literal("shared"))),
+        type: v.string(), // legacy compatibility: "fact" | "chat_context" | "journal_insight"
+        category: v.optional(
+            v.union(
+                v.literal("identity_preferences"),
+                v.literal("life_goals"),
+                v.literal("conversation"),
+                v.literal("wellness")
+            )
+        ),
         content: v.string(), // Text content
+        normalizedKey: v.optional(v.string()),
+        confidence: v.optional(v.number()),
+        sensitivity: v.optional(v.union(v.literal("standard"), v.literal("sensitive"))),
+        pinned: v.optional(v.boolean()),
+        status: v.optional(
+            v.union(v.literal("active"), v.literal("superseded"), v.literal("forgotten"))
+        ),
         embedding: v.optional(v.array(v.number())), // Vector for semantic search
         source: v.optional(v.string()),
+        sourceMessageId: v.optional(v.id("messages")),
+        followUpDate: v.optional(v.string()), // YYYY-MM-DD temporal follow-up cue
+        expiresAt: v.optional(v.number()),
+        supersededBy: v.optional(v.id("memories")),
         lastConfirmedAt: v.optional(v.number()),
+        updatedAt: v.optional(v.number()),
         timestamp: v.number(),
     })
         .index("by_userId", ["userId"])
+        .index("by_user_companion", ["userId", "companionId"])
+        .index("by_user_key", ["userId", "normalizedKey"])
         .vectorIndex("by_embedding", {
             vectorField: "embedding",
             dimensions: 1536,
@@ -233,4 +257,25 @@ export default defineSchema({
         memoryConsent: v.optional(v.boolean()),
         updatedAt: v.number(),
     }).index("by_userId", ["userId"]),
+
+    // Memory Tombstones: prevents forgotten memories from being re-extracted from older sources.
+    memoryTombstones: defineTable({
+        userId: v.string(), // clerkId
+        normalizedKey: v.string(),
+        sourceMessageId: v.optional(v.id("messages")),
+        forgottenAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_key", ["userId", "normalizedKey"]),
+
+    // Memory Summaries: derived session summaries cleared immediately on Erase All or account deletion.
+    memorySummaries: defineTable({
+        userId: v.string(), // clerkId
+        companionId: v.optional(v.id("companions")),
+        summary: v.string(),
+        createdAt: v.number(),
+        updatedAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_companion", ["userId", "companionId"]),
 });

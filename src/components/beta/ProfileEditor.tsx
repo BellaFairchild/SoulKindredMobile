@@ -102,6 +102,7 @@ export default function ProfileEditor({ companion = false }: { companion?: boole
         label={memoryConsent ? "Memory: Opted in" : "Memory: Off"}
         onPress={() => setNextMemory(!memoryConsent)}
       />
+      <Action subtle label="Open Memory Journal" onPress={() => router.push("/(drawer)/memories")} />
     </>}
     {!!status && <Copy>{status}</Copy>}
     <Action label={busy ? "Saving…" : "Save"} disabled={busy || !name.trim() || !dirty} onPress={() => void save()} />
