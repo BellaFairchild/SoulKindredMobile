@@ -30,6 +30,12 @@ import {
     DEFAULT_LIVEKIT_TOKEN_TTL_SECONDS,
     mintLiveKitAccessToken,
 } from "./lib/voiceToken";
+import {
+    legacyPlanTierToTier,
+    MONTHLY_SPEND_CAP_USD,
+    resolveEffectiveEntitlement,
+    type BillingStatus,
+} from "./lib/billing";
 
 const modeValidator = v.union(v.literal("push_to_talk"), v.literal("walk_with_me"));
 const ambientValidator = v.union(
@@ -46,7 +52,7 @@ export const getVoiceStatus = query({
         const nowMs = Date.now();
         const monthKey = getMonthKey(nowMs);
 
-        const [activeCompanion, monthReservations, recentSessions] = await Promise.all([
+        const [activeCompanion, monthReservations, recentSessions, subDoc] = await Promise.all([
             user.activeCompanionId
                 ? ctx.db.get(user.activeCompanionId)
                 : ctx.db
@@ -66,6 +72,10 @@ export const getVoiceStatus = query({
                 .withIndex("by_user_startedAt", (q) => q.eq("userId", user.clerkId))
                 .order("desc")
                 .take(10),
+            ctx.db
+                .query("subscriptions")
+                .withIndex("by_userId", (q) => q.eq("userId", user.clerkId))
+                .first(),
         ]);
 
         let usedSeconds = 0;
@@ -80,14 +90,32 @@ export const getVoiceStatus = query({
             }
         }
 
-        const monthlyLimitSeconds = computeMonthlyQuotaLimitSeconds(user.planTier);
+        const effectiveSub = subDoc
+            ? resolveEffectiveEntitlement(
+                  {
+                      tier: subDoc.tier,
+                      status: subDoc.status as BillingStatus,
+                      entitlements: subDoc.entitlements,
+                      productId: subDoc.productId,
+                      willRenew: subDoc.willRenew,
+                      expiresAt: subDoc.expiresAt,
+                      gracePeriodExpiresAt: subDoc.gracePeriodExpiresAt,
+                  },
+                  nowMs
+              )
+            : null;
+        const monthlyLimitSeconds = effectiveSub
+            ? effectiveSub.monthlyVoiceLimitSeconds
+            : computeMonthlyQuotaLimitSeconds(user.planTier);
         const remainingSeconds = Math.max(0, monthlyLimitSeconds - usedSeconds - reservedSeconds);
         const rawVoiceId = activeCompanion?.voiceProfileId ?? user.companion?.voiceId;
         const activeVoiceProfile = getVoiceProfile(
             rawVoiceId && isValidVoiceProfile(rawVoiceId) ? rawVoiceId : DEFAULT_VOICE_ID
         );
 
-        const killSwitchActive = process.env.VOICE_EMERGENCY_KILL_SWITCH === "true";
+        const killSwitchActive =
+            process.env.VOICE_EMERGENCY_KILL_SWITCH === "true" ||
+            process.env.PAID_AI_EMERGENCY_KILL_SWITCH === "true";
         const serverConfigured = Boolean(
             process.env.LIVEKIT_URL &&
                 process.env.LIVEKIT_API_KEY &&
@@ -199,20 +227,76 @@ export const reserveSession = internalMutation({
             throw new ConvexError("Choose a supported synthetic voice profile.");
         }
 
+        if (process.env.PAID_AI_EMERGENCY_KILL_SWITCH === "true") {
+            throw new ConvexError(
+                "Voice and paid AI features are temporarily paused by an emergency guardrail. Text chat and Get Help remain available."
+            );
+        }
+
         const nowMs = Date.now();
         const monthKey = getMonthKey(nowMs);
-        const monthlyLimitSeconds = computeMonthlyQuotaLimitSeconds(user.planTier);
-        const monthReservations = await ctx.db
-            .query("voiceUsageReservations")
-            .withIndex("by_user_month", (q) =>
-                q.eq("userId", args.userId).eq("monthKey", monthKey)
-            )
-            .collect();
+        const [subDoc, monthReservations, monthLedgerRows] = await Promise.all([
+            ctx.db
+                .query("subscriptions")
+                .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+                .first(),
+            ctx.db
+                .query("voiceUsageReservations")
+                .withIndex("by_user_month", (q) =>
+                    q.eq("userId", args.userId).eq("monthKey", monthKey)
+                )
+                .collect(),
+            ctx.db
+                .query("usageLedger")
+                .withIndex("by_user_month", (q) =>
+                    q.eq("userId", args.userId).eq("monthKey", monthKey)
+                )
+                .collect(),
+        ]);
+
+        const effectiveSub = subDoc
+            ? resolveEffectiveEntitlement(
+                  {
+                      tier: subDoc.tier,
+                      status: subDoc.status as BillingStatus,
+                      entitlements: subDoc.entitlements,
+                      productId: subDoc.productId,
+                      willRenew: subDoc.willRenew,
+                      expiresAt: subDoc.expiresAt,
+                      gracePeriodExpiresAt: subDoc.gracePeriodExpiresAt,
+                  },
+                  nowMs
+              )
+            : null;
+        const monthlyLimitSeconds = effectiveSub
+            ? effectiveSub.monthlyVoiceLimitSeconds
+            : computeMonthlyQuotaLimitSeconds(user.planTier);
+        const monthlySpendCapUsd = effectiveSub
+            ? effectiveSub.monthlySpendCapUsd
+            : MONTHLY_SPEND_CAP_USD[legacyPlanTierToTier(user.planTier)];
+
+        const ledgerEventIds = new Set<string>();
+        let committedSpendUsd = 0;
+        for (const l of monthLedgerRows) {
+            ledgerEventIds.add(l.eventId);
+            if (l.status === "settled") committedSpendUsd += l.settledCostUsd;
+            else if (l.status === "reserved") committedSpendUsd += l.reservedCostUsd;
+        }
 
         let usedOrReserved = 0;
         for (const r of monthReservations) {
-            if (r.status === "settled") usedOrReserved += r.settledSeconds;
-            else if (r.status === "reserved") usedOrReserved += r.reservedSeconds;
+            if (r.status === "settled") {
+                usedOrReserved += r.settledSeconds;
+                if (!ledgerEventIds.has(r.eventId)) committedSpendUsd += r.estimatedCostUsd;
+            } else if (r.status === "reserved") {
+                usedOrReserved += r.reservedSeconds;
+            }
+        }
+
+        if (committedSpendUsd >= monthlySpendCapUsd) {
+            throw new ConvexError(
+                "You’ve reached your monthly usage guardrail. You can keep chatting in text anytime."
+            );
         }
 
         const remainingSeconds = monthlyLimitSeconds - usedOrReserved;

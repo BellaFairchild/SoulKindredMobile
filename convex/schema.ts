@@ -162,13 +162,78 @@ export default defineSchema({
         savedAt: v.number(),
     }).index("by_userId", ["userId"]),
 
-    // Subscriptions: RevenueCat mirror
+    // Subscriptions: Server-owned RevenueCat entitlement mirror
     subscriptions: defineTable({
-        userId: v.string(),
-        status: v.string(), // "active" | "expired"
-        entitlements: v.array(v.string()), // ["soul_plus"]
+        userId: v.string(), // clerkId
+        status: v.string(), // "none" | "trialing" | "active" | "grace_period" | "billing_issue" | "cancelled" | "expired" | "refunded"
+        entitlements: v.array(v.string()), // e.g. ["soul_plus"]
+        tier: v.optional(v.union(v.literal("free"), v.literal("plus"), v.literal("circle"))),
+        billingCycle: v.optional(v.union(v.literal("none"), v.literal("monthly"), v.literal("annual"))),
+        productId: v.optional(v.string()),
+        store: v.optional(
+            v.union(
+                v.literal("app_store"),
+                v.literal("play_store"),
+                v.literal("stripe"),
+                v.literal("promotional"),
+                v.literal("unknown")
+            )
+        ),
+        environment: v.optional(v.union(v.literal("sandbox"), v.literal("production"))),
+        willRenew: v.optional(v.boolean()),
+        expiresAt: v.optional(v.number()),
+        gracePeriodExpiresAt: v.optional(v.number()),
+        originalTransactionId: v.optional(v.string()),
+        lastEventId: v.optional(v.string()),
+        lastEventAt: v.optional(v.number()),
+        lastEventType: v.optional(v.string()),
+        revenueCatAppUserId: v.optional(v.string()),
         updatedAt: v.number(),
-    }).index("by_userId", ["userId"]),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_originalTransactionId", ["originalTransactionId"]),
+
+    // Billing Webhook Events: Server-only deduplication and audit log for RevenueCat webhooks
+    billingWebhookEvents: defineTable({
+        eventId: v.string(),
+        userId: v.string(), // clerkId (or "unmapped")
+        eventType: v.string(),
+        environment: v.union(v.literal("sandbox"), v.literal("production")),
+        eventTimestampMs: v.number(),
+        processedAt: v.number(),
+        outcome: v.union(
+            v.literal("applied"),
+            v.literal("ignored_stale"),
+            v.literal("ignored_unmapped"),
+            v.literal("transferred")
+        ),
+        summary: v.string(),
+    })
+        .index("by_eventId", ["eventId"])
+        .index("by_userId", ["userId"]),
+
+    // Usage Ledger: Unified atomic monthly spend-cap reservations & settlements across paid AI operations
+    usageLedger: defineTable({
+        userId: v.string(), // clerkId
+        monthKey: v.string(), // YYYY-MM
+        operationType: v.union(
+            v.literal("voice_session"),
+            v.literal("chat_completion"),
+            v.literal("memory_embedding"),
+            v.literal("avatar_generation")
+        ),
+        eventId: v.string(), // idempotency key
+        status: v.union(v.literal("reserved"), v.literal("settled"), v.literal("released")),
+        reservedUnits: v.number(),
+        settledUnits: v.number(),
+        reservedCostUsd: v.number(),
+        settledCostUsd: v.number(),
+        createdAt: v.number(),
+        settledAt: v.optional(v.number()),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_month", ["userId", "monthKey"])
+        .index("by_user_event", ["userId", "eventId"]),
 
     // Rate limits: how many times each person has used a guarded action in the current window.
     rate_limits: defineTable({

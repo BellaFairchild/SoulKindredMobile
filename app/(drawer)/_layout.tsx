@@ -45,6 +45,7 @@ export default function DrawerLayout() {
       <Drawer.Screen name="insights" options={{ title: "Insights", drawerItemStyle: { display: "none" } }} />
       <Drawer.Screen name="memories" options={{ title: "Memory Journal", drawerItemStyle: { display: "none" } }} />
       <Drawer.Screen name="voice" options={{ title: "Voice Studio", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="plan" options={{ title: "Plan & Usage", drawerItemStyle: { display: "none" } }} />
       <Drawer.Screen name="management" options={{ title: 'App Management' }} />
     </Drawer>
   );
