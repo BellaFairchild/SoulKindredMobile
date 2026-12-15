@@ -9,6 +9,7 @@
  */
 
 import type * as account from "../account.js";
+import type * as billing from "../billing.js";
 import type * as chat from "../chat.js";
 import type * as companions from "../companions.js";
 import type * as conversations from "../conversations.js";
@@ -29,6 +30,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   account: typeof account;
+  billing: typeof billing;
   chat: typeof chat;
   companions: typeof companions;
   conversations: typeof conversations;

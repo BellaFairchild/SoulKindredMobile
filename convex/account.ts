@@ -79,6 +79,8 @@ export const purge = internalMutation({
             "memorySummaries",
             "voiceSessions",
             "voiceUsageReservations",
+            "billingWebhookEvents",
+            "usageLedger",
         ] as const;
         for (const table of tables) {
             const rows = await ctx.db.query(table).withIndex("by_userId", q => q.eq("userId", userId)).take(BATCH);

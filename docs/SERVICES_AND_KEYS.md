@@ -13,13 +13,14 @@ Two places hold settings:
 | OpenAI | Memory search (embeddings) | none (removed) | `OPENAI_API_KEY` |
 | LiveKit | Real-time WebRTC voice rooms & Agents (switched off for beta) | `EXPO_PUBLIC_LIVEKIT_URL` (public WSS URL only, needed when voice turns on) | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (server-only; Convex mints short-lived room tokens) |
 | Inworld | Expressive TTS / STT voice models via LiveKit Agents (switched off for beta) | none | `INWORLD_API_KEY` (server/agent worker only, or managed via LiveKit Cloud Inference) |
-| RevenueCat | Purchases (paid plan comes later) | `EXPO_PUBLIC_RC_IOS`, `EXPO_PUBLIC_RC_ANDROID` (public SDK keys) | none yet |
+| RevenueCat | Purchases & entitlements (off during beta; `BETA_PAYMENTS_ENABLED = false`) | `EXPO_PUBLIC_RC_IOS`, `EXPO_PUBLIC_RC_ANDROID` (public SDK keys only) | `REVENUECAT_SECRET_API_KEY` (server restore verification), `REVENUECAT_WEBHOOK_AUTH_TOKEN` (authenticated `POST /webhooks/revenuecat` verification) |
+| Kill switches | Emergency spend & feature cutoffs | none | `VOICE_EMERGENCY_KILL_SWITCH`, `BILLING_EMERGENCY_KILL_SWITCH`, `PAID_AI_EMERGENCY_KILL_SWITCH`, `BILLING_SANDBOX_ENABLED` |
 | Sentry | Crash reports (no replay, no personal data) | `EXPO_PUBLIC_SENTRY_DSN` (off if empty) | none |
 | Google and Facebook sign-in | Buttons on the sign-in screens. They show a clear "not available yet" message until Clerk sign-in is added. | none yet | none |
 | Ready Player Me, DiceBear | Avatar pictures | none (public web addresses) | none |
 | Expo / EAS | Builds | project id in `app.json` (public) | none |
 
-Never put these in the app: OpenAI, Inworld, LiveKit API secrets, Anthropic, or Clerk secret keys.
+Never put these in the app: OpenAI, Inworld, LiveKit API secrets, Anthropic, RevenueCat secret/webhook keys, or Clerk secret keys.
 
 ## Rules for Convex code
 
