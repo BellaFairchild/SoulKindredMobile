@@ -90,6 +90,7 @@ export default function Settings() {
         )}
       />
     </>}
+    <Action subtle label="Memory Journal" onPress={() => router.push("/(drawer)/memories")} />
     <Action subtle label="Insights" onPress={() => router.push("/(drawer)/insights")} />
     <Action subtle label="Privacy policy" onPress={() => router.push("/legal/privacy")} />
     <Action subtle label="Terms of service" onPress={() => router.push("/legal/terms")} />

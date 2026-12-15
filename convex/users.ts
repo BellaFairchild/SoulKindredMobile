@@ -27,7 +27,7 @@ export const getUser = query({
     },
 });
 
-// Server-only: returns minimal companion and display-name fields for chat prompting.
+// Server-only: returns minimal companion, display-name, and memory consent fields for chat prompting.
 export const getPromptContext = internalQuery({
     args: { userId: v.string() },
     handler: async (ctx, args) => {
@@ -38,10 +38,26 @@ export const getPromptContext = internalQuery({
         if (!user?.adultConfirmed || !user.onboardingComplete || user.deletionPending) {
             return null;
         }
+        const activeCompanion = user.activeCompanionId
+            ? await ctx.db.get(user.activeCompanionId)
+            : await ctx.db
+                  .query("companions")
+                  .withIndex("by_user_state", (q) =>
+                      q.eq("userId", user.clerkId).eq("state", "active")
+                  )
+                  .first();
+        const progress = await ctx.db
+            .query("userProgress")
+            .withIndex("by_userId", (q) => q.eq("userId", user.clerkId))
+            .first();
         return {
             userName: user.name,
-            companionName: user.companion?.name,
-            personaPreset: user.companion?.personaPreset,
+            companionId: activeCompanion?._id,
+            companionName: activeCompanion?.name ?? user.companion?.name,
+            personaPreset: activeCompanion?.personaPreset ?? user.companion?.personaPreset,
+            memoryConsent: activeCompanion?.memoryConsent ?? user.memoryConsent ?? false,
+            memoryPaused: user.memoryPaused === true,
+            timeZone: progress?.timeZone ?? "UTC",
         };
     },
 });

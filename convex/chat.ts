@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { extractCandidateMemories, formatMemoriesForPrompt } from "./lib/memoryEngine";
 import { buildSystemPrompt } from "./lib/persona";
 import { detectSafetyConcern, planCrisisSend, prepareModelMessages, SAFETY_REPLY, SAFETY_USER_NOTE } from "./lib/safety";
 
@@ -90,47 +91,59 @@ export const sendMessage = action({
             });
         }
 
-        // 5. Find this person's own memories that relate to the message (never anyone else's).
-        let contextText = "";
-        try {
-            const openAiKey = process.env.OPENAI_API_KEY;
-            if (openAiKey) {
-                const embeddingResponse = await fetch("https://api.openai.com/v1/embeddings", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${openAiKey}`,
-                    },
-                    body: JSON.stringify({
-                        input: content,
-                        model: "text-embedding-3-small",
-                    }),
-                });
+        // 5. Fetch user's companion identity and memory preferences (server-derived).
+        const promptContext = await ctx.runQuery(internal.users.getPromptContext, { userId });
+        const memoryActive = Boolean(promptContext?.memoryConsent && !promptContext?.memoryPaused);
 
-                if (embeddingResponse.ok) {
-                    const embeddingJson: any = await embeddingResponse.json();
-                    const embedding: number[] | undefined = embeddingJson?.data?.[0]?.embedding;
-                    if (embedding) {
-                        const results = await ctx.vectorSearch("memories", "by_embedding", {
-                            vector: embedding,
-                            limit: 3,
-                            filter: (q) => q.eq("userId", userId),
-                        });
-                        const memoryDocs = await ctx.runQuery(internal.memories.getMemoriesByIds, {
-                            ids: results.map((r) => r._id),
-                            userId,
-                        });
-                        contextText = memoryDocs.map((doc) => doc.content).join("\n---\n");
+        // Find this person's own active, companion-scoped memories only when memory is opted-in and not paused.
+        let contextText = "";
+        if (memoryActive) {
+            try {
+                let vectorBoostIds: any[] = [];
+                const openAiKey = process.env.OPENAI_API_KEY;
+                if (openAiKey) {
+                    const embeddingResponse = await fetch("https://api.openai.com/v1/embeddings", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            Authorization: `Bearer ${openAiKey}`,
+                        },
+                        body: JSON.stringify({
+                            input: content,
+                            model: "text-embedding-3-small",
+                        }),
+                    });
+
+                    if (embeddingResponse.ok) {
+                        const embeddingJson: any = await embeddingResponse.json();
+                        const embedding: number[] | undefined = embeddingJson?.data?.[0]?.embedding;
+                        if (embedding) {
+                            const results = await ctx.vectorSearch("memories", "by_embedding", {
+                                vector: embedding,
+                                limit: 6,
+                                filter: (q) => q.eq("userId", userId),
+                            });
+                            vectorBoostIds = results.map((r) => r._id);
+                        }
                     }
                 }
+
+                const retrieved = await ctx.runQuery(internal.memories.getActiveForPrompt, {
+                    userId,
+                    ...(promptContext?.companionId ? { companionId: promptContext.companionId } : {}),
+                    queryText: content,
+                    timeZone: promptContext?.timeZone ?? "UTC",
+                    ...(vectorBoostIds.length > 0 ? { vectorBoostIds } : {}),
+                    maxItems: 6,
+                });
+                contextText = formatMemoriesForPrompt(retrieved.memories, retrieved.todayLocalDate);
+            } catch {
+                // Memory is a bonus. If it fails, the chat still works without it.
+                contextText = "";
             }
-        } catch {
-            // Memory is a bonus. If it fails, the chat still works without it.
-            contextText = "";
         }
 
         // 6. Ask Claude using the user's saved companion identity and personality preset.
-        const promptContext = await ctx.runQuery(internal.users.getPromptContext, { userId });
         const systemPrompt = buildSystemPrompt({
             companionName: promptContext?.companionName,
             personaPreset: promptContext?.personaPreset,
@@ -171,9 +184,31 @@ export const sendMessage = action({
         }
 
         // 7. Commit both turns together.
-        return await ctx.runMutation(internal.messages.saveExchange, {
+        const saved = await ctx.runMutation(internal.messages.saveExchange, {
             conversationId: args.conversationId, userId, requestId: args.requestId,
             message: content, reply: replyText,
         });
+
+        // 8. Extract high-confidence candidate facts only when memory is opted-in and active.
+        if (memoryActive) {
+            try {
+                const candidates = extractCandidateMemories(
+                    content,
+                    Date.now(),
+                    promptContext?.timeZone ?? "UTC"
+                );
+                if (candidates.length > 0) {
+                    await ctx.runMutation(internal.memories.ingestCandidates, {
+                        userId,
+                        ...(promptContext?.companionId ? { companionId: promptContext.companionId } : {}),
+                        candidates,
+                    });
+                }
+            } catch {
+                // Memory extraction never fails an already-committed chat exchange.
+            }
+        }
+
+        return saved;
     },
 });

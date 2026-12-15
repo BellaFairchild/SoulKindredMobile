@@ -75,6 +75,8 @@ export const purge = internalMutation({
             "userMilestones",
             "companions",
             "companionDrafts",
+            "memoryTombstones",
+            "memorySummaries",
         ] as const;
         for (const table of tables) {
             const rows = await ctx.db.query(table).withIndex("by_userId", q => q.eq("userId", userId)).take(BATCH);
@@ -101,6 +103,14 @@ export const eraseMemoryBatch = internalMutation({
     handler: async (ctx, { userId }) => {
         const rows = await ctx.db.query("memories").withIndex("by_userId", q => q.eq("userId", userId)).take(BATCH);
         for (const row of rows) await ctx.db.delete(row._id);
-        if (rows.length === BATCH) await ctx.scheduler.runAfter(0, internal.account.eraseMemoryBatch, { userId });
+        if (rows.length === BATCH) {
+            await ctx.scheduler.runAfter(0, internal.account.eraseMemoryBatch, { userId });
+            return;
+        }
+        const summaries = await ctx.db.query("memorySummaries").withIndex("by_userId", q => q.eq("userId", userId)).take(BATCH);
+        for (const row of summaries) await ctx.db.delete(row._id);
+        if (summaries.length === BATCH) {
+            await ctx.scheduler.runAfter(0, internal.account.eraseMemoryBatch, { userId });
+        }
     },
 });
