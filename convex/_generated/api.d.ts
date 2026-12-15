@@ -14,6 +14,7 @@ import type * as conversations from "../conversations.js";
 import type * as memories from "../memories.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as messages from "../messages.js";
+import type * as progress from "../progress.js";
 import type * as reflections from "../reflections.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   memories: typeof memories;
   "lib/auth": typeof lib_auth;
   messages: typeof messages;
+  progress: typeof progress;
   rateLimit: typeof rateLimit;
   reflections: typeof reflections;
   users: typeof users;

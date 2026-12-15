@@ -62,7 +62,18 @@ export const purge = internalMutation({
             if (messages.length < BATCH) await ctx.db.delete(conversation._id);
             await next(); return;
         }
-        const tables = ["moods", "journals", "affirmations", "memories", "rewards", "vault_items", "subscriptions"] as const;
+        const tables = [
+            "moods",
+            "journals",
+            "affirmations",
+            "memories",
+            "rewards",
+            "vault_items",
+            "subscriptions",
+            "dailyCheckins",
+            "userProgress",
+            "userMilestones",
+        ] as const;
         for (const table of tables) {
             const rows = await ctx.db.query(table).withIndex("by_userId", q => q.eq("userId", userId)).take(BATCH);
             for (const row of rows) await ctx.db.delete(row._id);
