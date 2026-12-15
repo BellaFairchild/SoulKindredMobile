@@ -149,4 +149,56 @@ export default defineSchema({
         windowStart: v.number(),
         count: v.number(),
     }).index("by_user_key", ["userId", "key"]),
+
+    // Daily Check-ins: one unique local check-in day per account (server-owned).
+    dailyCheckins: defineTable({
+        userId: v.string(), // clerkId
+        localDate: v.string(), // YYYY-MM-DD in user's IANA timezone
+        timeZone: v.string(), // validated IANA timezone
+        utcTimestamp: v.number(), // effective UTC timestamp of check-in
+        recordedAt: v.number(), // server write timestamp
+        eventId: v.string(), // idempotency key
+        source: v.union(v.literal("online"), v.literal("offline_sync")),
+        ruleVersion: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_date", ["userId", "localDate"])
+        .index("by_user_event", ["userId", "eventId"]),
+
+    // User Progress: server-computed Days Together, optional streak, and Rest Mode state.
+    userProgress: defineTable({
+        userId: v.string(), // clerkId
+        timeZone: v.string(),
+        lifetimeDays: v.number(),
+        currentStreak: v.number(),
+        bestStreak: v.number(),
+        lastCheckinDate: v.optional(v.string()),
+        lastCheckinUtc: v.optional(v.number()),
+        lastCheckinTimeZone: v.optional(v.string()),
+        restModeActive: v.boolean(),
+        restPeriods: v.array(
+            v.object({
+                startLocalDate: v.string(),
+                endLocalDate: v.optional(v.string()),
+            })
+        ),
+        showStreak: v.boolean(),
+        gamificationEnabled: v.boolean(),
+        weeklyGoal: v.number(),
+        updatedAt: v.number(),
+    }).index("by_userId", ["userId"]),
+
+    // User Milestones: permanent lifetime-day unlocks granted once per account.
+    userMilestones: defineTable({
+        userId: v.string(), // clerkId
+        milestoneId: v.string(),
+        daysRequired: v.number(),
+        title: v.string(),
+        unlockLabel: v.string(),
+        ruleVersion: v.number(),
+        unlockedAt: v.number(),
+        triggerLocalDate: v.string(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_milestone", ["userId", "milestoneId"]),
 });

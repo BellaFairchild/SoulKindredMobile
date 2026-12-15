@@ -5,6 +5,7 @@ import type { DrawerNavigationProp } from "@react-navigation/drawer";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Action, Copy, Screen } from "@/components/beta/Parts";
+import { DaysTogetherCard } from "@/components/beta/DaysTogetherCard";
 
 export default function Home() {
   const navigation = useNavigation<DrawerNavigationProp<any>>();
@@ -23,6 +24,7 @@ export default function Home() {
         <Text style={{ color: "#EAF3FF", marginTop: 3 }}>Your AI companion</Text>
       </View>
     </ImageBackground>
+    <DaysTogetherCard userId={profile?.clerkId} />
     <Copy>Take a breath. You can talk, write, or just check in.</Copy>
     <Action label={"Talk to " + companion} onPress={() => router.navigate("/(drawer)/(tabs)/chat")} />
     <Action subtle label="How are you today?" onPress={() => router.push("/(drawer)/mood")} />
