@@ -1,0 +1,73 @@
+# SoulKindred — Agent & Engineering Handbook
+
+> **Calm. Caring. Connections.**
+> Read this file and [ROADMAP.md](ROADMAP.md) before making changes. Keep both files lean and accurate; update them in place rather than spawning duplicate spec documents.
+
+## 1. Product Identity & Non-Negotiables
+
+- **Audience**: Adults **18+ only** (initially English-speaking users in Canada and the US). Age eligibility is checked before sign-up; store only the adult eligibility flag, never raw birth dates.
+- **Explicit AI boundaries**: Companions are explicitly AI—never human, sentient, therapists, or crisis services. Never claim the AI needs the user, misses them, or suffers when they leave. Never use guilt, jealousy, exclusivity, countdown pressure, or fake scarcity.
+- **Anti-manipulation retention**: `Days Together` lifetime progress never resets. Streaks are optional; `Rest Mode` is free and pauses streaks without penalty. No paid streak repairs, no leaderboards, no relationship rankings, and no loot boxes.
+- **Never paywall safety or ownership**: Crisis support (`Get Help`), privacy controls, memory editing/erasure, data export, account deletion, and core wellness tools are always free and accessible—even during provider outages or after cancellation.
+- **Navigation baseline**: Preserve the four bottom tabs (`Home`, `Journal`, `Chat`, `Wellness` in `app/(drawer)/(tabs)/_layout.tsx`). Keep `Insights` secondary inside Wellness/Mood/Settings (real data only—never show fabricated metrics). Keep `Get Help` reachable before login and from Home, Chat, and Settings. Do not add a fifth bottom tab for Journeys (launch Journeys from Home).
+
+## 2. Repository Map: Active Code vs. Legacy Quarantine
+
+SoulKindred has a stabilized beta surface alongside older prototype files. **Always work in the active paths below and do not edit or import from quarantined legacy files into new features.**
+
+### Active Source of Truth
+- **Routing & Beta Screens**:
+  - `app/_layout.tsx`, `app/index.tsx`, `app/(auth)/*`, `app/Onboarding/companion-setup.tsx`
+  - `app/(drawer)/_layout.tsx`, `app/(drawer)/(tabs)/*` (`index.tsx`, `journal.tsx`, `chat.tsx`, `wellness.tsx`)
+  - `app/(drawer)/profile.tsx`, `companion.tsx`, `mood.tsx`, `insights.tsx`, `settings.tsx`, `support.tsx`, `app/get-help.tsx`, `app/tools.tsx`, `app/legal/*`
+- **Active UI & State**: `src/components/beta/*`, `src/components/chat/ChatScreen.tsx`, `src/components/chat/ChatBubble.tsx`, `src/components/help/GetHelpScreen.tsx`, `src/components/nav/SoulDrawerContent.tsx`, `src/components/tools/NotchedTabBar.tsx`, `src/context/AppTheme.tsx`, `src/context/AuthContext.tsx`, `src/constants/features.ts`, `src/constants/age.ts`, `src/hooks/useChat.ts`
+- **Trusted Backend (Convex)**: `convex/schema.ts`, `convex/lib/auth.ts`, `convex/lib/safety.ts`, `convex/users.ts`, `convex/conversations.ts`, `convex/messages.ts`, `convex/chat.ts`, `convex/memories.ts`, `convex/reflections.ts`, `convex/rateLimit.ts`, `convex/account.ts`
+- **Tests & Checklists**: `tests/safety.test.mjs`, `tests/beta.convex.test.js`, [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md), [docs/BETA-FIX-VERIFICATION.md](docs/BETA-FIX-VERIFICATION.md), [docs/ANDROID-BETA-TEST-CHECKLIST.md](docs/ANDROID-BETA-TEST-CHECKLIST.md)
+
+### Legacy Prototype Quarantine (Do Not Extend or Import)
+The following older prototypes remain in the repo until approved for pruning in a dedicated cleanup PR:
+- `src/components/livingWorld/*` (`CabinScene.tsx`, `FriendModel.tsx`, `LivingWorldCanvas.tsx`, etc.) and `assets/models/CabinScene.glb` (50 MB)
+- `src/components/FriendChat/*`, `src/components/onboarding/OnboardingWizard.tsx`, `src/components/tools/LegacyBurnScreen.tsx`
+- `src/utils/rpm.ts`, `src/utils/rpm2d.ts`, `src/services/cache/rpmIconCache.ts`, `src/utils/paymentService.js`, `src/utils/voiceService.ts`
+- `src/services/ai/*`, `src/services/audio/*`, `src/context/ThemeContext.jsx`, `src/styles/glowEffects.js`, `src/state/useSoulKindred.ts` (Ready Player Me state)
+
+## 3. Hard Engineering, Security & Privacy Rules
+
+1. **Server-derived ownership only**: Every public Convex query, mutation, and action must resolve the signed-in user via Clerk auth helpers in [convex/lib/auth.ts](convex/lib/auth.ts) (`requireUser`, `requireBetaUser`, `getOwnedConversation`). Never accept or trust client-supplied `userId`, `ownerId`, balances, entitlements, or reward amounts.
+2. **Internal-only sensitive mutations**: Writing chat turns, memories, rate limits, ledgers, usage reservations, and deletion purges must stay in Convex `internal` functions so clients cannot invoke them directly.
+3. **Zero secrets in the mobile bundle**: Never put Anthropic, OpenAI, Inworld, LiveKit API secret, Meshy, RevenueCat secret, or Clerk secret keys in `EXPO_PUBLIC_*` or client code. Mobile voice sessions must connect only with short-lived, room-scoped LiveKit tokens minted server-side after ownership and quota checks. Follow [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md).
+4. **Crisis & sensitive data boundaries**:
+   - Crisis detection ([convex/lib/safety.ts](convex/lib/safety.ts)) must never save or embed raw user crisis text—only category flags and the safe placeholder turn.
+   - Never send private journal text, mood notes, or Worry Fire content to marketing analytics or unconsented third-party AI/voice providers.
+   - Keep Sentry strictly scrubbed (no PII, no session replay, no breadcrumbs containing user text).
+5. **Typed, deterministic server contracts**:
+   - Use strict Convex validators (`v.object(...)`) instead of `v.any()` for new or updated inputs.
+   - Use idempotency keys (`requestId`, `eventId`, provider webhook event IDs) and atomic mutations for chat sends, daily check-ins, Sparks ledgers, inventory grants, and usage reservations.
+   - Companion responses may emit only typed, manifest-validated scene/expression cues—never arbitrary model-invented animation or command names.
+6. **Feature flags & spend gates**:
+   - Unfinished or paid features default **off** in [src/constants/features.ts](src/constants/features.ts) (`VOICE_ENABLED = false`, `BETA_PAYMENTS_ENABLED = false`) until tests, unit-economics checks, and owner sign-off pass.
+   - Stop and ask the owner before enabling real purchases, triggering paid third-party API trials, running destructive schema migrations, or changing production/live deployments.
+
+## 4. Visual Direction
+
+- **2.5D stylized living art first**: For V2–V2.5, build painterly layered 2.5D scenes (parallax/shaders/Lottie/Rive, 60 FPS target on midrange Android) with an explicit static fallback for reduced motion and low-power devices.
+- **Renderer abstraction**: Drive every scene, ritual hotspot, ambient audio stem, and companion state through a versioned `SceneManifest` contract so Creator World Packs (Horizon 3) and any future 3D/spatial renderer (Horizon 4) plug into the same backend without rewrites.
+
+## 5. Agent Workflow & Verification
+
+1. **Scope**: Review the repo first, pick the smallest safe change, and work on a dedicated feature branch off `main`.
+2. **Preserve baseline**: Do not break auth, 18+ gating, crisis help, journal/mood isolation, or account deletion. Keep migrations additive and reversible.
+3. **Verify before reporting**:
+   ```bash
+   npm ci --legacy-peer-deps --no-audit --no-fund
+   npm run test:safety
+   npm run test:beta
+   npx tsc --noEmit
+   CI=1 EXPO_OFFLINE=1 npx expo export --platform all --output-dir /tmp/soulkindred-export && rm -rf /tmp/soulkindred-export
+   ```
+4. **Evidence over claims**: Report exact commands run, test counts, what was **not** run, and any blockers. Never claim real-device QA from unit tests, bundle exports, or emulator runs alone—use [docs/ANDROID-BETA-TEST-CHECKLIST.md](docs/ANDROID-BETA-TEST-CHECKLIST.md) for Android device sign-off.
+5. **Approval**: Open a pull request against `main` with summary + verification evidence. **Never merge to `main` without owner consent.**
+
+## 6. Documentation Discipline
+
+This repo intentionally uses a **2-file root context pack** (`AGENTS.md` + [ROADMAP.md](ROADMAP.md)) plus the three operational docs in `docs/`. When an architecture decision, schema contract, or release gate changes, update the relevant section here or in `ROADMAP.md` in the same PR rather than adding new overlapping Markdown files.
