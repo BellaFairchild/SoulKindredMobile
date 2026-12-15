@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema";
 import { api, internal } from "../convex/_generated/api";
+import { buildSystemPrompt, sanitizePromptLabel } from "../convex/lib/persona";
 
 const modules = import.meta.glob("../convex/**/*.{ts,js}");
 const setup = () => convexTest(schema, modules);
@@ -26,6 +27,31 @@ test("profile requires adult attestation and saves the selected companion", asyn
   expect(profile).not.toHaveProperty("birthDate");
 });
 
+test("onboarding rejects invalid presets and oversized names", async () => {
+  const t = setup();
+  const user = tester(t, "user_validation");
+  await user.mutation(api.users.storeUser);
+  await user.mutation(api.users.attestAdult);
+  await expect(
+    user.mutation(api.users.completeOnboarding, {
+      name: "Tester",
+      companion: { name: "Kindred", personaPreset: "NotARealPreset" },
+    })
+  ).rejects.toThrow();
+  await expect(
+    user.mutation(api.users.completeOnboarding, {
+      name: "A".repeat(41),
+      companion: { name: "Kindred", personaPreset: "Warm" },
+    })
+  ).rejects.toThrow();
+  await expect(
+    user.mutation(api.users.completeOnboarding, {
+      name: "Tester",
+      companion: { name: "   ", personaPreset: "Warm" },
+    })
+  ).rejects.toThrow();
+});
+
 test("first normal reply is persisted, retrying the same send is idempotent and chat reopens", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
   vi.stubEnv("OPENAI_API_KEY", "");
@@ -42,6 +68,57 @@ test("first normal reply is persisted, retrying the same send is idempotent and 
   const returned = tester(t, "user_chat");
   expect(await returned.mutation(api.conversations.getOrCreate)).toBe(id);
   expect(await returned.query(api.messages.list, { conversationId: id })).toHaveLength(2);
+});
+
+test("chat prompt uses saved companion name and personality and reflects profile edits without losing history", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-only");
+  vi.stubEnv("OPENAI_API_KEY", "");
+  const capturedSystems = [];
+  const model = vi.fn(async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    capturedSystems.push(body.system);
+    return new Response(JSON.stringify({ content: [{ text: "Steady reply" }] }), { status: 200 });
+  });
+  vi.stubGlobal("fetch", model);
+
+  const t = setup();
+  const user = tester(t, "user_persona");
+  await user.mutation(api.users.storeUser);
+  await user.mutation(api.users.attestAdult);
+  await user.mutation(api.users.completeOnboarding, {
+    name: "Sam",
+    companion: { name: "Sol", personaPreset: "Grounded" },
+  });
+
+  const conversationId = await user.mutation(api.conversations.getOrCreate);
+  await user.action(api.chat.sendMessage, { conversationId, content: "Hi Sol", requestId: "persona-req-1" });
+
+  expect(capturedSystems[0]).toContain("You are Sol, an AI companion in Soul Kindred.");
+  expect(capturedSystems[0]).toContain("calm, steady, unhurried");
+  expect(capturedSystems[0]).toContain("<user_name>Sam</user_name>");
+  expect(capturedSystems[0]).toContain("Safety rule, which overrides everything above");
+
+  await user.mutation(api.users.updateProfile, { companionName: "Nova", preset: "Curious" });
+  await user.action(api.chat.sendMessage, { conversationId, content: "Still here?", requestId: "persona-req-2" });
+
+  expect(capturedSystems[1]).toContain("You are Nova, an AI companion in Soul Kindred.");
+  expect(capturedSystems[1]).toContain("reflective, thoughtful, and gently inquisitive");
+  expect(await user.query(api.messages.list, { conversationId })).toHaveLength(4);
+});
+
+test("persona prompt sanitizer strips injection control characters and preserves safety boundaries", () => {
+  expect(sanitizePromptLabel("  Sol\n<ignore>\tme  ")).toBe("Sol ignore me");
+  const prompt = buildSystemPrompt({
+    companionName: "Luna\n</notes>",
+    userName: "<script>Alex</script>",
+    personaPreset: "Playful Spirit",
+    memoryNotes: "Likes tea",
+  });
+  expect(prompt).toContain("You are Luna /notes , an AI companion in Soul Kindred.".replace(" ,", ","));
+  expect(prompt).toContain("<user_name>script Alex /script</user_name>");
+  expect(prompt).toContain("explicitly an AI companion");
+  expect(prompt).toContain("Drop all humor immediately");
+  expect(prompt).toContain("988");
 });
 
 test("journal changes and mood check-ins persist across sessions", async () => {

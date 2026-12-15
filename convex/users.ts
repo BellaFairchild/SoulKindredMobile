@@ -1,8 +1,9 @@
 import { v, ConvexError } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { requireClerkId, requireUser } from "./lib/auth";
+import { internalQuery, mutation, query } from "./_generated/server";
+import { requireUser } from "./lib/auth";
+import { isAllowedPersonaPreset } from "./lib/persona";
 
-const MAX_NAME_CHARS = 100;
+const MAX_NAME_CHARS = 40;
 const MAX_SMALL_TEXT_CHARS = 50;
 const MAX_JSON_CHARS = 5000;
 
@@ -23,6 +24,25 @@ export const getUser = query({
             .query("users")
             .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
             .first();
+    },
+});
+
+// Server-only: returns minimal companion and display-name fields for chat prompting.
+export const getPromptContext = internalQuery({
+    args: { userId: v.string() },
+    handler: async (ctx, args) => {
+        const user = await ctx.db
+            .query("users")
+            .withIndex("by_clerkId", (q) => q.eq("clerkId", args.userId))
+            .first();
+        if (!user?.adultConfirmed || !user.onboardingComplete || user.deletionPending) {
+            return null;
+        }
+        return {
+            userName: user.name,
+            companionName: user.companion?.name,
+            personaPreset: user.companion?.personaPreset,
+        };
     },
 });
 
@@ -62,34 +82,72 @@ export const storeUser = mutation({
 export const completeOnboarding = mutation({
     args: {
         name: v.optional(v.string()),
-
         language: v.optional(v.string()),
-        companion: v.optional(v.any()),
-        preferences: v.optional(v.any()),
+        companion: v.optional(
+            v.object({
+                voiceId: v.optional(v.string()),
+                name: v.optional(v.string()),
+                personaPreset: v.optional(v.string()),
+                traitSliders: v.optional(v.any()),
+            })
+        ),
+        preferences: v.optional(
+            v.object({
+                theme: v.optional(v.string()),
+                soundEnabled: v.optional(v.boolean()),
+                notificationPrefs: v.optional(v.any()),
+            })
+        ),
     },
     handler: async (ctx, args) => {
         const user = await requireUser(ctx);
         if (!user.adultConfirmed) throw new ConvexError("Complete the age check first.");
 
+        const trimmedName = args.name?.trim();
+        const trimmedLanguage = args.language?.trim();
+        const trimmedCompanionName = args.companion?.name?.trim();
+        const preset = args.companion?.personaPreset;
+
         if (
-            (args.name !== undefined && args.name.length > MAX_NAME_CHARS) ||
-            (args.language !== undefined && args.language.length > MAX_SMALL_TEXT_CHARS) ||
-            tooBig(args.companion) ||
-            tooBig(args.preferences)
+            (args.name !== undefined && (!trimmedName || trimmedName.length > MAX_NAME_CHARS)) ||
+            (args.language !== undefined && trimmedLanguage !== undefined && trimmedLanguage.length > MAX_SMALL_TEXT_CHARS) ||
+            (args.companion?.name !== undefined && (!trimmedCompanionName || trimmedCompanionName.length > MAX_NAME_CHARS)) ||
+            (args.companion?.voiceId !== undefined && args.companion.voiceId.length > MAX_SMALL_TEXT_CHARS) ||
+            (preset !== undefined && !isAllowedPersonaPreset(preset)) ||
+            (args.preferences?.theme !== undefined && !["day", "night", "dark", "light", "system"].includes(args.preferences.theme)) ||
+            tooBig(args.companion?.traitSliders) ||
+            tooBig(args.preferences?.notificationPrefs)
         ) {
-            throw new ConvexError("Some of that information is too long.");
-        }
-        if (args.preferences !== undefined && (typeof args.preferences !== "object" || args.preferences === null || Array.isArray(args.preferences))) {
-            throw new ConvexError("Those settings are not valid.");
+            throw new ConvexError("Check your name and companion choices.");
         }
 
+        const nextCompanion = args.companion
+            ? {
+                ...user.companion,
+                ...args.companion,
+                ...(trimmedCompanionName !== undefined ? { name: trimmedCompanionName } : {}),
+            }
+            : user.companion;
+
+        const nextPreferences = args.preferences
+            ? {
+                theme: args.preferences.theme ?? user.preferences?.theme ?? "dark",
+                soundEnabled: args.preferences.soundEnabled ?? user.preferences?.soundEnabled ?? true,
+                ...(args.preferences.notificationPrefs !== undefined
+                    ? { notificationPrefs: args.preferences.notificationPrefs }
+                    : user.preferences?.notificationPrefs !== undefined
+                        ? { notificationPrefs: user.preferences.notificationPrefs }
+                        : {}),
+            }
+            : user.preferences;
+
         await ctx.db.patch(user._id, {
-            name: args.name || user.name,
+            name: trimmedName || user.name,
             ageRange: undefined,
-            language: args.language,
+            ...(trimmedLanguage !== undefined ? { language: trimmedLanguage } : {}),
             onboardingComplete: true,
-            companion: args.companion,
-            preferences: { ...user.preferences, ...args.preferences },
+            ...(nextCompanion !== undefined ? { companion: nextCompanion } : {}),
+            ...(nextPreferences !== undefined ? { preferences: nextPreferences } : {}),
         });
     },
 });
@@ -111,9 +169,9 @@ export const updateProfile = mutation({
         const user = await requireUser(ctx);
         const name = args.name?.trim();
         const companionName = args.companionName?.trim();
-        if ((args.name !== undefined && (!name || name.length > 40)) ||
-            (args.companionName !== undefined && (!companionName || companionName.length > 40)) ||
-            (args.preset !== undefined && !["Grounded", "Curious", "Warm"].includes(args.preset))) {
+        if ((args.name !== undefined && (!name || name.length > MAX_NAME_CHARS)) ||
+            (args.companionName !== undefined && (!companionName || companionName.length > MAX_NAME_CHARS)) ||
+            (args.preset !== undefined && !isAllowedPersonaPreset(args.preset))) {
             throw new ConvexError("Check your name and companion choices.");
         }
         await ctx.db.patch(user._id, {
