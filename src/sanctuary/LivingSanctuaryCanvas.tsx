@@ -1,0 +1,484 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+    AccessibilityInfo,
+    Animated,
+    Easing,
+    Image,
+    Pressable,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Circle, Path } from "react-native-svg";
+import {
+    COMPANION_CABIN_MANIFEST,
+    isAllowedSceneState,
+    resolveTimeOfDay,
+    type CompanionVisualState,
+    type SceneManifest,
+    type TimeOfDayLighting,
+} from "@/sanctuary/sceneManifest";
+import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/companionCatalog";
+
+const CABIN_PLATE = require("../../assets/images/cabin_final.png");
+
+type Props = {
+    companionName: string;
+    appearancePresetId?: string;
+    personaPreset?: string;
+    manifest?: SceneManifest;
+    forceReducedMotion?: boolean;
+};
+
+const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
+
+function CompanionMotifIcon({ preset }: { preset: AppearancePreset }) {
+    const stroke = preset.glowColor;
+    const fill = preset.accentColor;
+    if (preset.motif === "hearth") {
+        return (
+            <Svg width={28} height={28} viewBox="0 0 28 28">
+                <Path
+                    d="M14 4C14 4 20 9.5 20 15.2C20 18.8 17.3 22 14 22C10.7 22 8 18.8 8 15.2C8 12.6 9.5 10.3 11 8.8C11 10.8 12.2 12 13.5 12C12.5 9.5 14 4 14 4Z"
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={1.4}
+                />
+            </Svg>
+        );
+    }
+    if (preset.motif === "meadow") {
+        return (
+            <Svg width={28} height={28} viewBox="0 0 28 28">
+                <Path
+                    d="M7 20C7 12.5 13 7 21 7C21 15 16 21 8.5 21C7.9 21 7.4 20.6 7 20Z"
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={1.4}
+                />
+                <Path d="M8 20L16 12" stroke={stroke} strokeWidth={1.4} strokeLinecap="round" />
+            </Svg>
+        );
+    }
+    if (preset.motif === "starlight") {
+        return (
+            <Svg width={28} height={28} viewBox="0 0 28 28">
+                <Path
+                    d="M17.5 6.5C13.5 7 10.5 10.5 11 14.8C11.4 18.5 14.5 21.3 18.3 21.3C19.3 21.3 20.2 21.1 21 20.7C17.8 20.5 15.3 17.9 15.3 14.6C15.3 11.4 17.3 8.4 20.2 7.2C19.3 6.7 18.4 6.4 17.5 6.5Z"
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={1.3}
+                />
+                <Circle cx={9} cy={9.5} r={1.6} fill={stroke} />
+            </Svg>
+        );
+    }
+    return (
+        <Svg width={28} height={28} viewBox="0 0 28 28">
+            <Circle cx={14} cy={12} r={4.5} fill={fill} stroke={stroke} strokeWidth={1.3} />
+            <Path
+                d="M5 19.5C7.2 18 9.4 18 11.5 19.5C13.6 21 15.8 21 18 19.5C19.7 18.4 21.3 18.2 23 19.2"
+                stroke={stroke}
+                strokeWidth={1.6}
+                strokeLinecap="round"
+                fill="none"
+            />
+        </Svg>
+    );
+}
+
+export function LivingSanctuaryCanvas({
+    companionName,
+    appearancePresetId,
+    personaPreset,
+    manifest = COMPANION_CABIN_MANIFEST,
+    forceReducedMotion = false,
+}: Props) {
+    const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
+    const [systemReducedMotion, setSystemReducedMotion] = useState(false);
+    const [lightingOverride, setLightingOverride] = useState<TimeOfDayLighting | null>(null);
+    const [visualState, setVisualState] = useState<CompanionVisualState>("idle");
+    const [quietTogether, setQuietTogether] = useState(false);
+    const [cueNotice, setCueNotice] = useState("");
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const reducedMotion = forceReducedMotion || systemReducedMotion;
+    const activeLighting: TimeOfDayLighting =
+        lightingOverride ?? resolveTimeOfDay(new Date().getHours());
+    const palette = manifest.lighting[activeLighting];
+
+    const hearthAnim = useRef(new Animated.Value(0)).current;
+    const breathAnim = useRef(new Animated.Value(0)).current;
+    const waveAnim = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        let mounted = true;
+        AccessibilityInfo.isReduceMotionEnabled()
+            .then((enabled) => {
+                if (mounted) setSystemReducedMotion(Boolean(enabled));
+            })
+            .catch(() => undefined);
+        const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+            setSystemReducedMotion(Boolean(enabled));
+        });
+        return () => {
+            mounted = false;
+            sub.remove();
+            if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (reducedMotion) {
+            hearthAnim.stopAnimation();
+            breathAnim.stopAnimation();
+            hearthAnim.setValue(0.35);
+            breathAnim.setValue(0);
+            return;
+        }
+
+        const hearthLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(hearthAnim, {
+                    toValue: 1,
+                    duration: 1900,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(hearthAnim, {
+                    toValue: 0.2,
+                    duration: 2100,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+        const breathLoop = Animated.loop(
+            Animated.sequence([
+                Animated.timing(breathAnim, {
+                    toValue: 1,
+                    duration: 2800,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(breathAnim, {
+                    toValue: 0,
+                    duration: 2800,
+                    easing: Easing.inOut(Easing.sin),
+                    useNativeDriver: true,
+                }),
+            ])
+        );
+
+        hearthLoop.start();
+        breathLoop.start();
+        return () => {
+            hearthLoop.stop();
+            breathLoop.stop();
+        };
+    }, [reducedMotion, hearthAnim, breathAnim]);
+
+    function triggerState(nextState: CompanionVisualState, copy: string) {
+        if (!isAllowedSceneState(manifest, nextState)) return;
+        if (timerRef.current) clearTimeout(timerRef.current);
+        setVisualState(nextState);
+        setCueNotice(copy);
+
+        if (!reducedMotion && nextState === "greet") {
+            Animated.sequence([
+                Animated.timing(waveAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
+                Animated.timing(waveAnim, { toValue: -1, duration: 220, useNativeDriver: true }),
+                Animated.timing(waveAnim, { toValue: 0.6, duration: 200, useNativeDriver: true }),
+                Animated.timing(waveAnim, { toValue: 0, duration: 220, useNativeDriver: true }),
+            ]).start();
+        }
+
+        timerRef.current = setTimeout(() => {
+            setVisualState(quietTogether ? "rest" : "idle");
+        }, 2600);
+    }
+
+    function toggleQuietTogether() {
+        const next = !quietTogether;
+        setQuietTogether(next);
+        if (next) {
+            setVisualState("rest");
+            setCueNotice("Quiet together by the fire — no need to type.");
+        } else {
+            setVisualState("idle");
+            setCueNotice("");
+        }
+    }
+
+    function cycleLighting() {
+        const idx = LIGHTING_ORDER.indexOf(activeLighting);
+        const next = LIGHTING_ORDER[(idx + 1) % LIGHTING_ORDER.length];
+        setLightingOverride(next);
+    }
+
+    const hearthOpacity = hearthAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0.16, 0.44],
+    });
+    const companionTranslateY = breathAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, -4],
+    });
+    const waveRotate = waveAnim.interpolate({
+        inputRange: [-1, 0, 1],
+        outputRange: ["-7deg", "0deg", "7deg"],
+    });
+
+    const stateLabel =
+        visualState === "greet"
+            ? "Waving hello"
+            : visualState === "rest"
+                ? "Quiet company"
+                : personaPreset
+                    ? `AI companion · ${personaPreset}`
+                    : "Your AI companion";
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.stage}>
+                <Image
+                    source={CABIN_PLATE}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                    style={styles.plateImage}
+                />
+
+                {/* Atmospheric time-of-day lighting tint */}
+                <LinearGradient
+                    pointerEvents="none"
+                    colors={[palette.topTint, palette.bottomTint]}
+                    style={StyleSheet.absoluteFill}
+                />
+
+                {/* Soft animated firelight glow over the stone fireplace */}
+                {manifest.anchors.hearthGlow && (
+                    <Animated.View
+                        pointerEvents="none"
+                        style={[
+                            styles.hearthGlow,
+                            {
+                                left: `${Math.round(manifest.anchors.hearthGlow.x * 100 - 15)}%`,
+                                top: `${Math.round(manifest.anchors.hearthGlow.y * 100 - 18)}%`,
+                                opacity: reducedMotion ? 0.22 : hearthOpacity,
+                            },
+                        ]}
+                    />
+                )}
+
+                {/* Top sanctuary controls: Lighting & Quiet Together */}
+                <View style={styles.topHud}>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cabin lighting: ${palette.label}. Tap to preview another time of day`}
+                        onPress={cycleLighting}
+                        style={styles.hudChip}
+                    >
+                        <Text style={styles.hudChipText}>
+                            {manifest.title} · {palette.label}
+                        </Text>
+                    </Pressable>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: quietTogether }}
+                        accessibilityLabel={quietTogether ? "Leave Quiet Together mode" : "Start Quiet Together mode"}
+                        onPress={toggleQuietTogether}
+                        style={[styles.hudChip, quietTogether && styles.hudChipActive]}
+                    >
+                        <Text style={styles.hudChipText}>
+                            {quietTogether ? "Quiet Together ✓" : "Quiet Together"}
+                        </Text>
+                    </Pressable>
+                </View>
+
+                {/* Interactive hearth hotspot */}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Warm hearth. Tap for a calm moment by the fire"
+                    onPress={() =>
+                        triggerState("rest", "The hearth crackles softly. Take a slow breath.")
+                    }
+                    style={[styles.hotspot, styles.hearthHotspot]}
+                />
+
+                {/* Stylized 2.5D Companion presence anchored by the armchair */}
+                <Animated.View
+                    style={[
+                        styles.companionAnchor,
+                        {
+                            transform: [
+                                { translateY: reducedMotion ? 0 : companionTranslateY },
+                                { rotate: reducedMotion ? "0deg" : waveRotate },
+                            ],
+                        },
+                    ]}
+                >
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Wave hello to ${companionName}`}
+                        onPress={() =>
+                            triggerState("greet", `${companionName} waves warmly from the armchair.`)
+                        }
+                        style={[
+                            styles.companionBadge,
+                            {
+                                backgroundColor: preset.badgeBg,
+                                borderColor: preset.accentColor,
+                            },
+                        ]}
+                    >
+                        <CompanionMotifIcon preset={preset} />
+                        <Text style={[styles.badgeLabel, { color: preset.glowColor }]} numberOfLines={1}>
+                            {preset.label}
+                        </Text>
+                    </Pressable>
+                </Animated.View>
+
+                {/* Bottom readable identity & cue bar */}
+                <View style={styles.footerOverlay}>
+                    <View style={styles.footerRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.companionTitle}>{companionName} is here</Text>
+                            <Text style={styles.companionSub}>{stateLabel}</Text>
+                        </View>
+                        {reducedMotion && (
+                            <View style={styles.staticPill}>
+                                <Text style={styles.staticPillText}>Calm static</Text>
+                            </View>
+                        )}
+                    </View>
+                    {!!cueNotice && (
+                        <Text accessibilityLiveRegion="polite" style={styles.cueText}>
+                            {cueNotice}
+                        </Text>
+                    )}
+                </View>
+            </View>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        borderRadius: 16,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: "rgba(148, 163, 184, 0.24)",
+        backgroundColor: "#0D132B",
+    },
+    stage: {
+        minHeight: 276,
+        position: "relative",
+        justifyContent: "space-between",
+    },
+    plateImage: {
+        ...StyleSheet.absoluteFillObject,
+        width: "100%",
+        height: "100%",
+    },
+    hearthGlow: {
+        position: "absolute",
+        width: 112,
+        height: 112,
+        borderRadius: 56,
+        backgroundColor: "#F59E0B",
+    },
+    topHud: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        gap: 8,
+        padding: 12,
+        flexWrap: "wrap",
+    },
+    hudChip: {
+        backgroundColor: "rgba(13, 19, 43, 0.78)",
+        borderWidth: 1,
+        borderColor: "rgba(226, 232, 240, 0.28)",
+        borderRadius: 999,
+        paddingHorizontal: 11,
+        paddingVertical: 6,
+        minHeight: 34,
+        justifyContent: "center",
+    },
+    hudChipActive: {
+        backgroundColor: "rgba(15, 102, 106, 0.92)",
+        borderColor: "#2DD4BF",
+    },
+    hudChipText: {
+        color: "#F8FAFC",
+        fontSize: 12,
+        fontWeight: "700",
+    },
+    hotspot: {
+        position: "absolute",
+        minWidth: 52,
+        minHeight: 52,
+    },
+    hearthHotspot: {
+        left: "14%",
+        top: "44%",
+        width: 72,
+        height: 76,
+    },
+    companionAnchor: {
+        position: "absolute",
+        right: 16,
+        top: "38%",
+    },
+    companionBadge: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        minWidth: 88,
+        minHeight: 74,
+        gap: 4,
+    },
+    badgeLabel: {
+        fontSize: 11,
+        fontWeight: "700",
+    },
+    footerOverlay: {
+        padding: 15,
+        backgroundColor: "rgba(16, 23, 42, 0.88)",
+        gap: 4,
+    },
+    footerRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+    },
+    companionTitle: {
+        color: "#FFFFFF",
+        fontSize: 20,
+        fontWeight: "700",
+    },
+    companionSub: {
+        color: "#E2E8F0",
+        fontSize: 13,
+        marginTop: 2,
+    },
+    staticPill: {
+        backgroundColor: "rgba(255,255,255,0.12)",
+        borderRadius: 999,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+    },
+    staticPillText: {
+        color: "#CBD5E1",
+        fontSize: 11,
+        fontWeight: "600",
+    },
+    cueText: {
+        color: "#99F6E4",
+        fontSize: 13,
+        marginTop: 4,
+    },
+});

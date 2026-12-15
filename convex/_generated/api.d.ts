@@ -10,6 +10,7 @@
 
 import type * as account from "../account.js";
 import type * as chat from "../chat.js";
+import type * as companions from "../companions.js";
 import type * as conversations from "../conversations.js";
 import type * as memories from "../memories.js";
 import type * as lib_auth from "../lib/auth.js";
@@ -28,6 +29,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   account: typeof account;
   chat: typeof chat;
+  companions: typeof companions;
   conversations: typeof conversations;
   memories: typeof memories;
   "lib/auth": typeof lib_auth;

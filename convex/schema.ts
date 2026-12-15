@@ -15,12 +15,15 @@ export default defineSchema({
         deletionPending: v.optional(v.boolean()),
         language: v.optional(v.string()),
         onboardingComplete: v.optional(v.boolean()),
+        memoryConsent: v.optional(v.boolean()),
+        activeCompanionId: v.optional(v.id("companions")),
 
-        // Companion Config
+        // Companion Config (mirrored from active companion for compatibility)
         companion: v.optional(v.object({
-            voiceId: v.optional(v.string()), // ElevenLabs ID
+            voiceId: v.optional(v.string()), // Inworld voice profile ID
             name: v.optional(v.string()),
-            personaPreset: v.optional(v.string()), // e.g. "The Stoic"
+            appearancePresetId: v.optional(v.string()),
+            personaPreset: v.optional(v.string()),
             traitSliders: v.optional(v.any()), // JSON blob for slider values
         })),
 
@@ -201,4 +204,33 @@ export default defineSchema({
     })
         .index("by_userId", ["userId"])
         .index("by_user_milestone", ["userId", "milestoneId"]),
+
+    // Companions: prepared for multiple companions (Kindred Circle), shipping 1 active companion first.
+    companions: defineTable({
+        userId: v.string(), // clerkId
+        name: v.string(),
+        appearancePresetId: v.string(),
+        voiceProfileId: v.string(),
+        personaPreset: v.string(),
+        presetVersion: v.number(),
+        memoryConsent: v.boolean(),
+        state: v.union(v.literal("active"), v.literal("archived")),
+        createdAt: v.number(),
+        updatedAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_state", ["userId", "state"]),
+
+    // Creator Drafts: lets users step back or leave the 4-step Creator and resume without losing choices.
+    companionDrafts: defineTable({
+        userId: v.string(), // clerkId
+        step: v.number(), // 1..4
+        appearancePresetId: v.string(),
+        voiceProfileId: v.string(),
+        personaPreset: v.string(),
+        name: v.string(),
+        userName: v.string(),
+        memoryConsent: v.optional(v.boolean()),
+        updatedAt: v.number(),
+    }).index("by_userId", ["userId"]),
 });
