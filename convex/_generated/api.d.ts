@@ -19,6 +19,7 @@ import type * as progress from "../progress.js";
 import type * as reflections from "../reflections.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as users from "../users.js";
+import type * as voice from "../voice.js";
 
 import type {
   ApiFromModules,
@@ -38,6 +39,7 @@ declare const fullApi: ApiFromModules<{
   rateLimit: typeof rateLimit;
   reflections: typeof reflections;
   users: typeof users;
+  voice: typeof voice;
 }>;
 
 /**

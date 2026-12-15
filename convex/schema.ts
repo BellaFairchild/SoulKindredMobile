@@ -17,6 +17,7 @@ export default defineSchema({
         onboardingComplete: v.optional(v.boolean()),
         memoryConsent: v.optional(v.boolean()),
         memoryPaused: v.optional(v.boolean()),
+        voiceConsent: v.optional(v.boolean()),
         activeCompanionId: v.optional(v.id("companions")),
 
         // Companion Config (mirrored from active companion for compatibility)
@@ -278,4 +279,58 @@ export default defineSchema({
     })
         .index("by_userId", ["userId"])
         .index("by_user_companion", ["userId", "companionId"]),
+
+    // Voice Sessions: LiveKit + Inworld real-time voice sessions with per-session cost telemetry.
+    voiceSessions: defineTable({
+        userId: v.string(), // clerkId
+        companionId: v.optional(v.id("companions")),
+        conversationId: v.id("conversations"),
+        eventId: v.string(), // idempotency key
+        roomName: v.string(),
+        voiceProfileId: v.string(),
+        mode: v.union(v.literal("push_to_talk"), v.literal("walk_with_me")),
+        ambientSoundscape: v.union(
+            v.literal("none"),
+            v.literal("cabin_hearth"),
+            v.literal("gentle_rain"),
+            v.literal("beach_waves")
+        ),
+        status: v.union(
+            v.literal("reserved"),
+            v.literal("active"),
+            v.literal("completed"),
+            v.literal("interrupted"),
+            v.literal("failed"),
+            v.literal("cancelled")
+        ),
+        reservedSeconds: v.number(),
+        settledSeconds: v.number(),
+        inworldTtsChars: v.number(),
+        inworldSttSeconds: v.number(),
+        estimatedCostUsd: v.number(),
+        failureReason: v.optional(v.string()),
+        startedAt: v.number(),
+        endedAt: v.optional(v.number()),
+        updatedAt: v.number(),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_event", ["userId", "eventId"])
+        .index("by_user_startedAt", ["userId", "startedAt"]),
+
+    // Voice Usage Reservations: atomic quota reservation separated from settled costs.
+    voiceUsageReservations: defineTable({
+        userId: v.string(), // clerkId
+        monthKey: v.string(), // YYYY-MM
+        sessionId: v.id("voiceSessions"),
+        eventId: v.string(),
+        reservedSeconds: v.number(),
+        settledSeconds: v.number(),
+        status: v.union(v.literal("reserved"), v.literal("settled"), v.literal("released")),
+        estimatedCostUsd: v.number(),
+        createdAt: v.number(),
+        settledAt: v.optional(v.number()),
+    })
+        .index("by_userId", ["userId"])
+        .index("by_user_month", ["userId", "monthKey"])
+        .index("by_sessionId", ["sessionId"]),
 });

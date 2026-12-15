@@ -40,9 +40,12 @@ export default function ChatScreen() {
   }
   return <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: theme.appBackground }}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 18, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text accessibilityRole="header" style={{ ...text, fontWeight: "700" }}>{companion} · AI companion</Text>
-        <Link href="/get-help" style={link}>Get Help</Link>
+      <View style={{ paddingHorizontal: 18, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <Text accessibilityRole="header" style={{ ...text, fontWeight: "700", flexShrink: 1 }}>{companion} · AI companion</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <Link href="/(drawer)/voice" style={link}>Voice</Link>
+          <Link href="/get-help" style={link}>Get Help</Link>
+        </View>
       </View>
       {sessionError ? <Pressable accessibilityRole="button" onPress={retrySession} style={{ padding: 16 }}>
         <Text style={link}>Chat couldn’t connect. Try again.</Text>
