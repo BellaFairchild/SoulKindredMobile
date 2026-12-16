@@ -13,6 +13,10 @@ export default function Home() {
   const router = useRouter();
   const profile = useQuery(api.users.getUser);
   const activeCompanion = useQuery(api.companions.getActive);
+  const journeysHub = useQuery(api.journeys.getHubSummary, {});
+  const equippedItemIds = (journeysHub?.boutique ?? [])
+    .filter((item) => item.owned && item.equipped)
+    .map((item) => item.id);
   const companion = activeCompanion?.name || profile?.companion?.name || "Kindred";
 
   return <Screen title={profile?.name ? "Hello, " + profile.name : "Welcome to your cabin"} tab>
@@ -24,6 +28,7 @@ export default function Home() {
       companionName={companion}
       appearancePresetId={activeCompanion?.appearancePresetId ?? profile?.companion?.appearancePresetId}
       personaPreset={activeCompanion?.personaPreset ?? profile?.companion?.personaPreset}
+      equippedItemIds={equippedItemIds}
     />
     <DaysTogetherCard userId={profile?.clerkId} />
     <Copy>Take a breath. You can talk, write, or just check in.</Copy>

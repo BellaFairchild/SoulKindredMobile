@@ -15,6 +15,8 @@ import type {
     TimeOfDayLighting,
 } from "../sceneManifest";
 import type { AppearancePreset } from "../../../convex/lib/companionCatalog";
+import { CompanionFigure3D } from "./CompanionFigure3D";
+import { BoutiqueProps3D } from "./BoutiqueProps3D";
 
 export const ESTIMATED_CABIN_3D_METRICS = {
     /** Conservative triangle count for the procedural cabin + companion + 8 ember motes */
@@ -30,6 +32,7 @@ type Props = {
     lighting: TimeOfDayLighting;
     visualState: CompanionVisualState;
     preset: AppearancePreset;
+    equippedItemIds?: readonly string[];
     targetFps: 30 | 60;
     particleScale: 0 | 0.5 | 1;
     onHotspotTap: (hotspotId: string) => void;
@@ -51,6 +54,7 @@ export function CompanionCabin3D({
     lighting,
     visualState,
     preset,
+    equippedItemIds = [],
     targetFps,
     particleScale,
     onHotspotTap,
@@ -63,9 +67,6 @@ export function CompanionCabin3D({
     const hearthLightRef = useRef<THREE.PointLight | null>(null);
     const outerFlameRef = useRef<THREE.Mesh | null>(null);
     const innerFlameRef = useRef<THREE.Mesh | null>(null);
-    const companionGroupRef = useRef<THREE.Group | null>(null);
-    const companionArmRef = useRef<THREE.Group | null>(null);
-    const companionHaloRef = useRef<THREE.Mesh | null>(null);
     const emberRefs = useRef<Array<THREE.Mesh | null>>([]);
     const elapsedRef = useRef(0);
     const frameAccumRef = useRef(0);
@@ -132,41 +133,6 @@ export function CompanionCabin3D({
             );
             const scale = (1 - cycle) * 0.9 + 0.15;
             mesh.scale.setScalar(scale);
-        }
-
-        // Manifest-validated companion visual state animation
-        if (companionGroupRef.current) {
-            const isResting = visualState === "rest" || visualState === "sit";
-            const breathAmp = isResting ? 0.015 : 0.032;
-            const breathSpeed = isResting ? 1.2 : 2.1;
-            companionGroupRef.current.position.y =
-                companionPos[1] + Math.sin(t * breathSpeed) * breathAmp;
-
-            const targetLean =
-                visualState === "listen"
-                    ? -0.08
-                    : visualState === "rest"
-                        ? 0.04
-                        : 0;
-            companionGroupRef.current.rotation.x +=
-                (targetLean - companionGroupRef.current.rotation.x) * Math.min(1, dt * 5);
-        }
-
-        if (companionArmRef.current) {
-            const waveTarget =
-                visualState === "greet" ? 0.85 + Math.sin(t * 10) * 0.38 : 0.12;
-            companionArmRef.current.rotation.z +=
-                (waveTarget - companionArmRef.current.rotation.z) * Math.min(1, dt * 8);
-        }
-
-        if (companionHaloRef.current) {
-            const pulse =
-                visualState === "speak"
-                    ? 1.08 + Math.sin(t * 6.5) * 0.09
-                    : visualState === "greet"
-                        ? 1.12
-                        : 1 + Math.sin(t * 1.6) * 0.03;
-            companionHaloRef.current.scale.setScalar(pulse);
         }
     });
 
@@ -254,7 +220,7 @@ export function CompanionCabin3D({
                     <boxGeometry args={[1.65, 2.5, 0.95]} />
                     <meshStandardMaterial color="#57534E" roughness={0.95} />
                 </mesh>
-                {/* Wooden mantel shelf (future Boutique prop anchor) */}
+                {/* Wooden mantel shelf (Boutique prop anchor) */}
                 <mesh position={[0, 1.52, 0.22]}>
                     <boxGeometry args={[1.85, 0.12, 0.42]} />
                     <meshStandardMaterial color="#422B1E" roughness={0.85} />
@@ -314,6 +280,13 @@ export function CompanionCabin3D({
                 </mesh>
             </group>
 
+            {/* Equipped Earned-Only Boutique 3D Props */}
+            <BoutiqueProps3D
+                manifest={manifest}
+                equippedItemIds={equippedItemIds}
+                targetFps={targetFps}
+            />
+
             {/* Cozy Reading Armchair & Stylized 3D Kindred Companion */}
             <group position={[companionPos[0], 0, companionPos[2]]} rotation={[0, -0.32, 0]}>
                 {/* Armchair seat */}
@@ -336,40 +309,14 @@ export function CompanionCabin3D({
                     <meshStandardMaterial color="#334155" roughness={0.9} />
                 </mesh>
 
-                {/* Stylized 3D Kindred Companion (tappable to wave hello) */}
-                <group
-                    ref={companionGroupRef}
-                    position={[0, 0, 0.05]}
-                    onClick={() => onHotspotTap("companion_wave")}
-                >
-                    {/* Soft ambient presence halo */}
-                    <mesh ref={companionHaloRef} position={[0, 1.05, -0.05]}>
-                        <torusGeometry args={[0.42, 0.022, 8, 24]} />
-                        <meshBasicMaterial color={preset.glowColor} transparent opacity={0.62} />
-                    </mesh>
-                    {/* Stylized torso / cozy sweater */}
-                    <mesh position={[0, 0.8, 0]}>
-                        <capsuleGeometry args={[0.22, 0.32, 6, 12]} />
-                        <meshStandardMaterial color={preset.accentColor} roughness={0.68} />
-                    </mesh>
-                    {/* Head */}
-                    <mesh position={[0, 1.24, 0.02]}>
-                        <sphereGeometry args={[0.19, 14, 12]} />
-                        <meshStandardMaterial color="#F8E7D7" roughness={0.65} />
-                    </mesh>
-                    {/* Stylized hair crown / motif accent */}
-                    <mesh position={[0, 1.32, -0.02]}>
-                        <sphereGeometry args={[0.185, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
-                        <meshStandardMaterial color={preset.badgeBg} roughness={0.75} />
-                    </mesh>
-                    {/* Waving arm pivot */}
-                    <group ref={companionArmRef} position={[-0.24, 0.94, 0.04]}>
-                        <mesh position={[-0.1, 0.04, 0]} rotation={[0, 0, 0.55]}>
-                            <capsuleGeometry args={[0.055, 0.22, 4, 8]} />
-                            <meshStandardMaterial color={preset.accentColor} roughness={0.68} />
-                        </mesh>
-                    </group>
-                </group>
+                <CompanionFigure3D
+                    manifest={manifest}
+                    visualState={visualState}
+                    preset={preset}
+                    equippedItemIds={equippedItemIds}
+                    targetFps={targetFps}
+                    onTap={() => onHotspotTap("companion_wave")}
+                />
             </group>
         </group>
     );

@@ -28,6 +28,7 @@ import {
     resolveSanctuaryRenderer,
 } from "@/sanctuary/rendererCapability";
 import { LivingSanctuary3DCanvas } from "@/sanctuary/LivingSanctuary3DCanvas";
+import { useAmbientSanctuaryAudio } from "@/sanctuary/ambientAudio";
 import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/companionCatalog";
 
 const CABIN_PLATE = require("../../assets/images/cabin_final.png");
@@ -37,6 +38,7 @@ type Props = {
     appearancePresetId?: string;
     personaPreset?: string;
     manifest?: SceneManifest;
+    equippedItemIds?: readonly string[];
     forceReducedMotion?: boolean;
     lowPowerMode?: boolean;
     externalStateCue?: {
@@ -243,11 +245,13 @@ export function LivingSanctuaryCanvas({
     appearancePresetId,
     personaPreset,
     manifest = COMPANION_CABIN_MANIFEST,
+    equippedItemIds = [],
     forceReducedMotion = false,
     lowPowerMode = false,
     externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
+    const ambientAudio = useAmbientSanctuaryAudio(manifest.ambientAudioStemId);
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
     const [lightingOverride, setLightingOverride] = useState<TimeOfDayLighting | null>(null);
     const [visualState, setVisualState] = useState<CompanionVisualState>("idle");
@@ -480,6 +484,7 @@ export function LivingSanctuaryCanvas({
                         lighting={activeLighting}
                         visualState={visualState}
                         preset={preset}
+                        equippedItemIds={equippedItemIds}
                         targetFps={resolution.targetFps === 30 ? 30 : 60}
                         particleScale={resolution.particleScale}
                         onHotspotTap={handle3DHotspotTap}
@@ -513,7 +518,7 @@ export function LivingSanctuaryCanvas({
                     />
                 )}
 
-                {/* Top sanctuary controls: Lighting, Quiet Together & optional 3D/2D switch */}
+                {/* Top sanctuary controls: Lighting, Audio Stem, Quiet Together & optional 3D/2D switch */}
                 <View style={styles.topHud}>
                     <Pressable
                         accessibilityRole="button"
@@ -525,7 +530,24 @@ export function LivingSanctuaryCanvas({
                             {manifest.title} · {palette.label}
                         </Text>
                     </Pressable>
-                    <View style={{ flexDirection: "row", gap: 6 }}>
+                    <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+                        {ambientAudio.available && (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: ambientAudio.enabled }}
+                                accessibilityLabel={
+                                    ambientAudio.enabled
+                                        ? `Mute ${ambientAudio.stemLabel} ambient sound`
+                                        : `Play ${ambientAudio.stemLabel} ambient sound`
+                                }
+                                onPress={ambientAudio.toggle}
+                                style={[styles.hudChip, ambientAudio.enabled && styles.hudChipActive]}
+                            >
+                                <Text style={styles.hudChipText}>
+                                    {ambientAudio.enabled ? `${ambientAudio.stemLabel} ♪` : "Sound"}
+                                </Text>
+                            </Pressable>
+                        )}
                         {canToggle3D && (
                             <Pressable
                                 accessibilityRole="button"
