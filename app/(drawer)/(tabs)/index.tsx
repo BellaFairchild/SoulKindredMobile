@@ -28,6 +28,7 @@ export default function Home() {
     <DaysTogetherCard userId={profile?.clerkId} />
     <Copy>Take a breath. You can talk, write, or just check in.</Copy>
     <Action label={"Talk to " + companion} onPress={() => router.navigate("/(drawer)/(tabs)/chat")} />
+    <Action subtle label="Explore Calm Journeys" onPress={() => router.push("/(drawer)/journeys")} />
     <Action subtle label="How are you today?" onPress={() => router.push("/(drawer)/mood")} />
     <Action subtle label="Write in my journal" onPress={() => router.navigate("/(drawer)/(tabs)/journal")} />
     <Action subtle label="Edit my Kindred" onPress={() => router.push("/(drawer)/companion")} />

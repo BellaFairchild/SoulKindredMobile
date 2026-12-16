@@ -1,8 +1,6 @@
 /**
- * Dormant Sparks ledger and entitlement contracts prepared in Phase 1.
- *
- * IMPORTANT: Both Sparks and paid entitlements remain strictly OFF in V1.
- * Do not activate until Phase 5/6 tests, unit-economics checks, and owner sign-off pass.
+ * Dormant V1 Sparks hook and entitlement contracts prepared in Phase 1.
+ * Phase 6 earned-only Sparks ledger lives in convex/journeys.ts; paid entitlements stay OFF.
  */
 
 export const SPARKS_ENABLED = false;

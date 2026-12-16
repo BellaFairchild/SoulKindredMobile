@@ -10,12 +10,13 @@ import {
     View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
 import {
     COMPANION_CABIN_MANIFEST,
     isAllowedSceneState,
     resolveTimeOfDay,
     type CompanionVisualState,
+    type SceneBackdropKind,
     type SceneManifest,
     type TimeOfDayLighting,
 } from "@/sanctuary/sceneManifest";
@@ -29,9 +30,150 @@ type Props = {
     personaPreset?: string;
     manifest?: SceneManifest;
     forceReducedMotion?: boolean;
+    lowPowerMode?: boolean;
+    externalStateCue?: {
+        state: CompanionVisualState;
+        copy: string;
+        seq: number;
+    } | null;
 };
 
 const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
+
+function SanctuaryBackdropPlate({ kind }: { kind: SceneBackdropKind }) {
+    if (kind === "cabin_plate") {
+        return (
+            <Image
+                source={CABIN_PLATE}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+                style={styles.plateImage}
+            />
+        );
+    }
+
+    if (kind === "reflection_lake") {
+        return (
+            <View style={styles.plateImage}>
+                <LinearGradient
+                    colors={["#0F172A", "#1E3A5F", "#0E4A5C", "#092536"]}
+                    style={StyleSheet.absoluteFill}
+                />
+                <Svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 360 280"
+                    preserveAspectRatio="none"
+                    style={StyleSheet.absoluteFill}
+                >
+                    <Circle cx={110} cy={62} r={22} fill="rgba(224, 242, 254, 0.85)" />
+                    <Circle cx={110} cy={62} r={42} fill="rgba(56, 189, 248, 0.16)" />
+                    <Path
+                        d="M0 155 Q70 110 150 142 T360 132 L360 185 L0 185 Z"
+                        fill="rgba(15, 23, 42, 0.72)"
+                    />
+                    <Rect x={0} y={168} width={360} height={112} fill="rgba(8, 47, 73, 0.82)" />
+                    <Ellipse cx={125} cy={205} rx={58} ry={8} fill="none" stroke="rgba(125, 211, 252, 0.45)" strokeWidth={1.6} />
+                    <Ellipse cx={125} cy={205} rx={94} ry={14} fill="none" stroke="rgba(125, 211, 252, 0.25)" strokeWidth={1.2} />
+                </Svg>
+            </View>
+        );
+    }
+
+    if (kind === "worry_fire") {
+        return (
+            <View style={styles.plateImage}>
+                <LinearGradient
+                    colors={["#090D1F", "#1A1636", "#311B2E", "#1A1216"]}
+                    style={StyleSheet.absoluteFill}
+                />
+                <Svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 360 280"
+                    preserveAspectRatio="none"
+                    style={StyleSheet.absoluteFill}
+                >
+                    <Circle cx={62} cy={46} r={1.8} fill="#E2E8F0" />
+                    <Circle cx={142} cy={32} r={1.4} fill="#FDE68A" />
+                    <Circle cx={245} cy={52} r={2} fill="#E2E8F0" />
+                    <Circle cx={308} cy={38} r={1.5} fill="#C4B5FD" />
+                    <Path
+                        d="M0 165 Q95 130 190 158 T360 150 L360 280 L0 280 Z"
+                        fill="rgba(15, 13, 24, 0.86)"
+                    />
+                    <Ellipse cx={124} cy={196} rx={48} ry={16} fill="rgba(251, 146, 60, 0.22)" />
+                    <Path
+                        d="M124 134 C138 154 148 168 140 186 C134 196 114 196 108 186 C100 168 112 152 124 134 Z"
+                        fill="rgba(251, 146, 60, 0.78)"
+                    />
+                    <Path
+                        d="M124 154 C132 166 135 176 131 184 C127 190 121 190 117 184 C113 176 116 166 124 154 Z"
+                        fill="rgba(254, 240, 138, 0.88)"
+                    />
+                </Svg>
+            </View>
+        );
+    }
+
+    if (kind === "serenity_garden") {
+        return (
+            <View style={styles.plateImage}>
+                <LinearGradient
+                    colors={["#0D2626", "#134E4A", "#1E5649", "#0F2F28"]}
+                    style={StyleSheet.absoluteFill}
+                />
+                <Svg
+                    width="100%"
+                    height="100%"
+                    viewBox="0 0 360 280"
+                    preserveAspectRatio="none"
+                    style={StyleSheet.absoluteFill}
+                >
+                    <Circle cx={92} cy={70} r={44} fill="rgba(167, 243, 208, 0.16)" />
+                    <Path
+                        d="M0 176 Q100 132 210 166 T360 150 L360 280 L0 280 Z"
+                        fill="rgba(6, 78, 59, 0.76)"
+                    />
+                    <Path
+                        d="M42 230 Q74 166 122 146 Q92 186 78 230 Z"
+                        fill="rgba(52, 211, 153, 0.42)"
+                    />
+                    <Path
+                        d="M95 236 Q128 178 178 168 Q144 202 128 236 Z"
+                        fill="rgba(16, 185, 129, 0.36)"
+                    />
+                </Svg>
+            </View>
+        );
+    }
+
+    // resting_room: dim, ultra-low-stimulation moonlit nook
+    return (
+        <View style={styles.plateImage}>
+            <LinearGradient
+                colors={["#0B1026", "#161B38", "#1E1B3A", "#0C1022"]}
+                style={StyleSheet.absoluteFill}
+            />
+            <Svg
+                width="100%"
+                height="100%"
+                viewBox="0 0 360 280"
+                preserveAspectRatio="none"
+                style={StyleSheet.absoluteFill}
+            >
+                <Path
+                    d="M66 172 L66 86 Q66 44 106 44 Q146 44 146 86 L146 172 Z"
+                    fill="rgba(129, 140, 248, 0.16)"
+                    stroke="rgba(196, 181, 253, 0.32)"
+                    strokeWidth={2}
+                />
+                <Circle cx={114} cy={88} r={14} fill="rgba(224, 231, 255, 0.65)" />
+                <Rect x={0} y={182} width={360} height={98} fill="rgba(15, 23, 42, 0.72)" />
+            </Svg>
+        </View>
+    );
+}
 
 function CompanionMotifIcon({ preset }: { preset: AppearancePreset }) {
     const stroke = preset.glowColor;
@@ -94,6 +236,8 @@ export function LivingSanctuaryCanvas({
     personaPreset,
     manifest = COMPANION_CABIN_MANIFEST,
     forceReducedMotion = false,
+    lowPowerMode = false,
+    externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
@@ -103,7 +247,7 @@ export function LivingSanctuaryCanvas({
     const [cueNotice, setCueNotice] = useState("");
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const reducedMotion = forceReducedMotion || systemReducedMotion;
+    const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
     const activeLighting: TimeOfDayLighting =
         lightingOverride ?? resolveTimeOfDay(new Date().getHours());
     const palette = manifest.lighting[activeLighting];
@@ -199,12 +343,17 @@ export function LivingSanctuaryCanvas({
         }, 2600);
     }
 
+    useEffect(() => {
+        if (!externalStateCue) return;
+        triggerState(externalStateCue.state, externalStateCue.copy);
+    }, [externalStateCue?.seq]);
+
     function toggleQuietTogether() {
         const next = !quietTogether;
         setQuietTogether(next);
         if (next) {
             setVisualState("rest");
-            setCueNotice("Quiet together by the fire — no need to type.");
+            setCueNotice(`Quiet together in ${manifest.title} — no need to type.`);
         } else {
             setVisualState("idle");
             setCueNotice("");
@@ -233,21 +382,26 @@ export function LivingSanctuaryCanvas({
     const stateLabel =
         visualState === "greet"
             ? "Waving hello"
-            : visualState === "rest"
-                ? "Quiet company"
-                : personaPreset
-                    ? `AI companion · ${personaPreset}`
-                    : "Your AI companion";
+            : visualState === "toss_pebble"
+                ? "Watching the ripples"
+                : visualState === "release_worry"
+                    ? "Releasing to warm embers"
+                    : visualState === "listen"
+                        ? "Tending the garden"
+                        : visualState === "rest"
+                            ? lowPowerMode
+                                ? "Quiet company · Low power"
+                                : "Quiet company"
+                            : personaPreset
+                                ? `AI companion · ${personaPreset}`
+                                : "Your AI companion";
+
+    const primaryHotspot = manifest.hotspots[0];
 
     return (
         <View style={styles.container}>
             <View style={styles.stage}>
-                <Image
-                    source={CABIN_PLATE}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                    style={styles.plateImage}
-                />
+                <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />
 
                 {/* Atmospheric time-of-day lighting tint */}
                 <LinearGradient
@@ -256,13 +410,14 @@ export function LivingSanctuaryCanvas({
                     style={StyleSheet.absoluteFill}
                 />
 
-                {/* Soft animated firelight glow over the stone fireplace */}
+                {/* Soft animated sanctuary glow */}
                 {manifest.anchors.hearthGlow && (
                     <Animated.View
                         pointerEvents="none"
                         style={[
                             styles.hearthGlow,
                             {
+                                backgroundColor: manifest.glowColor ?? "#F59E0B",
                                 left: `${Math.round(manifest.anchors.hearthGlow.x * 100 - 15)}%`,
                                 top: `${Math.round(manifest.anchors.hearthGlow.y * 100 - 18)}%`,
                                 opacity: reducedMotion ? 0.22 : hearthOpacity,
@@ -275,7 +430,7 @@ export function LivingSanctuaryCanvas({
                 <View style={styles.topHud}>
                     <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Cabin lighting: ${palette.label}. Tap to preview another time of day`}
+                        accessibilityLabel={`Sanctuary lighting: ${palette.label}. Tap to preview another time of day`}
                         onPress={cycleLighting}
                         style={styles.hudChip}
                     >
@@ -296,15 +451,17 @@ export function LivingSanctuaryCanvas({
                     </Pressable>
                 </View>
 
-                {/* Interactive hearth hotspot */}
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Warm hearth. Tap for a calm moment by the fire"
-                    onPress={() =>
-                        triggerState("rest", "The hearth crackles softly. Take a slow breath.")
-                    }
-                    style={[styles.hotspot, styles.hearthHotspot]}
-                />
+                {/* Interactive manifest hotspot */}
+                {primaryHotspot && (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${primaryHotspot.label}. ${primaryHotspot.accessibilityHint}`}
+                        onPress={() =>
+                            triggerState(primaryHotspot.triggersState, primaryHotspot.feedbackCopy)
+                        }
+                        style={[styles.hotspot, styles.hearthHotspot]}
+                    />
+                )}
 
                 {/* Stylized 2.5D Companion presence anchored by the armchair */}
                 <Animated.View
