@@ -279,6 +279,10 @@ export function JourneysHubScreen() {
     }
 
     const remainingTimerSec = Math.max(0, presetMinutes * 60 - elapsedSeconds);
+    const equippedItemIds = useMemo(
+        () => (hub?.boutique ?? []).filter((item) => item.owned && item.equipped).map((item) => item.id),
+        [hub?.boutique]
+    );
 
     return (
         <Screen title="Calm Journeys">
@@ -289,6 +293,7 @@ export function JourneysHubScreen() {
                 }
                 personaPreset={activeCompanion?.personaPreset ?? profile?.companion?.personaPreset}
                 manifest={manifest}
+                equippedItemIds={equippedItemIds}
                 lowPowerMode={lowPowerMode && timerRunning}
                 externalStateCue={cue}
             />
@@ -296,7 +301,7 @@ export function JourneysHubScreen() {
             {/* Sanctuary Destination Switcher */}
             <View style={cardStyle}>
                 <Text style={[styles.eyebrow, { color: theme.accentText }]}>
-                    LIVING 2.5D SANCTUARIES
+                    STYLIZED 3D SANCTUARIES
                 </Text>
                 <View style={styles.chipRow}>
                     {JOURNEY_DESTINATION_IDS.map((id) => {

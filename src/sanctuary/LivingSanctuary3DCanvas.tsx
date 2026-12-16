@@ -17,6 +17,12 @@ import type {
     TimeOfDayLighting,
 } from "./sceneManifest";
 import { CompanionCabin3D } from "./scenes/CompanionCabin3D";
+import {
+    ReflectionLake3D,
+    RestingRoom3D,
+    SerenityGarden3D,
+    WorryFire3D,
+} from "./scenes/JourneySanctuaries3D";
 import type { AppearancePreset } from "../../convex/lib/companionCatalog";
 
 type ErrorBoundaryProps = {
@@ -100,6 +106,7 @@ export type LivingSanctuary3DCanvasProps = {
     lighting: TimeOfDayLighting;
     visualState: CompanionVisualState;
     preset: AppearancePreset;
+    equippedItemIds?: readonly string[];
     targetFps: 30 | 60;
     particleScale: 0 | 0.5 | 1;
     onHotspotTap: (hotspotId: string) => void;
@@ -107,11 +114,37 @@ export type LivingSanctuary3DCanvasProps = {
     onRenderError: () => void;
 };
 
+function Sanctuary3DSceneSwitch(props: {
+    manifest: SceneManifest;
+    lighting: TimeOfDayLighting;
+    visualState: CompanionVisualState;
+    preset: AppearancePreset;
+    equippedItemIds?: readonly string[];
+    targetFps: 30 | 60;
+    particleScale: 0 | 0.5 | 1;
+    onHotspotTap: (hotspotId: string) => void;
+}) {
+    switch (props.manifest.sceneId) {
+        case "reflection_lake":
+            return <ReflectionLake3D {...props} />;
+        case "worry_fire":
+            return <WorryFire3D {...props} />;
+        case "serenity_garden":
+            return <SerenityGarden3D {...props} />;
+        case "resting_room":
+            return <RestingRoom3D {...props} />;
+        case "companion_cabin":
+        default:
+            return <CompanionCabin3D {...props} />;
+    }
+}
+
 export function LivingSanctuary3DCanvas({
     manifest,
     lighting,
     visualState,
     preset,
+    equippedItemIds = [],
     targetFps,
     particleScale,
     onHotspotTap,
@@ -164,11 +197,12 @@ export function LivingSanctuary3DCanvas({
                     }}
                 >
                     <SanctuaryCameraRigController manifest={manifest} targetFps={targetFps} />
-                    <CompanionCabin3D
+                    <Sanctuary3DSceneSwitch
                         manifest={manifest}
                         lighting={lighting}
                         visualState={visualState}
                         preset={preset}
+                        equippedItemIds={equippedItemIds}
                         targetFps={targetFps}
                         particleScale={particleScale}
                         onHotspotTap={onHotspotTap}

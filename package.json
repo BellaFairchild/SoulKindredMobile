@@ -7,6 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "check:3d-assets": "node scripts/validate-3d-assets.mjs && node --test tests/assets-3d-validator.test.mjs",
     "test:safety": "node --experimental-strip-types --test tests/safety.test.mjs",
     "test:beta": "vitest run"
   },
