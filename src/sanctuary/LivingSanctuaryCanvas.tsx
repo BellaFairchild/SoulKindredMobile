@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     AccessibilityInfo,
     Animated,
     Easing,
     Image,
+    PanResponder,
     Pressable,
     StyleSheet,
     Text,
@@ -20,6 +21,7 @@ import {
     type SceneManifest,
     type TimeOfDayLighting,
 } from "@/sanctuary/sceneManifest";
+import { Sanctuary3DViewport } from "@/sanctuary/Sanctuary3DViewport";
 import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/companionCatalog";
 
 const CABIN_PLATE = require("../../assets/images/cabin_final.png");
@@ -31,12 +33,33 @@ type Props = {
     manifest?: SceneManifest;
     forceReducedMotion?: boolean;
     lowPowerMode?: boolean;
+    equippedItemIds?: readonly string[];
     externalStateCue?: {
         state: CompanionVisualState;
         copy: string;
         seq: number;
     } | null;
 };
+
+class Sanctuary3DErrorBoundary extends React.Component<
+    { onError: () => void; children: React.ReactNode },
+    { hasError: boolean }
+> {
+    constructor(props: { onError: () => void; children: React.ReactNode }) {
+        super(props);
+        this.state = { hasError: false };
+    }
+    static getDerivedStateFromError() {
+        return { hasError: true };
+    }
+    componentDidCatch() {
+        this.props.onError();
+    }
+    render() {
+        if (this.state.hasError) return null;
+        return this.props.children;
+    }
+}
 
 const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
 
@@ -237,6 +260,7 @@ export function LivingSanctuaryCanvas({
     manifest = COMPANION_CABIN_MANIFEST,
     forceReducedMotion = false,
     lowPowerMode = false,
+    equippedItemIds,
     externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
@@ -245,16 +269,51 @@ export function LivingSanctuaryCanvas({
     const [visualState, setVisualState] = useState<CompanionVisualState>("idle");
     const [quietTogether, setQuietTogether] = useState(false);
     const [cueNotice, setCueNotice] = useState("");
+    const [webglFailed, setWebglFailed] = useState(false);
+    const [prefer2D, setPrefer2D] = useState(false);
+    const [yawOffset, setYawOffset] = useState(0);
+    const [burstSeq, setBurstSeq] = useState(0);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const dragBaseYawRef = useRef(0);
 
     const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
+    const showLive3D =
+        manifest.rendererType === "spatial-3d" &&
+        !reducedMotion &&
+        !webglFailed &&
+        !prefer2D;
+
     const activeLighting: TimeOfDayLighting =
         lightingOverride ?? resolveTimeOfDay(new Date().getHours());
     const palette = manifest.lighting[activeLighting];
+    const maxYaw = manifest.cameraRig?.maxYawRadians ?? 0.38;
 
     const hearthAnim = useRef(new Animated.Value(0)).current;
     const breathAnim = useRef(new Animated.Value(0)).current;
     const waveAnim = useRef(new Animated.Value(0)).current;
+
+    const handle3DFallback = useCallback(() => {
+        setWebglFailed(true);
+    }, []);
+
+    const panResponder = useMemo(
+        () =>
+            PanResponder.create({
+                onMoveShouldSetPanResponder: (_, g) =>
+                    showLive3D && Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+                onPanResponderGrant: () => {
+                    dragBaseYawRef.current = yawOffset;
+                },
+                onPanResponderMove: (_, g) => {
+                    const next = Math.max(
+                        -maxYaw,
+                        Math.min(maxYaw, dragBaseYawRef.current + g.dx * 0.004)
+                    );
+                    setYawOffset(next);
+                },
+            }),
+        [showLive3D, yawOffset, maxYaw]
+    );
 
     useEffect(() => {
         let mounted = true;
@@ -274,7 +333,7 @@ export function LivingSanctuaryCanvas({
     }, []);
 
     useEffect(() => {
-        if (reducedMotion) {
+        if (reducedMotion || showLive3D) {
             hearthAnim.stopAnimation();
             breathAnim.stopAnimation();
             hearthAnim.setValue(0.35);
@@ -321,15 +380,16 @@ export function LivingSanctuaryCanvas({
             hearthLoop.stop();
             breathLoop.stop();
         };
-    }, [reducedMotion, hearthAnim, breathAnim]);
+    }, [reducedMotion, showLive3D, hearthAnim, breathAnim]);
 
     function triggerState(nextState: CompanionVisualState, copy: string) {
         if (!isAllowedSceneState(manifest, nextState)) return;
         if (timerRef.current) clearTimeout(timerRef.current);
         setVisualState(nextState);
         setCueNotice(copy);
+        setBurstSeq((n) => n + 1);
 
-        if (!reducedMotion && nextState === "greet") {
+        if (!reducedMotion && !showLive3D && nextState === "greet") {
             Animated.sequence([
                 Animated.timing(waveAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
                 Animated.timing(waveAnim, { toValue: -1, duration: 220, useNativeDriver: true }),
@@ -400,33 +460,49 @@ export function LivingSanctuaryCanvas({
 
     return (
         <View style={styles.container}>
-            <View style={styles.stage}>
-                <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />
-
-                {/* Atmospheric time-of-day lighting tint */}
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={[palette.topTint, palette.bottomTint]}
-                    style={StyleSheet.absoluteFill}
-                />
-
-                {/* Soft animated sanctuary glow */}
-                {manifest.anchors.hearthGlow && (
-                    <Animated.View
-                        pointerEvents="none"
-                        style={[
-                            styles.hearthGlow,
-                            {
-                                backgroundColor: manifest.glowColor ?? "#F59E0B",
-                                left: `${Math.round(manifest.anchors.hearthGlow.x * 100 - 15)}%`,
-                                top: `${Math.round(manifest.anchors.hearthGlow.y * 100 - 18)}%`,
-                                opacity: reducedMotion ? 0.22 : hearthOpacity,
-                            },
-                        ]}
-                    />
+            <View style={styles.stage} {...panResponder.panHandlers}>
+                {/* Primary Stylized Real-Time 3D Renderer with Automatic 2D Static Fallback */}
+                {showLive3D ? (
+                    <Sanctuary3DErrorBoundary onError={handle3DFallback}>
+                        <Sanctuary3DViewport
+                            manifest={manifest}
+                            preset={preset}
+                            lighting={activeLighting}
+                            visualState={visualState}
+                            yawOffset={yawOffset}
+                            reducedMotion={reducedMotion}
+                            lowPowerMode={lowPowerMode}
+                            equippedItemIds={equippedItemIds}
+                            burstSeq={burstSeq}
+                            onFallbackRequired={handle3DFallback}
+                        />
+                    </Sanctuary3DErrorBoundary>
+                ) : (
+                    <>
+                        <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />
+                        <LinearGradient
+                            pointerEvents="none"
+                            colors={[palette.topTint, palette.bottomTint]}
+                            style={StyleSheet.absoluteFill}
+                        />
+                        {manifest.anchors.hearthGlow && (
+                            <Animated.View
+                                pointerEvents="none"
+                                style={[
+                                    styles.hearthGlow,
+                                    {
+                                        backgroundColor: manifest.glowColor ?? "#F59E0B",
+                                        left: `${Math.round(manifest.anchors.hearthGlow.x * 100 - 15)}%`,
+                                        top: `${Math.round(manifest.anchors.hearthGlow.y * 100 - 18)}%`,
+                                        opacity: reducedMotion ? 0.22 : hearthOpacity,
+                                    },
+                                ]}
+                            />
+                        )}
+                    </>
                 )}
 
-                {/* Top sanctuary controls: Lighting & Quiet Together */}
+                {/* Top sanctuary controls: Lighting, 3D/2D Toggle & Quiet Together */}
                 <View style={styles.topHud}>
                     <Pressable
                         accessibilityRole="button"
@@ -438,17 +514,37 @@ export function LivingSanctuaryCanvas({
                             {manifest.title} · {palette.label}
                         </Text>
                     </Pressable>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: quietTogether }}
-                        accessibilityLabel={quietTogether ? "Leave Quiet Together mode" : "Start Quiet Together mode"}
-                        onPress={toggleQuietTogether}
-                        style={[styles.hudChip, quietTogether && styles.hudChipActive]}
-                    >
-                        <Text style={styles.hudChipText}>
-                            {quietTogether ? "Quiet Together ✓" : "Quiet Together"}
-                        </Text>
-                    </Pressable>
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                        {!reducedMotion && !webglFailed && manifest.rendererType === "spatial-3d" && (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                    prefer2D
+                                        ? "Switch sanctuary to live 3D view"
+                                        : "Switch sanctuary to calm static 2D view"
+                                }
+                                onPress={() => setPrefer2D((v) => !v)}
+                                style={styles.hudChip}
+                            >
+                                <Text style={styles.hudChipText}>
+                                    {prefer2D ? "2D Static" : "3D · Drag"}
+                                </Text>
+                            </Pressable>
+                        )}
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: quietTogether }}
+                            accessibilityLabel={
+                                quietTogether ? "Leave Quiet Together mode" : "Start Quiet Together mode"
+                            }
+                            onPress={toggleQuietTogether}
+                            style={[styles.hudChip, quietTogether && styles.hudChipActive]}
+                        >
+                            <Text style={styles.hudChipText}>
+                                {quietTogether ? "Quiet Together ✓" : "Quiet Together"}
+                            </Text>
+                        </Pressable>
+                    </View>
                 </View>
 
                 {/* Interactive manifest hotspot */}
@@ -463,14 +559,14 @@ export function LivingSanctuaryCanvas({
                     />
                 )}
 
-                {/* Stylized 2.5D Companion presence anchored by the armchair */}
+                {/* Interactive Companion wave target (2D badge in fallback, clean tap target in 3D) */}
                 <Animated.View
                     style={[
                         styles.companionAnchor,
                         {
                             transform: [
-                                { translateY: reducedMotion ? 0 : companionTranslateY },
-                                { rotate: reducedMotion ? "0deg" : waveRotate },
+                                { translateY: reducedMotion || showLive3D ? 0 : companionTranslateY },
+                                { rotate: reducedMotion || showLive3D ? "0deg" : waveRotate },
                             ],
                         },
                     ]}
@@ -479,19 +575,27 @@ export function LivingSanctuaryCanvas({
                         accessibilityRole="button"
                         accessibilityLabel={`Wave hello to ${companionName}`}
                         onPress={() =>
-                            triggerState("greet", `${companionName} waves warmly from the armchair.`)
+                            triggerState("greet", `${companionName} waves warmly from the sanctuary.`)
                         }
                         style={[
                             styles.companionBadge,
-                            {
-                                backgroundColor: preset.badgeBg,
-                                borderColor: preset.accentColor,
-                            },
+                            showLive3D
+                                ? {
+                                      backgroundColor: "rgba(13, 19, 43, 0.56)",
+                                      borderColor: preset.accentColor,
+                                      minWidth: 74,
+                                      minHeight: 44,
+                                      paddingVertical: 6,
+                                  }
+                                : {
+                                      backgroundColor: preset.badgeBg,
+                                      borderColor: preset.accentColor,
+                                  },
                         ]}
                     >
-                        <CompanionMotifIcon preset={preset} />
+                        {!showLive3D && <CompanionMotifIcon preset={preset} />}
                         <Text style={[styles.badgeLabel, { color: preset.glowColor }]} numberOfLines={1}>
-                            {preset.label}
+                            {showLive3D ? "✦ Wave" : preset.label}
                         </Text>
                     </Pressable>
                 </Animated.View>
@@ -503,11 +607,17 @@ export function LivingSanctuaryCanvas({
                             <Text style={styles.companionTitle}>{companionName} is here</Text>
                             <Text style={styles.companionSub}>{stateLabel}</Text>
                         </View>
-                        {reducedMotion && (
-                            <View style={styles.staticPill}>
-                                <Text style={styles.staticPillText}>Calm static</Text>
-                            </View>
-                        )}
+                        <View style={styles.staticPill}>
+                            <Text style={styles.staticPillText}>
+                                {showLive3D
+                                    ? "Live 3D"
+                                    : reducedMotion
+                                      ? "Calm static"
+                                      : webglFailed
+                                        ? "2D fallback"
+                                        : "2D view"}
+                            </Text>
+                        </View>
                     </View>
                     {!!cueNotice && (
                         <Text accessibilityLiveRegion="polite" style={styles.cueText}>
