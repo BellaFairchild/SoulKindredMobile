@@ -50,8 +50,8 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 ## 4. Visual Direction
 
-- **2.5D stylized living art first**: For V2–V2.5, build painterly layered 2.5D scenes (parallax/shaders/Lottie/Rive, 60 FPS target on midrange Android) with an explicit static fallback for reduced motion and low-power devices.
-- **Renderer abstraction**: Drive every scene, ritual hotspot, ambient audio stem, and companion state through a versioned `SceneManifest` contract so Creator World Packs (Horizon 3) and any future 3D/spatial renderer (Horizon 4) plug into the same backend without rewrites.
+- **Stylized 3D environments first**: For V2–V2.5+, build cozy, stylized, lightweight 3D environments (compressed glTF/GLB scenes with baked/stylized lighting, Draco/KTX2 compression, strict mobile memory/bundle budgets, and smooth FPS targets on midrange Android) with an explicit static 2D fallback for reduced motion, low-power, or unsupported WebGL devices. Do **not** import or extend the quarantined legacy 50 MB prototype in `src/components/livingWorld/*` or `assets/models/CabinScene.glb`.
+- **Renderer abstraction**: Drive every 3D scene, camera preset, ritual hotspot, ambient audio stem, and companion state through a versioned `SceneManifest` contract so first-party sanctuaries, Creator World Packs (Horizon 3), and future AR/XR spatial extensions (Horizon 4) plug into the same backend without rewrites.
 
 ## 5. Agent Workflow & Verification
 
