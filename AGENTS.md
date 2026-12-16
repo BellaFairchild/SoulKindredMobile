@@ -13,21 +13,21 @@
 
 ## 2. Repository Map: Active Code vs. Legacy Quarantine
 
-SoulKindred has a stabilized beta surface alongside older prototype files. **Always work in the active paths below and do not edit or import from quarantined legacy files into new features.**
+SoulKindred has a stabilized beta surface. **Always work in the active paths below and never reintroduce pruned legacy prototypes (Ready Player Me, unoptimized 50 MB GLBs, or client-side AI/voice/payment stubs).**
 
 ### Active Source of Truth
 - **Routing & Beta Screens**:
   - `app/_layout.tsx`, `app/index.tsx`, `app/(auth)/*`, `app/Onboarding/companion-setup.tsx`
   - `app/(drawer)/_layout.tsx`, `app/(drawer)/(tabs)/*` (`index.tsx`, `journal.tsx`, `chat.tsx`, `wellness.tsx`)
-  - `app/(drawer)/profile.tsx`, `companion.tsx`, `mood.tsx`, `insights.tsx`, `settings.tsx`, `support.tsx`, `app/get-help.tsx`, `app/tools.tsx`, `app/legal/*`
-- **Active UI & State**: `src/components/beta/*`, `src/components/chat/ChatScreen.tsx`, `src/components/chat/ChatBubble.tsx`, `src/components/help/GetHelpScreen.tsx`, `src/components/nav/SoulDrawerContent.tsx`, `src/components/tools/NotchedTabBar.tsx`, `src/context/AppTheme.tsx`, `src/context/AuthContext.tsx`, `src/constants/features.ts`, `src/constants/age.ts`, `src/hooks/useChat.ts`
-- **Trusted Backend (Convex)**: `convex/schema.ts`, `convex/lib/auth.ts`, `convex/lib/safety.ts`, `convex/users.ts`, `convex/conversations.ts`, `convex/messages.ts`, `convex/chat.ts`, `convex/memories.ts`, `convex/reflections.ts`, `convex/rateLimit.ts`, `convex/account.ts`
-- **Tests & Checklists**: `tests/safety.test.mjs`, `tests/beta.convex.test.js`, [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md), [docs/BETA-FIX-VERIFICATION.md](docs/BETA-FIX-VERIFICATION.md), [docs/ANDROID-BETA-TEST-CHECKLIST.md](docs/ANDROID-BETA-TEST-CHECKLIST.md)
+  - `app/(drawer)/profile.tsx`, `companion.tsx`, `mood.tsx`, `insights.tsx`, `memories.tsx`, `journeys.tsx`, `voice.tsx`, `plan.tsx`, `settings.tsx`, `support.tsx`, `app/get-help.tsx`, `app/tools.tsx`, `app/legal/*`
+- **Active UI & State**: `src/components/beta/*`, `src/sanctuary/*`, `src/components/journeys/*`, `src/components/voice/*`, `src/components/billing/*`, `src/components/chat/ChatScreen.tsx`, `src/components/chat/ChatBubble.tsx`, `src/components/help/GetHelpScreen.tsx`, `src/components/nav/SoulDrawerContent.tsx`, `src/components/tools/NotchedTabBar.tsx`, `src/context/AppTheme.tsx`, `src/context/AuthContext.tsx`, `src/constants/features.ts`, `src/constants/age.ts`, `src/hooks/useChat.ts`
+- **Trusted Backend (Convex)**: `convex/schema.ts`, `convex/lib/*`, `convex/users.ts`, `convex/conversations.ts`, `convex/messages.ts`, `convex/chat.ts`, `convex/memories.ts`, `convex/companions.ts`, `convex/progress.ts`, `convex/journeys.ts`, `convex/voice.ts`, `convex/billing.ts`, `convex/reflections.ts`, `convex/rateLimit.ts`, `convex/account.ts`, `convex/http.ts`
+- **Tests & Checklists**: `tests/safety.test.mjs`, `tests/*.convex.test.js`, [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md), [docs/BETA-FIX-VERIFICATION.md](docs/BETA-FIX-VERIFICATION.md), [docs/ANDROID-BETA-TEST-CHECKLIST.md](docs/ANDROID-BETA-TEST-CHECKLIST.md)
 
-### Legacy Prototype Quarantine (Do Not Extend or Import)
-The following older prototypes remain in the repo until approved for pruning in a dedicated cleanup PR:
-- `src/components/livingWorld/*` (`CabinScene.tsx`, `FriendModel.tsx`, `LivingWorldCanvas.tsx`, etc.) and `assets/models/CabinScene.glb` (50 MB)
-- `src/components/FriendChat/*`, `src/components/onboarding/OnboardingWizard.tsx`, `src/components/tools/LegacyBurnScreen.tsx`
+### Pruned Legacy Prototypes (Removed in M01 — Do Not Reintroduce)
+The following obsolete prototypes were pruned in the dedicated cleanup PR:
+- `src/components/livingWorld/*` (`CabinScene.tsx`, `FriendModel.tsx`, `LivingWorldCanvas.tsx`, etc.) and `assets/models/*` (including the 50 MB `CabinScene.glb`)
+- `src/components/FriendChat/*`, `src/components/onboarding/*`, `src/components/tools/LegacyBurnScreen.tsx`, `app/avatar/outfit.tsx`, `app/settings/environment.tsx`, `src/components/nav/SoulKindredTabBar.tsx`, legacy `.jsx` prototypes
 - `src/utils/rpm.ts`, `src/utils/rpm2d.ts`, `src/services/cache/rpmIconCache.ts`, `src/utils/paymentService.js`, `src/utils/voiceService.ts`
 - `src/services/ai/*`, `src/services/audio/*`, `src/context/ThemeContext.jsx`, `src/styles/glowEffects.js`, `src/state/useSoulKindred.ts` (Ready Player Me state)
 
@@ -51,7 +51,7 @@ The following older prototypes remain in the repo until approved for pruning in 
 ## 4. Visual Direction
 
 - **Stylized real-time 3D first**: Build stylized, cozy real-time 3D sanctuaries and rigged companions (`three` / React Three Fiber + `expo-gl` on mobile WebGL, with native renderer options behind the same contract) targeting **60 FPS on midrange Android** (30 FPS battery-saver cap in Quiet Together co-presence).
-- **Strict mobile 3D asset budgets**: Never bundle raw multi-tens-of-MB prototypes (keep the legacy 50 MB `assets/models/CabinScene.glb` quarantined). Ship compressed glTF/GLB assets (Draco/Meshopt geometry + KTX2/WebP textures) within **≤ 8 MB per sanctuary**, **≤ 4 MB per companion rig**, **≤ 50k visible triangles**, and **≤ 60 draw calls**; load non-default worlds via cached versioned asset bundles.
+- **Strict mobile 3D asset budgets**: Never bundle raw multi-tens-of-MB prototypes (the legacy 50 MB `assets/models/CabinScene.glb` was pruned in M01). Ship compressed glTF/GLB assets (Draco/Meshopt geometry + KTX2/WebP textures) within **≤ 8 MB per sanctuary**, **≤ 4 MB per companion rig**, **≤ 50k visible triangles**, and **≤ 60 draw calls**; load non-default worlds via cached versioned asset bundles.
 - **Renderer abstraction & mandatory fallback**: Drive every 3D scene, camera rig, lighting preset, ritual hotspot, ambient audio stem, and companion animation state through the versioned `SceneManifest` contract (`rendererType: "spatial-3d"` primary, with mandatory static 2D fallback for reduced motion, low-power mode, WebGL context loss, or low-tier devices). Chat and `Get Help` must never depend on live 3D to load.
 
 ## 5. Agent Workflow & Verification

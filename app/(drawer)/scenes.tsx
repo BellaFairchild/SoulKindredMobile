@@ -14,7 +14,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "expo-router";
 import { useTheme } from '@/context/AppTheme';
-import { useSoulKindred } from "@/state/useSoulKindred";
+import { useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
 import { QuantumHeader } from "@/components/nav/QuantumHeader";
 import { GlowCard } from "@/components/tools/GlowCard";
 import LottieView from "lottie-react-native";
@@ -42,7 +43,8 @@ const HERO_SCENES = [
 
 export default function ScenesScreen() {
   const { theme } = useTheme() as any;
-  const { displayName, userPhotoUrl } = useSoulKindred();
+  const profile = useQuery(api.users.getUser);
+  const displayName = profile?.name?.trim() || "Friend";
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const isLight = theme.mode === "light";
@@ -56,7 +58,7 @@ export default function ScenesScreen() {
         left={
           <View style={styles.headerLeft}>
             <Image
-              source={{ uri: userPhotoUrl || "https://api.dicebear.com/7.x/avataaars/svg?seed=John" }}
+              source={{ uri: "https://api.dicebear.com/7.x/avataaars/svg?seed=John" }}
               style={styles.headerAvatar}
             />
           </View>
