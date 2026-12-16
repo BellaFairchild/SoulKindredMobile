@@ -6,66 +6,24 @@ import { Slot, useNavigationContainerRef } from 'expo-router';
 import { View, Text } from 'react-native';
 import { isRunningInExpoGo } from 'expo';
 import * as Sentry from '@sentry/react-native';
+import { buildPrivacySafeSentryOptions } from '../src/lib/sentryPrivacy';
 
 // Sentry Configuration
 const navigationIntegration = Sentry.reactNavigationIntegration({
     enableTimeToInitialDisplay: !isRunningInExpoGo(),
 });
 
-// Privacy rules for crash reports:
-// - No session replay (it records what is on the screen).
-// - No default personal data (sendDefaultPii stays false).
-// - Strip anything that could hold what the user typed or who they are.
-// - Only a small slice of normal activity is sampled.
-const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN;
-
-const scrubEvent = (event: any) => {
-    // Never keep who the user is or what was sent.
-    delete event.user;
-    if (event.request) {
-        delete event.request.data;
-        delete event.request.cookies;
-        delete event.request.headers;
-        delete event.request.query_string;
-    }
-    // Error text can echo what the user typed, so keep only the type of error.
-    if (event.exception?.values) {
-        for (const ex of event.exception.values) {
-            if (ex.value) ex.value = '[removed]';
-        }
-    }
-    if (event.message) event.message = '[removed]';
-    if (event.extra) delete event.extra;
-    if (event.contexts?.device) {
-        delete event.contexts.device.name;
-    }
-    return event;
-};
-
-Sentry.init({
-    // No address set means Sentry stays off. It is set per build with EXPO_PUBLIC_SENTRY_DSN.
-    dsn: SENTRY_DSN,
-    enabled: !!SENTRY_DSN && !__DEV__,
-    debug: false,
-    sendDefaultPii: false,
-    tracesSampleRate: 0.05,
-    attachScreenshot: false,
-    attachViewHierarchy: false,
-    // Replay stays off: no replay integration and zero sample rates.
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 0,
-    integrations: [
-        navigationIntegration,
-    ],
-    beforeSend: scrubEvent,
-    beforeSendTransaction: (event: any) => {
-        delete event.user;
-        return event;
-    },
-    // Breadcrumbs (console lines, taps, web requests) can hold personal text, so drop them.
-    beforeBreadcrumb: () => null,
-    enableNativeFramesTracking: !isRunningInExpoGo(),
-});
+// Privacy rules for crash reports live in src/lib/sentryPrivacy.ts (M04):
+// zero PII, zero session replay, zero screenshots/view hierarchy, zero breadcrumbs,
+// and stripped exception/request payloads.
+Sentry.init(
+    buildPrivacySafeSentryOptions({
+        dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+        isDev: __DEV__,
+        isExpoGo: isRunningInExpoGo(),
+        integrations: [navigationIntegration],
+    })
+);
 
 // Prevent auto-hiding
 SplashScreen.preventAutoHideAsync().catch(() => { });

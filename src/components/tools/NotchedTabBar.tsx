@@ -80,7 +80,12 @@ function SpeedDialFab({ actions, open, onClose, lift = 34 }: SpeedDialFabProps) 
           },
         ]}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close quick wellness tools"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
       </Animated.View>
 
       <View pointerEvents="box-none" style={[styles.container, { bottom }]}>
@@ -102,12 +107,17 @@ function SpeedDialFab({ actions, open, onClose, lift = 34 }: SpeedDialFabProps) 
               ]}
             >
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={a.label}
                 onPress={() => closeAndRun(a.onPress)}
                 style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed, { backgroundColor: theme.neutral }]}
               >
                 <Ionicons name={a.icon} size={22} color={theme.neutralDark} />
               </Pressable>
-              <Text style={[styles.actionLabel, { color: isLight ? "#0B1020" : "rgba(255,255,255,0.9)", fontFamily: theme.typography.button }]}>
+              <Text
+                maxFontSizeMultiplier={1.35}
+                style={[styles.actionLabel, { color: isLight ? "#0B1020" : "rgba(255,255,255,0.9)", fontFamily: theme.typography.button }]}
+              >
                 {a.label}
               </Text>
             </Animated.View>
@@ -246,7 +256,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
               <React.Fragment key={t.key}>
                 <Pressable accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: activeRouteName === t.key }} onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
-                  <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
                 {/* Visual Separator */}
                 {idx === 0 && <View style={[styles.separator, { backgroundColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)' }]} />}
@@ -261,7 +271,7 @@ export default function NotchedTabBar({ state, navigation, descriptors }: Bottom
               <React.Fragment key={t.key}>
                 <Pressable accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: activeRouteName === t.key }} onPress={() => goTo(t.key)} style={styles.tabBtn}>
                   <Ionicons name={t.icon as any} size={22} color={activeRouteName === t.key ? colors.activeIcon : colors.inactiveIcon} />
-                  <Text numberOfLines={1} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.35} style={[styles.label, { color: activeRouteName === t.key ? colors.activeLabel : colors.inactiveLabel, fontFamily: labelFont }]}>{t.label}</Text>
                 </Pressable>
                 {/* Visual Separator */}
                 {idx === 0 && <View style={[styles.separator, { backgroundColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)' }]} />}
