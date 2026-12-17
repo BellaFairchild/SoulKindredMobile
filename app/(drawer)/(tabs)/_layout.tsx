@@ -22,7 +22,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: "Home" }} />
       <Tabs.Screen name="journal" options={{ title: "Journal" }} />
       <Tabs.Screen name="chat" options={{ title: "Chat" }} />
-      <Tabs.Screen name="insights" options={{ title: "Insights" }} />
+      <Tabs.Screen name="insights" options={{ title: "Wellness" }} />
     </Tabs>
   );
 }

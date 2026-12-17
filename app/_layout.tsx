@@ -3,7 +3,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { Slot, useNavigationContainerRef } from 'expo-router';
-import { View, Text } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import { isRunningInExpoGo } from 'expo';
 import * as Sentry from '@sentry/react-native';
 
@@ -102,6 +102,17 @@ function RootLayout() {
         Georgia: Lora_400Regular,
         Angkor: Angkor_400Regular,
     });
+
+    useEffect(() => {
+        if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+        const id = 'soulkindred-figma-fonts';
+        if (document.getElementById(id)) return;
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,WONK,wght@9..144,0,1,400..600&family=Manrope:wght@400;500;600;700;800&display=swap';
+        document.head.appendChild(link);
+    }, []);
 
     useEffect(() => {
         if (fontsLoaded || fontError) {

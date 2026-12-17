@@ -1,6 +1,10 @@
-import React from "react";
-import { View, Text, StyleSheet, Image, Pressable } from "react-native";
-import { useTheme } from '@/context/AppTheme';
+import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { HOME_IMAGES } from '@/components/home/SanctuaryAssets';
+import { SANCTUARY_FONTS, SANCTUARY_TOKENS } from '@/components/home/LuminousSurface';
 
 type Props = {
   message: string;
@@ -10,46 +14,41 @@ type Props = {
   onGetHelp?: () => void;
 };
 
-export default function ChatBubble({ message, isUser = false, avatar, safety = false, onGetHelp }: Props) {
-  const { theme } = useTheme() as any;
-  const isLight = theme.mode === "light";
-
-  const alignment = isUser ? "flex-end" : "flex-start";
-
-  // Specific colors and styles from mockup
-  const userBg = theme.mode === 'light' ? "#5EDDFF" : theme.primary;
-  const aiBg = "#7C3AED"; // Mockup purple, a little deeper so white text is easy to read
-
-  const textColor = isUser ? "#0F172A" : "#FFFFFF";
-
+export default function ChatBubble({
+  message,
+  isUser = false,
+  avatar,
+  safety = false,
+  onGetHelp,
+}: Props) {
   return (
-    <View style={[styles.row, { justifyContent: alignment, paddingLeft: !isUser && avatar ? 0 : 12 }]}>
-      {!isUser && avatar && (
+    <View style={[styles.row, { justifyContent: isUser ? 'flex-end' : 'flex-start' }]}>
+      {!isUser && (
         <View style={styles.avatarContainer}>
-          <Image source={{ uri: avatar }} style={styles.avatar} />
+          <ExpoImage
+            source={avatar ? { uri: avatar } : HOME_IMAGES.companionAvatar}
+            style={styles.avatar}
+            contentFit="cover"
+          />
         </View>
       )}
 
-      <View style={[styles.column, { marginLeft: !isUser && avatar ? 10 : 0 }]}>
-        <View style={[
-          styles.bubble,
-          {
-            backgroundColor: isUser ? userBg : aiBg,
-            maxWidth: "100%",
-          }
-        ]}>
-          <Text style={[
-            styles.text,
-            {
-              color: textColor,
-              fontFamily: isUser ? theme.typography.main : undefined,
-              fontSize: 18,
-              lineHeight: 26
-            }
-          ]}>
-            {message}
-          </Text>
-        </View>
+      <View style={[styles.column, !isUser && { marginLeft: 10 }]}>
+        {isUser ? (
+          <LinearGradient
+            colors={['#0B8DB5', '#2B6EF5', '#7C3AED']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.bubble, styles.userBubble]}
+          >
+            <Text style={styles.userText}>{message}</Text>
+          </LinearGradient>
+        ) : (
+          <View style={[styles.bubble, styles.aiBubble, safety && styles.safetyBubble]}>
+            <Text style={styles.aiText}>{message}</Text>
+          </View>
+        )}
+
         {safety && !isUser && onGetHelp ? (
           <Pressable
             onPress={onGetHelp}
@@ -67,46 +66,71 @@ export default function ChatBubble({ message, isUser = false, avatar, safety = f
 
 const styles = StyleSheet.create({
   row: {
-    width: "100%",
+    width: '100%',
     marginBottom: 16,
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
   avatarContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: 'rgba(103, 243, 255, 0.55)',
     overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: 'rgba(16, 35, 70, 0.85)',
   },
   avatar: {
     width: '100%',
     height: '100%',
   },
   column: {
-    maxWidth: "80%",
+    maxWidth: '80%',
     flexShrink: 1,
   },
   bubble: {
     borderRadius: 20,
     paddingHorizontal: 18,
     paddingVertical: 14,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
   },
-  text: {
+  userBubble: {
+    borderBottomRightRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(138, 246, 255, 0.65)',
+  },
+  aiBubble: {
+    borderBottomLeftRadius: 6,
+    backgroundColor: 'rgba(14, 28, 58, 0.90)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 235, 255, 0.36)',
+  },
+  safetyBubble: {
+    borderColor: 'rgba(94, 234, 212, 0.75)',
+    backgroundColor: 'rgba(10, 38, 46, 0.92)',
+  },
+  userText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '600',
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#FFFFFF',
+  },
+  aiText: {
+    fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '500',
+    fontSize: 16,
+    lineHeight: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
   },
   helpBtn: {
-    minHeight: 56,
-    marginTop: 8,
-    borderRadius: 16,
-    backgroundColor: "#0F766E",
-    alignItems: "center",
-    justifyContent: "center",
+    minHeight: 52,
+    marginTop: 10,
+    borderRadius: 14,
+    backgroundColor: '#0F766E',
+    borderWidth: 1,
+    borderColor: '#5EEAD4',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
@@ -114,10 +138,11 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   helpBtnLabel: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: "800",
-    textAlign: "center",
+    fontFamily: SANCTUARY_FONTS.sans,
+    color: '#FFFFFF',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '800',
+    textAlign: 'center',
   },
 });

@@ -1,0 +1,19 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="82.1333" height="47.3" viewBox="0 0 82.1333 47.3" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="StardustArc" filter="url(#filter0_f_0_13)">
+<path d="M6.23333 6.23333C6.23333 15.4717 9.90326 24.3317 16.4358 30.8642C22.9683 37.3967 31.8283 41.0667 41.0667 41.0667C50.305 41.0667 59.165 37.3967 65.6976 30.8642C72.2301 24.3317 75.9 15.4717 75.9 6.23333" stroke-width="2.93333" stroke-linecap="round" stroke="url(#paint0_linear_0_13)"/>
+</g>
+<defs>
+<filter id="filter0_f_0_13" x="0" y="0" width="82.1333" height="47.3" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="2.38333" result="effect1_foregroundBlur_0_13"/>
+</filter>
+<linearGradient id="paint0_linear_0_13" x1="6.23333" y1="6.23333" x2="75.9" y2="6.23333" gradientUnits="userSpaceOnUse">
+<stop stop-color="#60A5FA" stop-opacity="0"/>
+<stop offset="0.22" stop-color="#C084FC" stop-opacity="0.92"/>
+<stop offset="0.5" stop-color="#FF7CE5"/>
+<stop offset="0.78" stop-color="#C084FC" stop-opacity="0.92"/>
+<stop offset="1" stop-color="#60A5FA" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

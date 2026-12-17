@@ -1,460 +1,629 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, Pressable, Image } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  useWindowDimensions,
+} from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useNavigation } from 'expo-router';
-import { DrawerNavigationProp } from '@react-navigation/drawer';
-import Svg, { Path, Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
-
-import { QuantumHeader } from '@/components/nav/QuantumHeader';
-import { useTheme } from '@/context/AppTheme';
-import { GlowCard } from '@/components/tools/GlowCard';
-import { useStreak } from '@/state/selectors';
-import { useOverlay } from '@/context/OverlayContext';
-import { tabBarScrollPadding } from '@/constants/layout';
-
-const { width } = Dimensions.get('window');
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop, Circle } from 'react-native-svg';
 
 import { useAppStore } from '@/state/store';
+import { tabBarScrollPadding } from '@/constants/layout';
+import { HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuaryTopHeader, SANCTUARY_HEADER_HEIGHT } from '@/components/home/SanctuaryTopHeader';
 
-// Helper to generate SVG path from data points
-const generateSmoothPath = (data: number[], width: number, height: number) => {
-    if (data.length < 2) return "";
+const WELLNESS_TOOLS = [
+  {
+    id: 'breathe',
+    kicker: 'NERVOUS SYSTEM',
+    title: 'Internal Peace',
+    subtitle: '4 · 4 · 6 rhythmic breathing',
+    icon: 'leaf-outline' as const,
+    colors: ['#0D9488', '#22D3EE'] as [string, string],
+    route: '/tools?tab=breathe' as const,
+  },
+  {
+    id: 'burn',
+    kicker: 'LETTING GO',
+    title: 'Worry Fire',
+    subtitle: 'Write or speak worries into smoke',
+    icon: 'flame-outline' as const,
+    colors: ['#EA580C', '#F59E0B'] as [string, string],
+    route: '/burn' as const,
+  },
+  {
+    id: 'tap',
+    kicker: 'EFT GROUNDING',
+    title: 'Anchor Point',
+    subtitle: 'Gentle tapping to release tension',
+    icon: 'hand-left-outline' as const,
+    colors: ['#BE123C', '#F43F5E'] as [string, string],
+    route: '/tools?tab=tap' as const,
+  },
+  {
+    id: 'scan',
+    kicker: 'PRESENCE',
+    title: 'Body Connection',
+    subtitle: 'Slow head-to-toe grounding scan',
+    icon: 'body-outline' as const,
+    colors: ['#6D28D9', '#8B5CF6'] as [string, string],
+    route: '/tools?tab=scan' as const,
+  },
+] as const;
 
-    const points = data.map((val, i) => {
-        const x = (i / (data.length - 1)) * width;
-        const y = height - (val / 4) * height; // Scale 0-4 value to height
-        return [x, y];
-    });
+const generateSmoothPath = (data: number[], chartWidth: number, chartHeight: number) => {
+  if (data.length < 2) return { line: '', points: [] as [number, number][] };
 
-    // Simple line for now (catmull-rom or bezier would be smoother, but keeping it simple)
-    // Let's do a basic cubic bezier approximation
-    let d = `M ${points[0][0]},${points[0][1]}`;
+  const points: [number, number][] = data.map((val, i) => {
+    const x = (i / (data.length - 1)) * chartWidth;
+    const clamped = Math.max(0, Math.min(4, val));
+    const y = chartHeight - (clamped / 4) * (chartHeight - 16) - 8;
+    return [x, y];
+  });
 
-    for (let i = 0; i < points.length - 1; i++) {
-        const [x0, y0] = points[i];
-        const [x1, y1] = points[i + 1];
+  let d = `M ${points[0][0]},${points[0][1]}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    const cp1x = x0 + (x1 - x0) / 2;
+    const cp2x = x1 - (x1 - x0) / 2;
+    d += ` C ${cp1x},${y0} ${cp2x},${y1} ${x1},${y1}`;
+  }
 
-        // Control points for smooth curve
-        const cp1x = x0 + (x1 - x0) / 2;
-        const cp1y = y0;
-        const cp2x = x1 - (x1 - x0) / 2;
-        const cp2y = y1;
-
-        d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${x1},${y1}`;
-    }
-
-    return d;
+  return { line: d, points };
 };
 
-export default function InsightsScreen() {
-    const { theme } = useTheme() as any;
-    const isLight = theme.mode === 'light';
-    const insets = useSafeAreaInsets();
-    const router = useRouter();
-    const navigation = useNavigation<DrawerNavigationProp<any>>();
-    const streak = useStreak();
-    const { showOverlay } = useOverlay();
+export default function WellnessScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
 
-    // Store Data
-    const moodHistory = useAppStore((state) => state.moodHistory);
-    const vaultItems = useAppStore((state) => state.vaultItems);
+  const daysTogether = useAppStore((s) => s.daysTogether);
+  const sparks = useAppStore((s) => s.sparks);
+  const moodHistory = useAppStore((s) => s.moodHistory);
+  const vaultItems = useAppStore((s) => s.vaultItems);
 
-    // Filter for unlocks (non-journal items, or use all recent for now)
-    const recentUnlocks = useMemo(() => {
-        // Prioritize media items (stickers, audio, memes)
-        const media = vaultItems.filter(i => ['meme', 'sticker', 'audio', 'link'].includes(i.type));
-        // Take top 5
-        return media.length > 0 ? media.slice(0, 5) : vaultItems.slice(0, 5);
-    }, [vaultItems]);
+  const dayLabels = useMemo(() => {
+    const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const today = new Date().getDay();
+    return Array.from({ length: 7 }, (_, i) => (i === 6 ? 'Today' : names[(today - 6 + i + 7) % 7]));
+  }, []);
 
-    // Short day names (e.g. "Mon") so all 7 fit at a readable size on small phones
-    const dayLabels = useMemo(() => {
-        const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const today = new Date().getDay();
-        return Array.from({ length: 7 }, (_, i) => (i === 6 ? 'Today' : names[(today - 6 + i + 7) % 7]));
-    }, []);
+  const chart = useMemo(() => {
+    const data = moodHistory.slice(-7).map((m) => m.value);
+    if (data.length === 0) return generateSmoothPath([2, 2, 2, 2, 2, 2, 2], 320, 96);
+    while (data.length < 7) {
+      data.unshift(data[0] ?? 2);
+    }
+    return generateSmoothPath(data, 320, 96);
+  }, [moodHistory]);
 
-    // Chart Data
-    const chartPath = useMemo(() => {
-        // Get last 7 values
-        const data = moodHistory.slice(-7).map(m => m.value);
-        // Default to middle if no data
-        if (data.length === 0) return generateSmoothPath([2, 2, 2, 2, 2, 2, 2], 260, 60);
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuaryTopHeader />
 
-        // Pad with previous values if less than 7
-        while (data.length < 7) {
-            data.unshift(data.length > 0 ? data[0] : 2);
-        }
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + (isWide ? 28 : 18),
+            paddingBottom: tabBarScrollPadding(insets.bottom),
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={isWide ? styles.maxContentWide : styles.maxContentMobile}>
+          {/* Header */}
+          <View style={styles.headerBlock}>
+            <View style={styles.eyebrowRow}>
+              <ExpoImage
+                source={HOME_SVG_ICONS.heart.source}
+                style={{ width: 20, height: 20 }}
+                contentFit="contain"
+              />
+              <Text style={styles.eyebrowText}>WELLNESS & RHYTHM</Text>
+            </View>
+            <Text style={[styles.pageTitle, !isWide && styles.pageTitleMobile]}>
+              A gentle check on your week<Text style={styles.cyanAccent}>.</Text>
+            </Text>
+            <Text style={styles.pageSub}>
+              Every breath, reflection, and quiet pause counts—with zero pressure to be perfect.
+            </Text>
+          </View>
 
-        return generateSmoothPath(data, 260, 60); // ViewBox width, height margin adjusted
-    }, [moodHistory]);
-
-    return (
-        <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-            <LinearGradient
-                colors={isLight ? theme.chatGradient : ['#0F172A', '#1E293B', '#020617']}
-                style={StyleSheet.absoluteFill}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-            />
-
-            <QuantumHeader
-                center="Insights"
-                left={
-                    <Pressable style={{ padding: 8 }} onPress={() => navigation.openDrawer()}>
-                        <Ionicons name="menu" size={24} color={isLight ? theme.neutralDark : "#FFFFFF"} />
-                    </Pressable>
-                }
-            />
-
-            <ScrollView
-                contentContainerStyle={[
-                    styles.scrollContent,
-                    { paddingTop: 120, paddingBottom: tabBarScrollPadding(insets.bottom) }
-                ]}
-                showsVerticalScrollIndicator={false}
+          {/* Top Row: Emotional Rhythm Chart + Stats Column */}
+          <View style={[styles.topGrid, isWide ? styles.topGridWide : styles.topGridStacked]}>
+            {/* Emotional Rhythm Chart */}
+            <LuminousGlass
+              radius={24}
+              showTopLightPass
+              style={isWide ? styles.chartCardWide : undefined}
+              contentStyle={styles.cardPad}
             >
-                {/* Hero Summary */}
-                <View style={styles.heroSummary}>
-                    <Text style={[styles.heroTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
-                        Weekly Mindful Check
-                    </Text>
-                    <Text style={[styles.heroSubtitle, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.6)', fontFamily: theme.typography.main }]}>
-                        Your emotional rhythm is {moodHistory.length < 3 ? 'stabilizing' : 'flowing'}.
-                    </Text>
+              <View style={styles.cardHeaderRow}>
+                <View>
+                  <Text style={styles.cardKicker}>7-DAY EMOTIONAL RHYTHM</Text>
+                  <Text style={styles.cardTitle}>How your days have felt</Text>
                 </View>
+                <Pressable
+                  onPress={() => router.push('/(drawer)/(tabs)/journal')}
+                  style={({ pressed }) => [styles.smallPillBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.smallPillText}>Log Mood</Text>
+                </Pressable>
+              </View>
 
-                {/* Widget 1: Emotional Rhythm Chart */}
-                <GlowCard isLight={isLight} gradientColors={[theme.primary, theme.accent]}>
-                    <View style={styles.cardHeader}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <Ionicons name="pulse" size={20} color={theme.accent} />
-                            <Text style={[styles.cardTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>
-                                Emotional Rhythm
-                            </Text>
-                        </View>
-                        <Text style={[styles.cardAction, { color: theme.primaryText, fontFamily: theme.typography.button }]}>7 Days</Text>
-                    </View>
-
-                    <View style={styles.chartContainer}>
-                        {/* Y-Axis Labels */}
-                        <View style={styles.yAxis}>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>High</Text>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Avg</Text>
-                            <Text style={[styles.axisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Low</Text>
-                        </View>
-
-                        {/* Chart Area */}
-                        <View style={styles.graphArea}>
-                            <Svg height="100" width="100%" viewBox="0 0 260 100" preserveAspectRatio="none">
-                                <Defs>
-                                    <SvgGradient id="grad" x1="0" y1="0" x2="100%" y2="0">
-                                        <Stop offset="0" stopColor={theme.alert} stopOpacity="1" />
-                                        <Stop offset="100%" stopColor={theme.primary} stopOpacity="1" />
-                                    </SvgGradient>
-                                </Defs>
-                                {/* Dynamic Curve */}
-                                {/* Soft fill under the curve (was solid black before) */}
-                                <Path
-                                    d={`${chartPath} L 260,100 L 0,100 Z`}
-                                    fill="url(#grad)"
-                                    fillOpacity={0.15}
-                                />
-                                <Path
-                                    d={chartPath}
-                                    fill="none"
-                                    stroke="url(#grad)"
-                                    strokeWidth="4"
-                                    strokeLinecap="round"
-                                />
-                            </Svg>
-                        </View>
-                    </View>
-
-                    {/* X-Axis Labels */}
-                    <View style={styles.xAxis}>
-                        {dayLabels.map((day, i) => (
-                            <Text key={i} style={[styles.axisDay, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>{day}</Text>
+              <View style={styles.chartBody}>
+                <View style={styles.yAxis}>
+                  <Text style={styles.axisText}>Bright</Text>
+                  <Text style={styles.axisText}>Steady</Text>
+                  <Text style={styles.axisText}>Heavy</Text>
+                </View>
+                <View style={styles.graphArea}>
+                  <Svg height={106} width="100%" viewBox="0 0 320 106" preserveAspectRatio="none">
+                    <Defs>
+                      <SvgGradient id="rhythmLine" x1="0" y1="0" x2="100%" y2="0">
+                        <Stop offset="0%" stopColor="#5CEBFF" />
+                        <Stop offset="55%" stopColor="#6366F1" />
+                        <Stop offset="100%" stopColor="#C588FF" />
+                      </SvgGradient>
+                      <SvgGradient id="rhythmFill" x1="0" y1="0" x2="0" y2="100%">
+                        <Stop offset="0%" stopColor="#5CEBFF" stopOpacity="0.28" />
+                        <Stop offset="100%" stopColor="#5CEBFF" stopOpacity="0" />
+                      </SvgGradient>
+                    </Defs>
+                    {chart.line ? (
+                      <>
+                        <Path d={`${chart.line} L 320,106 L 0,106 Z`} fill="url(#rhythmFill)" />
+                        <Path
+                          d={chart.line}
+                          fill="none"
+                          stroke="url(#rhythmLine)"
+                          strokeWidth={3.5}
+                          strokeLinecap="round"
+                        />
+                        {chart.points.map(([cx, cy], idx) => (
+                          <Circle
+                            key={idx}
+                            cx={cx}
+                            cy={cy}
+                            r={idx === chart.points.length - 1 ? 5 : 3.5}
+                            fill={idx === chart.points.length - 1 ? '#5CEBFF' : '#F2FAFF'}
+                          />
                         ))}
-                    </View>
-                </GlowCard>
-
-                {/* Widget 2: Stats Grid */}
-                <View style={styles.statsGrid}>
-                    {/* Streak Card */}
-                    <View style={{ flex: 1 }}>
-                        <GlowCard isLight={isLight} style={{ marginBottom: 0 }}>
-                            <View style={styles.statContent}>
-                                <Ionicons name="flame" size={28} color="#F59E0B" />
-                                <View>
-                                    <Text style={[styles.statValue, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
-                                        {streak}
-                                    </Text>
-                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>
-                                        Day Streak
-                                    </Text>
-                                </View>
-                            </View>
-                        </GlowCard>
-                    </View>
-
-                    {/* Mindful Minutes Card */}
-                    <View style={{ flex: 1 }}>
-                        <GlowCard isLight={isLight} style={{ marginBottom: 0 }} gradientColors={[theme.accent, '#22D3EE']}>
-                            <View style={styles.statContent}>
-                                <Ionicons name="hourglass" size={28} color="#22D3EE" />
-                                <View>
-                                    <Text style={[styles.statValue, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
-                                        42m
-                                    </Text>
-                                    <Text style={[styles.statLabel, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>
-                                        Mindful
-                                    </Text>
-                                </View>
-                            </View>
-                        </GlowCard>
-                    </View>
+                      </>
+                    ) : null}
+                  </Svg>
                 </View>
+              </View>
 
-                {/* Widget 3: Recent Unlocks carousel */}
-                <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>
-                        Recent Unlocks
-                    </Text>
-                    <Pressable onPress={() => navigation.navigate("vault")}>
-                        <Text style={[styles.seeAll, { color: theme.secondaryText, fontFamily: theme.typography.button }]}>See Vault</Text>
-                    </Pressable>
+              <View style={styles.xAxis}>
+                {dayLabels.map((label, i) => (
+                  <Text
+                    key={`${label}-${i}`}
+                    style={[styles.axisDay, i === 6 && styles.axisDayToday]}
+                  >
+                    {label}
+                  </Text>
+                ))}
+              </View>
+            </LuminousGlass>
+
+            {/* Right Stats Stack */}
+            <View style={[styles.statsCol, isWide ? styles.statsColWide : styles.statsColMobile]}>
+              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.statCardContent}>
+                <View style={styles.statIconCircle}>
+                  <ExpoImage
+                    source={HOME_SVG_ICONS.calendar.source}
+                    style={{ width: 24, height: 24 }}
+                    contentFit="contain"
+                  />
                 </View>
-
-                {recentUnlocks.length > 0 ? (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} style={{ marginHorizontal: -24 }}>
-                        {recentUnlocks.map((item, idx) => (
-                            <View key={item.id} style={[
-                                styles.unlockCard,
-                                {
-                                    backgroundColor: isLight ? '#FFFFFF' : 'rgba(30, 41, 59, 0.6)',
-                                    marginLeft: idx === 0 ? 24 : 0,
-                                    marginRight: 12
-                                }
-                            ]}>
-                                {item.mediaUrl ? (
-                                    <Image source={{ uri: item.mediaUrl }} style={styles.unlockImage} />
-                                ) : (
-                                    <View style={[styles.unlockImage, { backgroundColor: item.moodColor || theme.primary, alignItems: 'center', justifyContent: 'center' }]}>
-                                        <Ionicons name="journal" size={32} color="white" />
-                                    </View>
-                                )}
-                                <LinearGradient colors={['transparent', 'rgba(0,0,0,0.8)']} style={styles.unlockOverlay} />
-                                <View style={styles.unlockInfo}>
-                                    <Ionicons name={item.type === 'audio' ? 'musical-notes' : (item.type === 'journal' ? 'pencil' : 'sparkles')} size={14} color="#fff" />
-                                    <Text numberOfLines={1} style={[styles.unlockLabel, { fontFamily: theme.typography.h3, maxWidth: 100 }]}>{item.title}</Text>
-                                </View>
-                            </View>
-                        ))}
-                    </ScrollView>
-                ) : (
-                    <View style={{ padding: 24, alignItems: 'center' }}>
-                        <Text style={{ color: theme.disabled }}>No unlocks yet. Keep journaling!</Text>
-                    </View>
-                )}
-
-                {/* Widget 4: Quick Actions */}
-                <View style={[styles.sectionHeader, { marginTop: 24 }]}>
-                    <Text style={[styles.sectionTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>
-                        Quick Actions
-                    </Text>
+                <View style={styles.flex1}>
+                  <Text style={styles.statNumber}>{daysTogether} Days</Text>
+                  <Text style={styles.statLabel}>Days Together · Never resets</Text>
                 </View>
+              </LuminousGlass>
 
-                <View style={styles.actionGrid}>
-                    <Pressable style={{ flex: 1 }} onPress={() => router.push('/(drawer)/(tabs)/journal')}>
-                        <GlowCard isLight={isLight} gradientColors={['#F472B6', '#C084FC']}>
-                            <View style={styles.actionBtnContent}>
-                                <Ionicons name="pencil" size={32} color={isLight ? '#BE185D' : '#FFFFFF'} />
-                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#BE185D' : '#FFFFFF', fontFamily: theme.typography.button }]}>Log Mood</Text>
-                            </View>
-                        </GlowCard>
-                    </Pressable>
-
-                    <Pressable style={{ flex: 1 }} onPress={() => showOverlay('breath')}>
-                        <GlowCard isLight={isLight} gradientColors={['#22D3EE', '#38BDF8']}>
-                            <View style={styles.actionBtnContent}>
-                                <Ionicons name="leaf" size={32} color={isLight ? '#0E7490' : '#FFFFFF'} />
-                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#0E7490' : '#FFFFFF', fontFamily: theme.typography.button }]}>Breathe</Text>
-                            </View>
-                        </GlowCard>
-                    </Pressable>
-
-                    <Pressable style={{ flex: 1 }} onPress={() => showOverlay('burn')}>
-                        <GlowCard isLight={isLight} gradientColors={['#EF4444', '#B91C1C']}>
-                            <View style={styles.actionBtnContent}>
-                                <Ionicons name="flame" size={32} color={isLight ? '#B91C1C' : '#FFFFFF'} />
-                                <Text numberOfLines={2} style={[styles.actionBtnText, { color: isLight ? '#B91C1C' : '#FFFFFF', fontFamily: theme.typography.button }]}>Burn Worry</Text>
-                            </View>
-                        </GlowCard>
-                    </Pressable>
+              <LuminousGlass radius={24} contentStyle={styles.statCardContent}>
+                <View style={[styles.statIconCircle, styles.statIconGold]}>
+                  <ExpoImage
+                    source={HOME_EMOJIS.spark}
+                    style={{ width: 24, height: 24 }}
+                    contentFit="contain"
+                  />
                 </View>
+                <View style={styles.flex1}>
+                  <Text style={[styles.statNumber, { color: SANCTUARY_TOKENS.gold }]}>
+                    {sparks} Sparks
+                  </Text>
+                  <Text style={styles.statLabel}>Earned through mindful presence</Text>
+                </View>
+              </LuminousGlass>
 
-            </ScrollView>
+              <Pressable
+                onPress={() => router.push('/(drawer)/vault')}
+                style={({ pressed }) => [pressed && styles.pressed]}
+              >
+                <LuminousGlass radius={24} contentStyle={styles.statCardContent}>
+                  <View style={styles.statIconCircle}>
+                    <Ionicons name="book-outline" size={22} color={SANCTUARY_TOKENS.cyan} />
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text style={styles.statNumber}>{vaultItems.length} Keepsakes</Text>
+                    <Text style={styles.statLabel}>Open Soul Vault →</Text>
+                  </View>
+                </LuminousGlass>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Grounding Toolbox Section */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.eyebrowText}>SOUL TOOLBOX</Text>
+            <Text style={styles.sectionTitle}>Grounding practices</Text>
+
+            <View style={[styles.toolsGrid, isWide ? styles.toolsGridWide : styles.toolsGridMobile]}>
+              {WELLNESS_TOOLS.map((tool) => (
+                <Pressable
+                  key={tool.id}
+                  onPress={() => router.push(tool.route)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tool.title}. ${tool.subtitle}`}
+                  style={({ pressed }) => [
+                    isWide ? styles.toolCardWrapWide : styles.toolCardWrapMobile,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <LuminousGlass radius={22} showTopLightPass contentStyle={styles.toolCardContent}>
+                    <LinearGradient colors={tool.colors} style={styles.toolIconBubble}>
+                      <Ionicons name={tool.icon} size={24} color="#FFFFFF" />
+                    </LinearGradient>
+                    <Text style={styles.toolKicker}>{tool.kicker}</Text>
+                    <Text style={styles.toolTitle}>{tool.title}</Text>
+                    <Text style={styles.toolSub}>{tool.subtitle}</Text>
+                  </LuminousGlass>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          {/* Crisis Support Reminder Card */}
+          <Pressable
+            onPress={() => router.push('/(drawer)/support')}
+            accessibilityRole="button"
+            accessibilityLabel="Get Help. Free crisis lines including 988."
+            style={({ pressed }) => [styles.supportBanner, pressed && styles.pressed]}
+          >
+            <View style={styles.flex1}>
+              <Text style={styles.supportKicker}>ALWAYS FREE · ALWAYS HERE</Text>
+              <Text style={styles.supportTitle}>Need a real person right now?</Text>
+              <Text style={styles.supportSub}>
+                Call or text 988 in the US & Canada, or open Get Help for local lines worldwide.
+              </Text>
+            </View>
+            <View style={styles.supportPill}>
+              <Text style={styles.supportPillText}>Get Help →</Text>
+            </View>
+          </Pressable>
         </View>
-    );
+      </ScrollView>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingHorizontal: 24,
-    },
-    heroSummary: {
-        marginBottom: 24,
-    },
-    heroTitle: {
-        fontSize: 28,
-        fontWeight: '900',
-        marginBottom: 8,
-    },
-    heroSubtitle: {
-        fontSize: 16,
-        fontWeight: '500',
-    },
-    // Chart Styles
-    cardHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 20,
-        paddingHorizontal: 8,
-    },
-    cardTitle: {
-        fontSize: 16,
-        fontWeight: '800',
-    },
-    cardAction: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    chartContainer: {
-        flexDirection: 'row',
-        height: 120,
-        alignItems: 'center',
-    },
-    yAxis: {
-        height: '100%',
-        justifyContent: 'space-between',
-        paddingVertical: 10,
-        marginRight: 10,
-    },
-    axisText: {
-        fontSize: 12,
-        fontWeight: '700',
-        textAlign: 'right',
-    },
-    graphArea: {
-        flex: 1,
-        height: '100%',
-        justifyContent: 'center',
-        paddingVertical: 10
-    },
-    xAxis: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: 4,
-        paddingLeft: 30, // Offset for Y-axis
-        paddingRight: 10,
-    },
-    axisDay: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    // Grid Stats
-    statsGrid: {
-        flexDirection: 'row',
-        gap: 16,
-    },
-    statContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingVertical: 4,
-        paddingHorizontal: 4,
-    },
-    statValue: {
-        fontSize: 24,
-        fontWeight: '900',
-        lineHeight: 28,
-    },
-    statLabel: {
-        fontSize: 12,
-        fontWeight: '700',
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-    },
-    // Recent Unlocks
-    sectionHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginTop: 4,
-        marginBottom: 16,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: '900',
-    },
-    seeAll: {
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    carousel: {
-        paddingRight: 24,
-    },
-    unlockCard: {
-        width: 140,
-        height: 140,
-        borderRadius: 20,
-        overflow: 'hidden',
-        position: 'relative',
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
-    },
-    unlockImage: {
-        width: '100%',
-        height: '100%',
-    },
-    unlockOverlay: {
-        ...StyleSheet.absoluteFillObject,
-    },
-    unlockInfo: {
-        position: 'absolute',
-        bottom: 12,
-        left: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-    unlockLabel: {
-        color: '#fff',
-        fontSize: 12,
-        fontWeight: '700',
-    },
-    // Action Grid
-    actionGrid: {
-        flexDirection: 'row',
-        gap: 10,
-    },
-    actionBtnContent: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 12,
-        gap: 8,
-    },
-    actionBtnText: {
-        color: '#fff',
-        fontSize: 13, // fits "Breathe" on one line even on the smallest phones
-        fontWeight: '800',
-        textAlign: 'center',
-    }
+  root: {
+    flex: 1,
+    backgroundColor: SANCTUARY_TOKENS.bgBase,
+  },
+  flex1: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  maxContentWide: {
+    maxWidth: 1232,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 28,
+  },
+  maxContentMobile: {
+    width: '100%',
+    paddingHorizontal: 16,
+  },
+  headerBlock: {
+    marginBottom: 22,
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyebrowText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 13,
+    letterSpacing: 2,
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  pageTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.2,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 6,
+  },
+  pageTitleMobile: {
+    fontSize: 31,
+    lineHeight: 37,
+    letterSpacing: -0.7,
+  },
+  cyanAccent: {
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  pageSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 6,
+  },
+  topGrid: {
+    gap: 20,
+  },
+  topGridWide: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  topGridStacked: {
+    flexDirection: 'column',
+  },
+  chartCardWide: {
+    flex: 1,
+  },
+  cardPad: {
+    padding: 20,
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  cardKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 1.4,
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  cardTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 25,
+    lineHeight: 32,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 4,
+  },
+  smallPillBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.42)',
+    backgroundColor: 'rgba(16, 35, 70, 0.8)',
+  },
+  smallPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.cyanSoft,
+  },
+  chartBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 18,
+    gap: 12,
+  },
+  yAxis: {
+    height: 98,
+    justifyContent: 'space-between',
+  },
+  axisText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 12,
+    fontWeight: '700',
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  graphArea: {
+    flex: 1,
+  },
+  xAxis: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingLeft: 52,
+  },
+  axisDay: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 12,
+    fontWeight: '700',
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  axisDayToday: {
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  statsCol: {
+    gap: 12,
+    justifyContent: 'space-between',
+  },
+  statsColWide: {
+    width: 340,
+  },
+  statsColMobile: {
+    width: '100%',
+  },
+  statCardContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+  },
+  statIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(21, 43, 84, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statIconGold: {
+    borderColor: 'rgba(242, 208, 130, 0.45)',
+    backgroundColor: 'rgba(242, 208, 130, 0.12)',
+  },
+  statNumber: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 24,
+    lineHeight: 28,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  statLabel: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 2,
+  },
+  sectionBlock: {
+    marginTop: 32,
+  },
+  sectionTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 32,
+    lineHeight: 38,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  toolsGrid: {
+    gap: 16,
+  },
+  toolsGridWide: {
+    flexDirection: 'row',
+  },
+  toolsGridMobile: {
+    flexDirection: 'column',
+  },
+  toolCardWrapWide: {
+    flex: 1,
+  },
+  toolCardWrapMobile: {
+    width: '100%',
+  },
+  toolCardContent: {
+    padding: 18,
+  },
+  toolIconBubble: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  toolKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: SANCTUARY_TOKENS.cyanSoft,
+  },
+  toolTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 22,
+    lineHeight: 28,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 4,
+  },
+  toolSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 4,
+  },
+  supportBanner: {
+    marginTop: 28,
+    padding: 20,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: 'rgba(94, 234, 212, 0.4)',
+    backgroundColor: 'rgba(10, 40, 48, 0.72)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 14,
+  },
+  supportKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.6,
+    color: '#5EEAD4',
+  },
+  supportTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 22,
+    color: '#F0FDFA',
+    marginTop: 4,
+  },
+  supportSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#CCFBF1',
+    marginTop: 4,
+  },
+  supportPill: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#0F766E',
+    borderWidth: 1,
+    borderColor: '#5EEAD4',
+  },
+  supportPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  pressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.985 }],
+  },
 });

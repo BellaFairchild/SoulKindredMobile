@@ -1,225 +1,386 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Switch, Dimensions } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  useWindowDimensions,
+} from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useTheme } from '@/context/AppTheme';
-import { useAppStore } from '@/state/store';
-import { COMPANION_TRAITS } from '@/utils/constants';
+import { StatusBar } from 'expo-status-bar';
 import Slider from '@react-native-community/slider';
 
+import { useAppStore } from '@/state/store';
+import { COMPANION_TRAITS } from '@/utils/constants';
+import { HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuarySubHeader } from '@/components/home/SanctuaryTopHeader';
+
 export default function PersonalitySettingsScreen() {
-    const insets = useSafeAreaInsets();
-    const router = useRouter();
-    const { theme } = useTheme() as any;
-    const isLight = theme.mode === 'light';
-    const {
-        companionTraits,
-        setCompanionTraits,
-        companionIntensity,
-        setCompanionIntensity
-    } = useAppStore();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 820;
 
-    // Local State for changes before saving
-    const [selectedTraits, setSelectedTraits] = useState<string[]>(companionTraits || []);
-    const [intensity, setIntensity] = useState<number>(companionIntensity || 50);
+  const {
+    companionTraits,
+    setCompanionTraits,
+    companionIntensity,
+    setCompanionIntensity,
+  } = useAppStore();
 
-    const handleSave = () => {
-        setCompanionTraits(selectedTraits);
-        setCompanionIntensity(intensity);
-        router.back();
-    };
+  const [selectedTraits, setSelectedTraits] = useState<string[]>(companionTraits || []);
+  const [intensity, setIntensity] = useState<number>(companionIntensity ?? 50);
 
-    const toggleTrait = (id: string) => {
-        if (selectedTraits.includes(id)) {
-            setSelectedTraits(prev => prev.filter(t => t !== id));
-        } else {
-            // Optional: Limit max traits? For now allow all.
-            setSelectedTraits(prev => [...prev, id]);
-        }
-    };
-
-    const renderItem = ({ item }: { item: any }) => {
-        const isSelected = selectedTraits.includes(item.id);
-
-        return (
-            <TouchableOpacity
-                style={[
-                    styles.card,
-                    {
-                        backgroundColor: isSelected ? 'rgba(76, 201, 240, 0.15)' : 'rgba(255,255,255,0.03)',
-                        borderColor: isSelected ? theme.primary : 'rgba(255,255,255,0.05)'
-                    }
-                ]}
-                onPress={() => toggleTrait(item.id)}
-            >
-                <View style={styles.cardInfo}>
-                    <Text style={[styles.name, { color: theme.text }]}>{item.name}</Text>
-                    <Text style={[styles.description, { color: theme.secondaryText }]}>
-                        {item.description}
-                    </Text>
-                </View>
-
-                <View style={[
-                    styles.checkbox,
-                    {
-                        borderColor: isSelected ? theme.primary : theme.secondary,
-                        backgroundColor: isSelected ? theme.primary : 'transparent'
-                    }
-                ]}>
-                    {isSelected && <Ionicons name="checkmark" size={16} color="#FFF" />}
-                </View>
-            </TouchableOpacity>
-        );
-    };
-
-    return (
-        <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-            <LinearGradient
-                colors={isLight ? [theme.appBackground, '#F1F5F9'] : [theme.appBackground, '#020617']}
-                style={StyleSheet.absoluteFill}
-            />
-
-            {/* Header */}
-            <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-                    <Ionicons name="chevron-back" size={24} color={theme.text} />
-                </TouchableOpacity>
-                <Text style={[styles.title, { color: theme.text }]}>Proprietary Personality</Text>
-            </View>
-
-            <FlatList
-                data={COMPANION_TRAITS}
-                renderItem={renderItem}
-                keyExtractor={(item) => item.id}
-                extraData={selectedTraits}
-                contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + 130 }]}
-                ListHeaderComponent={() => (
-                    <View style={styles.sliderContainer}>
-                        <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                            Points Intensity: {Math.round(intensity)}%
-                        </Text>
-                        <Text style={{ color: theme.secondaryText, fontSize: 13, marginBottom: 10 }}>
-                            Adjust how strongly these traits manifest.
-                        </Text>
-                        <Slider
-                            style={{ width: '100%', height: 40 }}
-                            minimumValue={0}
-                            maximumValue={100}
-                            value={intensity}
-                            onValueChange={setIntensity} // Live update local state
-                            minimumTrackTintColor={theme.primary}
-                            maximumTrackTintColor={theme.secondary}
-                            thumbTintColor={theme.primary}
-                        />
-                    </View>
-                )}
-            />
-
-            {/* Save Button */}
-            <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
-                <TouchableOpacity
-                    style={[styles.saveBtn, { backgroundColor: theme.primary }]}
-                    onPress={handleSave}
-                >
-                    <Text style={styles.saveBtnText}>Save Configuration</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+  const toggleTrait = (id: string) => {
+    setSelectedTraits((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
     );
+  };
+
+  const handleSave = () => {
+    setCompanionTraits(selectedTraits);
+    setCompanionIntensity(Math.round(intensity));
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(drawer)/companion');
+    }
+  };
+
+  const intensityLabel =
+    intensity < 34 ? 'Subtle & gentle' : intensity < 68 ? 'Balanced & natural' : 'Expressive & vivid';
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuarySubHeader
+        kicker="PERSONALITY & TONE"
+        title="How they speak"
+        rightSlot={
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>{selectedTraits.length} active</Text>
+          </View>
+        }
+      />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 24) + 100 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
+          {/* Intensity Slider Card */}
+          <LuminousGlass radius={24} showTopLightPass contentStyle={styles.sliderPad}>
+            <View style={styles.sliderTopRow}>
+              <View>
+                <Text style={styles.kicker}>EXPRESSION WARMTH</Text>
+                <Text style={styles.sliderTitle}>{intensityLabel}</Text>
+              </View>
+              <View style={styles.percentPill}>
+                <Text style={styles.percentText}>{Math.round(intensity)}%</Text>
+              </View>
+            </View>
+            <Text style={styles.sliderSub}>
+              Adjust how strongly your chosen personality traits come through in conversation.
+            </Text>
+
+            <Slider
+              style={styles.slider}
+              minimumValue={0}
+              maximumValue={100}
+              value={intensity}
+              onValueChange={setIntensity}
+              minimumTrackTintColor={SANCTUARY_TOKENS.cyan}
+              maximumTrackTintColor="rgba(166, 202, 226, 0.25)"
+              thumbTintColor={SANCTUARY_TOKENS.cyanBright}
+            />
+
+            <View style={styles.sliderScaleRow}>
+              <Text style={styles.scaleLabel}>Quiet</Text>
+              <Text style={styles.scaleLabel}>Balanced</Text>
+              <Text style={styles.scaleLabel}>Expressive</Text>
+            </View>
+          </LuminousGlass>
+
+          {/* Traits Grid */}
+          <View style={styles.traitsHeader}>
+            <Text style={styles.kicker}>CORE TRAITS</Text>
+            <Text style={styles.traitsHeading}>Choose the qualities that feel right</Text>
+          </View>
+
+          <View style={[styles.traitsGrid, isWide && styles.traitsGridWide]}>
+            {COMPANION_TRAITS.map((trait) => {
+              const isSelected = selectedTraits.includes(trait.id);
+              return (
+                <Pressable
+                  key={trait.id}
+                  onPress={() => toggleTrait(trait.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                  style={({ pressed }) => [
+                    isWide ? styles.traitColWide : styles.traitColMobile,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <LuminousGlass
+                    radius={18}
+                    strongBorder={isSelected}
+                    style={[styles.traitCard, isSelected && styles.traitCardSelected]}
+                    contentStyle={styles.traitCardContent}
+                  >
+                    <View style={styles.traitInfo}>
+                      <Text style={styles.traitName}>{trait.name}</Text>
+                      <Text style={styles.traitDesc}>{trait.description}</Text>
+                    </View>
+
+                    <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+                      {isSelected && <Ionicons name="checkmark" size={16} color="#070E20" />}
+                    </View>
+                  </LuminousGlass>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Floating Save Footer */}
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <View style={styles.footerInner}>
+          <Pressable
+            onPress={handleSave}
+            accessibilityRole="button"
+            accessibilityLabel="Save Personality Configuration"
+            style={({ pressed }) => [styles.saveBtnWrap, pressed && styles.pressed]}
+          >
+            <LinearGradient
+              colors={SANCTUARY_TOKENS.ctaGradient}
+              locations={[0.06, 0.48, 0.94]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.saveBtn}
+            >
+              <Text style={styles.saveBtnText}>Save Personality</Text>
+              <ExpoImage
+                source={HOME_SVG_ICONS.arrowWhite.source}
+                style={{ width: 20, height: 20 }}
+                contentFit="contain"
+              />
+            </LinearGradient>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingBottom: 20,
-    },
-    backBtn: {
-        padding: 8,
-        marginRight: 10,
-        backgroundColor: 'rgba(255,255,255,0.05)',
-        borderRadius: 20,
-    },
-    title: {
-        fontSize: 20,
-        fontWeight: '700',
-    },
-    listContent: {
-        padding: 20,
-        gap: 12,
-    },
-    sliderContainer: {
-        marginBottom: 20,
-        backgroundColor: 'rgba(255,255,255,0.03)',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.05)',
-    },
-    sectionTitle: {
-        fontSize: 16,
-        fontWeight: '600',
-        marginBottom: 4,
-    },
-    card: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        borderRadius: 16,
-        borderWidth: 1,
-    },
-    cardInfo: {
-        flex: 1,
-        paddingRight: 10,
-    },
-    name: {
-        fontSize: 17,
-        fontWeight: '600',
-        marginBottom: 4,
-    },
-    description: {
-        fontSize: 13,
-        lineHeight: 18,
-    },
-    checkbox: {
-        width: 24,
-        height: 24,
-        borderRadius: 6,
-        borderWidth: 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        paddingHorizontal: 20,
-        paddingTop: 20,
-    },
-    saveBtn: {
-        height: 56,
-        borderRadius: 28,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: "#000",
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.3,
-        shadowRadius: 4.65,
-        elevation: 8,
-    },
-    saveBtnText: {
-        color: '#0B1220',
-        fontSize: 18,
-        fontWeight: 'bold',
-    },
+  root: {
+    flex: 1,
+    backgroundColor: SANCTUARY_TOKENS.bgBase,
+  },
+  countBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(56, 189, 248, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.36)',
+  },
+  countText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    color: SANCTUARY_TOKENS.cyanSoft,
+  },
+  scrollContent: {
+    paddingTop: 22,
+  },
+  container: {
+    gap: 16,
+  },
+  maxWide: {
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+  },
+  maxMobile: {
+    width: '100%',
+    paddingHorizontal: 16,
+  },
+  sliderPad: {
+    padding: 20,
+  },
+  sliderTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  kicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 1.5,
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  sliderTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 2,
+  },
+  percentPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(56, 189, 248, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(103, 243, 255, 0.5)',
+  },
+  percentText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 15,
+    color: SANCTUARY_TOKENS.cyanBright,
+  },
+  sliderSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 6,
+  },
+  slider: {
+    width: '100%',
+    height: 40,
+    marginTop: 10,
+  },
+  sliderScaleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  scaleLabel: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 12,
+    fontWeight: '700',
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  traitsHeader: {
+    marginTop: 6,
+  },
+  traitsHeading: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 2,
+  },
+  traitsGrid: {
+    gap: 12,
+  },
+  traitsGridWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  traitColWide: {
+    width: '49%',
+  },
+  traitColMobile: {
+    width: '100%',
+  },
+  traitCard: {
+    width: '100%',
+  },
+  traitCardSelected: {
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+  },
+  traitCardContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    gap: 12,
+  },
+  traitInfo: {
+    flex: 1,
+  },
+  traitName: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 16,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  traitDesc: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 3,
+  },
+  checkbox: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 235, 255, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxSelected: {
+    backgroundColor: SANCTUARY_TOKENS.cyanBright,
+    borderColor: SANCTUARY_TOKENS.cyanBright,
+  },
+  footer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    backgroundColor: 'rgba(7, 14, 32, 0.88)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(92, 235, 255, 0.18)',
+  },
+  footerInner: {
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  saveBtnWrap: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: SANCTUARY_TOKENS.ctaBorder,
+    overflow: 'hidden',
+  },
+  saveBtn: {
+    height: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  saveBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  pressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.985 }],
+  },
 });

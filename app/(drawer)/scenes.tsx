@@ -1,205 +1,221 @@
-import React, { useState } from "react";
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   Pressable,
-  Dimensions,
-  FlatList,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation } from "expo-router";
-import { useTheme } from '@/context/AppTheme';
-import { useSoulKindred } from "@/state/useSoulKindred";
-import { QuantumHeader } from "@/components/nav/QuantumHeader";
-import { GlowCard } from "@/components/tools/GlowCard";
-import LottieView from "lottie-react-native";
+  useWindowDimensions,
+} from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
-const { width } = Dimensions.get("window");
-const CAROUSEL_ITEM_WIDTH = width * 0.75;
+import { useAppStore } from '@/state/store';
+import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuaryTopHeader, SANCTUARY_HEADER_HEIGHT } from '@/components/home/SanctuaryTopHeader';
 
-const CATEGORIES = ["Popular", "Lake", "Beach", "Nature", "Forest", "Indoor"];
+const CATEGORIES = ['All Worlds', 'Sanctuary', 'Water', 'Fireside', 'Nature'] as const;
 
-const SCENES = [
-  { id: "1", title: "Backyard Firepit", rating: "4.8k+", image: "https://images.unsplash.com/photo-1518331614251-792a39e94bf1?auto=format&fit=crop&q=80&w=600", category: "Nature" },
-  { id: "2", title: "Beach Bungalow", rating: "4.9k+", image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&q=80&w=600", category: "Beach" },
-  { id: "3", title: "Camping", rating: "4.9k+", image: "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?auto=format&fit=crop&q=80&w=600", category: "Nature" },
-  { id: "4", title: "Cozy Cabin", rating: "5.0k+", image: "https://images.unsplash.com/photo-1587061949409-02df41d5e562?auto=format&fit=crop&q=80&w=600", category: "Indoor" },
-  { id: "5", title: "Ancient Temple", rating: "Coming Soon", lottieUrl: "https://lottie.host/06f4e33b-77e9-4ecd-a3a6-dcb4b8ac1f1e/gHPU21JACY.json", category: "Nature" },
-  { id: "6", title: "Zen Garden", rating: "Coming Soon", lottieUrl: "https://lottie.host/06f4e33b-77e9-4ecd-a3a6-dcb4b8ac1f1e/gHPU21JACY.json", category: "Nature" },
-];
+const WORLD_CATALOG = [
+  {
+    id: 'cabin',
+    kicker: 'YOUR SANCTUARY · DEFAULT',
+    title: 'Twilight at the Cabin',
+    subtitle: 'Warm hearth, lake twilight, and quiet company with Aria.',
+    category: 'Sanctuary',
+    image: HOME_IMAGES.sanctuaryCabin,
+    sparkCost: 0,
+    route: '/(drawer)/(tabs)' as const,
+  },
+  {
+    id: 'reflection-lake',
+    kicker: 'STILL WATER · REFLECTION',
+    title: 'Reflection Lake',
+    subtitle: 'Clear alpine water for unhurried journaling and perspective.',
+    category: 'Water',
+    image: HOME_IMAGES.worldReflectionLake,
+    sparkCost: 0,
+    route: '/(drawer)/(tabs)/journal' as const,
+  },
+  {
+    id: 'worry-fire',
+    kicker: 'FIRESIDE · LETTING GO',
+    title: 'Worry Fire',
+    subtitle: 'Release heavy thoughts into soft embers under a twilight sky.',
+    category: 'Fireside',
+    image: HOME_IMAGES.worldWorryFire,
+    sparkCost: 0,
+    route: '/burn' as const,
+  },
+  {
+    id: 'sandy-beach',
+    kicker: 'OCEAN AIR · EXPLORATION',
+    title: 'Sandy Beach Walk',
+    subtitle: 'Sunset shoreline and gentle waves for breathing and resetting.',
+    category: 'Water',
+    image: HOME_IMAGES.worldSandyBeach,
+    sparkCost: 0,
+    route: '/tools?tab=breathe' as const,
+  },
+] as const;
 
-const HERO_SCENES = [
-  { id: "h1", image: "https://images.unsplash.com/photo-1544133782-b621fe018ca3?auto=format&fit=crop&q=80&w=800" },
-  { id: "h2", image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=800" },
-  { id: "h3", image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&q=80&w=800" },
-  { id: "h4", lottieUrl: "https://lottie.host/06f4e33b-77e9-4ecd-a3a6-dcb4b8ac1f1e/gHPU21JACY.json" },
-];
-
-export default function ScenesScreen() {
-  const { theme } = useTheme() as any;
-  const { displayName, userPhotoUrl } = useSoulKindred();
+export default function KindredWorldsScreen() {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation();
-  const isLight = theme.mode === "light";
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
 
-  const [activeCategory, setActiveCategory] = useState("Popular");
-  const [carouselIndex, setCarouselIndex] = useState(0);
+  const currentSceneId = useAppStore((s) => s.currentSceneId);
+  const setCurrentSceneId = useAppStore((s) => s.setCurrentSceneId);
+  const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('All Worlds');
+
+  const filteredWorlds =
+    activeCategory === 'All Worlds'
+      ? WORLD_CATALOG
+      : WORLD_CATALOG.filter((w) => w.category === activeCategory);
+
+  const handleEnterWorld = (world: (typeof WORLD_CATALOG)[number]) => {
+    setCurrentSceneId(world.id);
+    router.push(world.route);
+  };
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-      <QuantumHeader
-        left={
-          <View style={styles.headerLeft}>
-            <Image
-              source={{ uri: userPhotoUrl || "https://api.dicebear.com/7.x/avataaars/svg?seed=John" }}
-              style={styles.headerAvatar}
-            />
-          </View>
-        }
-        center={
-          <Text style={[styles.headerTitle, { color: isLight ? theme.neutralDark : "#FFF", fontFamily: theme.typography.h1 }]}>
-            SCENES
-          </Text>
-        }
-        right={
-          <Pressable onPress={() => (navigation as any).openDrawer()} style={styles.menuBtn}>
-            <Ionicons name="menu" size={24} color={isLight ? theme.neutralDark : "#FFF"} />
-          </Pressable>
-        }
-      />
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuaryTopHeader />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingTop: 100 + insets.top, paddingBottom: 40 }]}
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + (isWide ? 28 : 18),
+            paddingBottom: insets.bottom + 48,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Greetings */}
-        <View style={styles.heroSection}>
-          <Text style={[styles.subtitle, { color: isLight ? "rgba(0,0,0,0.6)" : "rgba(255,255,255, 0.7)", fontFamily: theme.typography.main }]}>
-            Lets Start On Our Journey, {displayName}
-          </Text>
-          <Text style={[styles.title, { color: isLight ? theme.neutralDark : "#FFF", fontFamily: theme.typography.h2 }]}>
-            I'll Meet You There?
-          </Text>
-        </View>
+        <View style={isWide ? styles.maxContentWide : styles.maxContentMobile}>
+          {/* Header */}
+          <View style={styles.headerRow}>
+            <View style={styles.flex1}>
+              <View style={styles.eyebrowRow}>
+                <ExpoImage source={HOME_EMOJIS.map} style={{ width: 24, height: 24 }} contentFit="contain" />
+                <Text style={styles.eyebrowText}>KINDRED WORLDS · WORLD MAP</Text>
+              </View>
+              <Text style={[styles.pageTitle, !isWide && styles.pageTitleMobile]}>
+                A little further from everyday<Text style={styles.cyanAccent}>.</Text>
+              </Text>
+              <Text style={styles.pageSub}>
+                Choose a serene place to meet your companion—each world sets its own calm rhythm.
+              </Text>
+            </View>
+          </View>
 
-        {/* Hero Carousel */}
-        <View style={styles.carouselContainer}>
-          <FlatList
-            data={HERO_SCENES}
+          {/* Category Filter Chips */}
+          <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            pagingEnabled
-            snapToInterval={CAROUSEL_ITEM_WIDTH + 20}
-            snapToAlignment="center"
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingHorizontal: (width - CAROUSEL_ITEM_WIDTH) / 2 }}
-            onMomentumScrollEnd={(e) => {
-              const index = Math.round(e.nativeEvent.contentOffset.x / (CAROUSEL_ITEM_WIDTH + 20));
-              setCarouselIndex(index);
-            }}
-            renderItem={({ item }) => (
-              <View style={[styles.carouselItem, { width: CAROUSEL_ITEM_WIDTH, backgroundColor: item.lottieUrl ? (isLight ? '#f1f5f9' : '#0f172a') : 'transparent' }]}>
-                {item.lottieUrl ? (
-                  <LottieView
-                    source={{ uri: item.lottieUrl }}
-                    autoPlay
-                    loop
-                    speed={0.5}
+            contentContainerStyle={styles.categoryRow}
+          >
+            {CATEGORIES.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <Pressable
+                  key={cat}
+                  onPress={() => setActiveCategory(cat)}
+                  style={[styles.categoryChip, active && styles.categoryChipActive]}
+                >
+                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
+                    {cat}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Worlds Grid */}
+          <View style={[styles.grid, isWide ? styles.gridWide : styles.gridMobile]}>
+            {filteredWorlds.map((world) => {
+              const isEquipped = currentSceneId === world.id;
+              return (
+                <Pressable
+                  key={world.id}
+                  onPress={() => handleEnterWorld(world)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${world.title}. ${world.subtitle}`}
+                  style={({ pressed }) => [
+                    styles.worldCard,
+                    isWide ? styles.worldCardWide : styles.worldCardMobile,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <ExpoImage
+                    source={world.image}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                  />
+                  <LinearGradient
+                    colors={['rgba(10, 14, 34, 0.15)', 'rgba(10, 14, 34, 0.45)', 'rgb(12, 13, 30)']}
+                    locations={[0, 0.5, 1]}
                     style={StyleSheet.absoluteFill}
                   />
-                ) : (
-                  <Image source={{ uri: item.image }} style={styles.carouselImage} />
-                )}
-              </View>
-            )}
-            keyExtractor={(item) => item.id}
-          />
-          {/* Pagination */}
-          <View style={styles.pagination}>
-            {HERO_SCENES.map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.dot,
-                  { backgroundColor: i === carouselIndex ? theme.primary : isLight ? "rgba(0,0,0,0.1)" : "rgba(255,255,255,0.2)" }
-                ]}
-              />
-            ))}
-          </View>
-        </View>
 
-        {/* Categories */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}
-        >
-          {CATEGORIES.map((cat) => (
-            <Pressable
-              key={cat}
-              onPress={() => setActiveCategory(cat)}
-              style={[
-                styles.categoryBtn,
-                {
-                  backgroundColor: activeCategory === cat ? theme.neutralDark : isLight ? "#FFF" : "rgba(255,255,255,0.05)",
-                  borderColor: isLight ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.1)"
-                }
-              ]}
-            >
-              <Text style={[
-                styles.categoryText,
-                { color: activeCategory === cat ? "#FFF" : isLight ? "rgba(0,0,0,0.6)" : "rgba(255,255,255,0.6)" }
-              ]}>
-                {cat}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        {/* Scene Grid */}
-        <View style={styles.grid}>
-          {SCENES.map((scene) => (
-            <Pressable key={scene.id} style={styles.gridItem}>
-              <GlowCard
-                style={styles.sceneCard}
-                gradientColors={[theme.primary, theme.secondary]}
-              >
-                <View style={[StyleSheet.absoluteFill, { backgroundColor: scene.lottieUrl ? (isLight ? '#f1f5f9' : '#0f172a') : 'transparent' }]}>
-                  {scene.lottieUrl ? (
-                    <LottieView
-                      source={{ uri: scene.lottieUrl }}
-                      autoPlay
-                      loop
-                      speed={0.5}
-                      style={StyleSheet.absoluteFill}
-                    />
-                  ) : (
-                    <Image source={{ uri: scene.image }} style={styles.sceneImage} />
-                  )}
-                </View>
-
-                <LinearGradient
-                  colors={["transparent", "rgba(0,0,0,0.8)"]}
-                  style={styles.sceneOverlay}
-                >
-                  <Text style={[styles.sceneTitle, { color: "#FFF", fontFamily: theme.typography.h3 }]} numberOfLines={1}>
-                    {scene.title}
-                  </Text>
-                  <View style={styles.ratingRow}>
-                    {!scene.lottieUrl && <Ionicons name="star" size={12} color="#F59E0B" />}
-                    <Text style={styles.ratingText}>
-                      {scene.lottieUrl ? scene.rating : `(${scene.rating})`}
-                    </Text>
+                  <View style={styles.cardTopRow}>
+                    <View style={styles.statusPill}>
+                      <Text style={styles.statusPillText}>
+                        {isEquipped ? 'CURRENT SANCTUARY' : 'OPEN TO VISIT'}
+                      </Text>
+                    </View>
                   </View>
-                </LinearGradient>
-              </GlowCard>
-            </Pressable>
-          ))}
+
+                  <View style={styles.cardBottomRow}>
+                    <View style={styles.cardTextCol}>
+                      <Text style={styles.cardKicker}>{world.kicker}</Text>
+                      <Text style={styles.cardTitle}>{world.title}</Text>
+                      <Text style={styles.cardSub} numberOfLines={2}>
+                        {world.subtitle}
+                      </Text>
+                    </View>
+
+                    <LinearGradient
+                      colors={['#46D8FF', '#5678FF', '#8C3AFF']}
+                      start={{ x: 0.15, y: 0.1 }}
+                      end={{ x: 0.85, y: 0.9 }}
+                      style={styles.arrowCircle}
+                    >
+                      <ExpoImage
+                        source={HOME_SVG_ICONS.arrowCircle.source}
+                        style={{ width: 21, height: 21 }}
+                        contentFit="contain"
+                      />
+                    </LinearGradient>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Upcoming Boutique Teaser */}
+          <LuminousGlass radius={22} style={styles.teaserCard} contentStyle={styles.teaserContent}>
+            <View style={styles.flex1}>
+              <Text style={styles.teaserKicker}>KINDRED BOUTIQUE · COMING NEXT</Text>
+              <Text style={styles.teaserTitle}>Unlock seasonal sanctuaries with Kindred Sparks</Text>
+              <Text style={styles.teaserSub}>
+                Starry Night Sky, Zen Garden, Moonlit Lake Dock, and Celestial Observatory—always previewable, never randomized.
+              </Text>
+            </View>
+          </LuminousGlass>
         </View>
       </ScrollView>
     </View>
@@ -207,134 +223,205 @@ export default function ScenesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
+    flex: 1,
+    backgroundColor: SANCTUARY_TOKENS.bgBase,
+  },
+  flex1: {
     flex: 1,
   },
-  headerLeft: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(0,0,0,0.05)',
+  scrollView: {
+    flex: 1,
   },
-  headerAvatar: {
+  scrollContent: {
+    flexGrow: 1,
+  },
+  maxContentWide: {
+    maxWidth: 1232,
     width: '100%',
-    height: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 28,
   },
-  headerTitle: {
-    fontSize: 20,
+  maxContentMobile: {
+    width: '100%',
+    paddingHorizontal: 16,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  eyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eyebrowText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 13,
     letterSpacing: 2,
-    textAlign: 'center',
-    fontWeight: '900',
+    color: SANCTUARY_TOKENS.cyan,
   },
-  menuBtn: {
+  pageTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1.2,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 6,
+  },
+  pageTitleMobile: {
+    fontSize: 31,
+    lineHeight: 37,
+    letterSpacing: -0.7,
+  },
+  cyanAccent: {
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  pageSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 6,
+  },
+  categoryRow: {
+    gap: 10,
+    paddingVertical: 20,
+  },
+  categoryChip: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.25)',
+    backgroundColor: 'rgba(12, 26, 54, 0.7)',
+  },
+  categoryChipActive: {
+    borderColor: SANCTUARY_TOKENS.cyanBright,
+    backgroundColor: 'rgba(56, 189, 248, 0.22)',
+  },
+  categoryText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  categoryTextActive: {
+    color: '#FFFFFF',
+  },
+  grid: {
+    gap: 20,
+  },
+  gridWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  gridMobile: {
+    flexDirection: 'column',
+  },
+  worldCard: {
+    height: 260,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: 'rgba(103, 243, 255, 0.5)',
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    padding: 20,
+  },
+  worldCardWide: {
+    width: '48.8%',
+  },
+  worldCardMobile: {
+    width: '100%',
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+  },
+  statusPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(10, 24, 52, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(103, 243, 255, 0.5)',
+  },
+  statusPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: '#E8FAFF',
+  },
+  cardBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  cardTextCol: {
+    flex: 1,
+  },
+  cardKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 1.1,
+    color: SANCTUARY_TOKENS.cyanSoft,
+  },
+  cardTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 28,
+    lineHeight: 34,
+    color: '#FFFFFF',
+    marginTop: 4,
+  },
+  cardSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    color: SANCTUARY_TOKENS.textQuote,
+    marginTop: 4,
+  },
+  arrowCircle: {
     width: 44,
     height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scrollContent: {
-    paddingHorizontal: 20,
+  teaserCard: {
+    marginTop: 24,
   },
-  heroSection: {
-    marginBottom: 24,
-    alignItems: 'center',
+  teaserContent: {
+    padding: 20,
   },
-  subtitle: {
-    fontSize: 15,
-    marginBottom: 6,
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 32,
-    textAlign: 'center',
-    lineHeight: 38,
-  },
-  carouselContainer: {
-    marginBottom: 24,
-    alignItems: 'center',
-  },
-  carouselItem: {
-    height: 320,
-    borderRadius: 40,
-    overflow: 'hidden',
-    marginHorizontal: 12,
-  },
-  carouselImage: {
-    width: '100%',
-    height: '100%',
-  },
-  pagination: {
-    flexDirection: 'row',
-    marginTop: 12,
-    gap: 10,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  categoryScroll: {
-    paddingBottom: 24,
-    gap: 12,
-  },
-  categoryBtn: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 28,
-    borderWidth: 1,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  categoryText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 16,
-  },
-  gridItem: {
-    width: (width - 56) / 2,
-    marginBottom: 8,
-  },
-  sceneCard: {
-    padding: 0,
-    borderRadius: 28,
-    height: 220,
-    overflow: 'hidden',
-  },
-  sceneImage: {
-    width: '100%',
-    height: '100%',
-  },
-  sceneOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 12,
-    paddingTop: 30,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  sceneTitle: {
-    fontSize: 14,
-    marginBottom: 2,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  ratingText: {
+  teaserKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
     fontSize: 12,
-    color: 'rgba(255,255,255,0.7)',
-    fontWeight: '600',
+    letterSpacing: 1.5,
+    color: SANCTUARY_TOKENS.gold,
+  },
+  teaserTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 22,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 4,
+  },
+  teaserSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 4,
+  },
+  pressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.985 }],
   },
 });

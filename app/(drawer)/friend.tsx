@@ -1,10 +1,6 @@
-import React from "react";
-import { View, Text } from "react-native";
+import React from 'react';
+import { Redirect } from 'expo-router';
 
-export default function Friend() {
-  return (
-    <View style={{ flex: 1, backgroundColor: 'red', justifyContent: 'center', alignItems: 'center' }}>
-      <Text style={{ color: 'white', fontSize: 30 }}>NO IMPORTS FRIEND</Text>
-    </View>
-  );
+export default function FriendRedirect() {
+  return <Redirect href="/(drawer)/companion" />;
 }

@@ -6,677 +6,786 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  Dimensions,
-  Image,
   Platform,
   ActivityIndicator,
+  Alert,
+  useWindowDimensions,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import Svg, { Path, Circle } from 'react-native-svg';
+import { StatusBar } from 'expo-status-bar';
 
-import { QuantumHeader } from "@/components/nav/QuantumHeader";
-import { useTheme } from '@/context/AppTheme';
 import { useSoulKindred } from '@/state/useSoulKindred';
-import { useStreak } from '@/state/selectors';
 import { useAppStore } from '@/state/store';
 import { tabBarScrollPadding } from '@/constants/layout';
-import { GlowCard } from '@/components/tools/GlowCard';
-import { AffirmationTicker } from '@/components/tools/AffirmationTicker';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
+import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuaryTopHeader, SANCTUARY_HEADER_HEIGHT } from '@/components/home/SanctuaryTopHeader';
 
-const { width } = Dimensions.get('window');
+const MOODS_DATA = [
+  { label: 'Heavy', emoji: '😔', color: '#94A3B8' },
+  { label: 'Quiet', emoji: '😐', color: '#7DD3FC' },
+  { label: 'Grounded', emoji: '🙂', color: '#5CEBFF' },
+  { label: 'Warm', emoji: '😊', color: '#A78BFA' },
+  { label: 'Inspired', emoji: '✨', color: '#F2D082' },
+] as const;
 
-const MOODS = [
-  { icon: 'sad-outline', color: '#64748b' },
-  { icon: 'remove-circle-outline', color: '#94a3b8' },
-  { icon: 'happy-outline', color: '#A855F7' }, // Adjusted to match generic set
-  { icon: 'happy-outline', color: '#F472B6' },
-  { icon: 'heart-outline', color: '#EC4899' },
-];
+const SUGGESTED_TAGS = ['#Reflection', '#Gratitude', '#Work', '#Family', '#Rest', '#Clarity'] as const;
 
 export default function JournalScreen() {
-  const { theme } = useTheme() as any;
-  const isLight = theme.mode === "light";
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 900;
 
-  // Voice Recorder
   const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecorder();
+  const { displayName } = useSoulKindred();
+  const companionName = useAppStore((s) => s.companionName);
+  const daysTogether = useAppStore((s) => s.daysTogether);
+  const addToVault = useAppStore((s) => s.addToVault);
+  const completeDailyCheckIn = useAppStore((s) => s.completeDailyCheckIn);
+  const vaultItems = useAppStore((s) => s.vaultItems);
+
+  const [mood, setMood] = useState(2);
+  const [reflection, setReflection] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>(['#Reflection']);
+  const [gratitudes, setGratitudes] = useState(['', '', '']);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const resolvedUserName =
+    displayName && displayName.trim().length > 0 && displayName !== 'You' ? displayName : 'Jamie';
+  const resolvedCompanion =
+    companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
+      ? companionName
+      : 'Aria';
+
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }, []);
+
+  const todayLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }),
+    []
+  );
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
 
   const handleMicPress = async () => {
     if (isRecording) {
       const text = await stopRecording();
       if (text) {
-        setReflection(prev => prev + (prev ? ' ' : '') + text);
+        setReflection((prev) => prev + (prev ? ' ' : '') + text);
       }
     } else {
       await startRecording();
     }
   };
 
-  const { displayName, rpmIconUrl } = useSoulKindred();
-  const streak = useStreak();
-  const addToVault = useAppStore((state) => state.addToVault);
-  const logMood = useAppStore((state) => state.logMood);
-
-  const [mood, setMood] = useState(2);
-  const [reflection, setReflection] = useState('');
-  const [gratitudes, setGratitudes] = useState(['', '', '']);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const MOODS_DATA = useMemo(() => [
-    { label: 'Sad', emoji: '😔', color: isLight ? '#94A3B8' : '#475569' },
-    { label: 'Neutral', emoji: '😐', color: isLight ? '#64748B' : '#94A3B8' },
-    { label: 'Calm', emoji: '🙂', color: theme.accent },
-    { label: 'Happy', emoji: '😊', color: theme.primary },
-    { label: 'Inspired', emoji: '✨', color: theme.alert },
-  ], [isLight, theme]);
-
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good Morning";
-    if (hour < 17) return "Good Afternoon";
-    return "Good Evening";
-  }, []);
-
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
-
   const handleSave = () => {
-    if (!reflection.trim()) return;
+    const hasGratitude = gratitudes.some((g) => g.trim().length > 0);
+    if (!reflection.trim() && !hasGratitude) {
+      Alert.alert('Take your time', 'Write a few words or one small gratitude before saving.');
+      return;
+    }
 
     setIsSaving(true);
+    completeDailyCheckIn(mood);
 
-    // Log Mood History
-    logMood(mood);
-
-    // Construct Vault Item
     const selectedMood = MOODS_DATA[mood];
+    const gratitudeTags = gratitudes
+      .filter((g) => g.trim().length > 0)
+      .map((g) => `#${g.trim().split(/\s+/).slice(0, 2).join('')}`);
 
     addToVault({
       id: Date.now().toString(),
       type: 'journal',
-      title: 'Daily Journal',
-      content: reflection,
+      title: `Reflection · ${selectedMood.label}`,
+      content: reflection.trim() || gratitudes.filter(Boolean).join(' • '),
       date: new Date().toISOString(),
       mood: selectedMood.label,
       moodColor: selectedMood.color,
-      tags: ['#Journal', ...gratitudes.filter(g => g.trim()).map(g => `#${g.trim().replace(/\s+/g, '')}`)]
+      tags: Array.from(new Set([...selectedTags, ...gratitudeTags])),
     });
 
     setIsSaving(false);
     setReflection('');
     setGratitudes(['', '', '']);
-    // Navigate to Vault to show result, or just back
-    router.push('/(drawer)/vault');
+    Alert.alert('Saved to your Vault', 'Your reflection has been quietly kept for you.');
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-      <LinearGradient
-        colors={isLight ? theme.chatGradient : ['#1E293B', '#0F172A']}
-        style={StyleSheet.absoluteFill}
-      />
+  const recentJournals = useMemo(
+    () => vaultItems.filter((item) => item.type === 'journal').slice(0, 3),
+    [vaultItems]
+  );
 
-      <QuantumHeader
-        left={
-          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-            <Ionicons name="chevron-back" size={24} color={isLight ? "#1A202C" : "#FFFFFF"} />
-          </Pressable>
-        }
-        center={<Text style={[styles.headerTitle, { color: isLight ? "#1A202C" : "#FFFFFF" }]}>JOURNAL</Text>}
-        right={
-          <Pressable style={styles.headerBtn}>
-            <Ionicons name="calendar-outline" size={22} color={isLight ? "#1A202C" : "#FFFFFF"} />
-            <View style={[styles.notifDot, { borderColor: theme.appBackground }]} />
-          </Pressable>
-        }
-      />
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuaryTopHeader />
 
       <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingTop: 130, paddingBottom: tabBarScrollPadding(insets.bottom) }
+          {
+            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + (isWide ? 28 : 18),
+            paddingBottom: tabBarScrollPadding(insets.bottom),
+          },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Daily Affirmation Ticker */}
-        <AffirmationTicker />
-
-        {/* Hero Greeting */}
-        <View style={styles.hero}>
-          <Text style={[styles.dateText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{today}</Text>
-          <Text style={[styles.greetingText, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h1 }]}>
-            {greeting}, {displayName === 'You' ? 'Soul' : displayName}
-          </Text>
-          <Text style={[styles.quoteText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.main }]}>
-            "Growth begins when we start to check in with ourselves."
-          </Text>
-        </View>
-
-        {/* Mood Selector */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h2 }]}>How are you feeling?</Text>
-            <View style={[styles.streakBadge, { borderColor: `${theme.secondary}40` }]}>
-              <Text style={[styles.streakText, { color: theme.secondaryText, fontFamily: theme.typography.h3 }]}>Streak: {streak} Days 🔥</Text>
-            </View>
-          </View>
-          <View style={styles.moodRow}>
-            {MOODS_DATA.map((m, idx) => (
-              <Pressable key={idx} onPress={() => setMood(idx)} style={styles.moodItem}>
-                {idx === mood ? (
-                  <LinearGradient colors={[theme.accent, theme.alert]} style={styles.moodActiveGlow}>
-                    <Text style={{ fontSize: 32 }}>{m.emoji}</Text>
-                  </LinearGradient>
-                ) : (
-                  <Text style={{ fontSize: 28, opacity: isLight ? 0.35 : 0.6 }}>{m.emoji}</Text>
-                )}
-              </Pressable>
-            ))}
-          </View>
-          <Text style={[styles.subHint, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : 'rgba(255,255,255,0.7)' }]}>Select an emoji to log your mood</Text>
-        </View>
-
-        {/* Insight Card */}
-        <GlowCard isLight={isLight}>
-          <View style={styles.insightHeader}>
-            <View style={styles.avatarMini}>
-              {rpmIconUrl ? (
-                <Image source={{ uri: rpmIconUrl }} style={styles.avatarImage} />
-              ) : (
-                <Ionicons name="person-circle" size={32} color={theme.primary} />
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.insightLabel, { color: theme.accentText, fontFamily: theme.typography.h3 }]}>Soul Kindred Remembers:</Text>
-              <Text style={[styles.insightContent, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.main }]}>
-                "Yesterday you mentioned feeling anxious about the presentation. Since you're feeling better today, did it go well?"
+        <View style={isWide ? styles.maxContentWide : styles.maxContentMobile}>
+          {/* Page Header */}
+          <View style={[styles.headerRow, !isWide && styles.headerRowStacked]}>
+            <View style={styles.headerLeft}>
+              <View style={styles.eyebrowRow}>
+                <ExpoImage
+                  source={HOME_SVG_ICONS.moon.source}
+                  style={{ width: 20, height: 20 }}
+                  contentFit="contain"
+                />
+                <Text style={styles.eyebrowText}>{todayLabel.toUpperCase()} · REFLECTION LAKE</Text>
+              </View>
+              <Text style={[styles.pageTitle, !isWide && styles.pageTitleMobile]}>
+                {greeting}, {resolvedUserName}
+                <Text style={styles.cyanAccent}>.</Text>
               </Text>
-            </View>
-          </View>
-        </GlowCard>
-
-        {/* Integrated Reflection Area */}
-        <View style={styles.section}>
-          <GlowCard isLight={isLight}>
-            <View style={styles.cardHeader}>
-              <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', marginBottom: 4, fontFamily: theme.typography.h2 }]}>Today's Reflection</Text>
-              <Text style={[styles.sectionSub, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.main }]}>
-                What was the most meaningful part of your day?
+              <Text style={styles.pageSub}>
+                “Growth begins when we slow down long enough to listen to ourselves.”
               </Text>
             </View>
 
-            <View style={[styles.reflectionInputArea, { backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.05)', borderRadius: 20, margin: 12 }]}>
-              <TextInput
-                style={[styles.reflectionInput, { color: isLight ? '#1A202C' : '#FFFFFF', padding: 16, fontFamily: theme.typography.main }]}
-                placeholder="Start writing here..."
-                placeholderTextColor={isLight ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.55)"}
-                multiline
-                value={reflection}
-                onChangeText={setReflection}
-              />
-
-              {/* Internal Action Buttons */}
-              <View style={styles.internalActions}>
-                <Pressable style={styles.internalBtn} onPress={handleMicPress}>
-                  <LinearGradient
-                    colors={isRecording ? ['#EF4444', '#DC2626'] : (isProcessing ? ['#F59E0B', '#D97706'] : [theme.primary, theme.accent])}
-                    style={styles.sideBtnGradient}
-                  >
-                    <Ionicons name={isRecording ? "stop" : (isProcessing ? "ellipsis-horizontal" : "mic")} size={24} color="#fff" />
-                  </LinearGradient>
-                </Pressable>
-                <Pressable style={styles.internalBtn} onPress={handleSave}>
-                  <LinearGradient colors={[theme.alert, theme.accent]} style={styles.sideBtnGradient}>
-                    {isSaving ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="checkmark" size={24} color="#fff" />}
-                  </LinearGradient>
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.cardFooter}>
-              <View style={styles.tagRow}>
-                <Tag label="#Work" isLight={isLight} />
-                <Tag label="#Family" isLight={isLight} />
-                <Tag label="#Anxiety" isLight={isLight} />
-                <Pressable style={[styles.addTag, { borderColor: isLight ? 'rgba(0,0,0,0.15)' : 'rgba(255,255,255,0.15)' }]}>
-                  <Text style={[styles.addTagText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>+ Add Tag</Text>
-                </Pressable>
-              </View>
-            </View>
-          </GlowCard>
-        </View>
-
-        {/* Gratitude Moment */}
-        <View style={styles.section}>
-          <View style={styles.gratitudeHeader}>
-            <Ionicons name="sunny" size={20} color="#FBBF24" />
-            <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF' }]}>Gratitude Moment</Text>
-          </View>
-          <View style={styles.gratitudeList}>
-            {[1, 2, 3].map((num, i) => (
-              <View key={num} style={[styles.gratitudeItem, { backgroundColor: isLight ? `${theme.accent}15` : 'rgba(139, 92, 246, 0.1)' }]}>
-                <Text style={[styles.gratitudeNum, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{num}.</Text>
-                <View style={[styles.gratitudeInputWrap, { backgroundColor: isLight ? '#FFFFFF' : 'rgba(255,255,255,0.05)' }]}>
-                  <TextInput
-                    style={[styles.gratitudeInput, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.main }]}
-                    placeholder="I am grateful for..."
-                    placeholderTextColor={isLight ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.55)"}
-                    value={gratitudes[i]}
-                    onChangeText={(val) => {
-                      const newG = [...gratitudes];
-                      newG[i] = val;
-                      setGratitudes(newG);
-                    }}
-                  />
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Emotional Rhythm */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h2 }]}>Emotional Rhythm</Text>
-            <Pressable>
-              <Text style={[styles.viewReport, { color: theme.primaryText, fontFamily: theme.typography.main }]}>View Full Report</Text>
+            <Pressable
+              onPress={() => router.push('/(drawer)/vault')}
+              style={({ pressed }) => [pressed && styles.pressed]}
+            >
+              <LuminousGlass radius={16} contentStyle={styles.vaultPillContent}>
+                <ExpoImage
+                  source={HOME_SVG_ICONS.calendar.source}
+                  style={{ width: 22, height: 22 }}
+                  contentFit="contain"
+                />
+                <Text style={styles.vaultPillText}>
+                  <Text style={styles.vaultPillBold}>Day {daysTogether}</Text> · Open Soul Vault
+                </Text>
+                <ExpoImage
+                  source={HOME_SVG_ICONS.chevronRight.source}
+                  style={{ width: 18, height: 18 }}
+                  contentFit="contain"
+                />
+              </LuminousGlass>
             </Pressable>
           </View>
-          <GlowCard isLight={isLight}>
-            <View style={styles.chartContentInner}>
-              <View style={styles.yAxisLabels}>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>High</Text>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Med</Text>
-                <Text style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>Low</Text>
-              </View>
-              <View style={styles.chartArea}>
-                <Svg height="80" width={width - 120}>
-                  <Path
-                    d="M0,50 Q40,10 80,45 T160,20 T240,60"
-                    fill="none"
-                    stroke={theme.alert}
-                    strokeWidth="3"
+
+          {/* Main 2-Column Layout on Wide / Stacked on Mobile */}
+          <View style={[styles.grid, isWide ? styles.gridWide : styles.gridStacked]}>
+            {/* Left Primary Column: Mood + Reflection Editor */}
+            <View style={styles.primaryCol}>
+              {/* Mood Check-In Card */}
+              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
+                <View style={styles.cardHeaderRow}>
+                  <View style={styles.kickerRow}>
+                    <ExpoImage
+                      source={HOME_SVG_ICONS.heart.source}
+                      style={{ width: 20, height: 20 }}
+                      contentFit="contain"
+                    />
+                    <Text style={styles.cardKicker}>EMOTIONAL WEATHER</Text>
+                  </View>
+                  <ExpoImage
+                    source={HOME_EMOJIS.checkin}
+                    style={{ width: 34, height: 34 }}
+                    contentFit="contain"
                   />
-                  <Circle cx="80" cy="45" r="4" fill={theme.alert} />
-                  <Circle cx="160" cy="20" r="4" fill={theme.primary} />
-                </Svg>
-                <View style={styles.xAxisLabels}>
-                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, idx) => (
-                    <Text key={`${d}-${idx}`} style={[styles.chartAxisText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)' }]}>{d}</Text>
+                </View>
+
+                <Text style={styles.cardTitle}>How are you feeling right now?</Text>
+
+                <View style={styles.moodRow}>
+                  {MOODS_DATA.map((m, idx) => {
+                    const active = idx === mood;
+                    return (
+                      <Pressable
+                        key={m.label}
+                        onPress={() => setMood(idx)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Mood: ${m.label}`}
+                        style={[styles.moodTile, active && styles.moodTileActive]}
+                      >
+                        <Text style={styles.moodEmoji}>{m.emoji}</Text>
+                        <Text style={[styles.moodLabel, active && styles.moodLabelActive]}>
+                          {m.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </LuminousGlass>
+
+              {/* Today's Reflection Editor */}
+              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
+                <View style={styles.cardHeaderRow}>
+                  <View>
+                    <Text style={styles.cardKicker}>PRIVATE PAGE</Text>
+                    <Text style={styles.cardTitle}>Today’s Reflection</Text>
+                  </View>
+                  <Pressable
+                    onPress={handleMicPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={isRecording ? 'Stop voice note' : 'Record voice note'}
+                    style={({ pressed }) => [
+                      styles.micBtn,
+                      isRecording && styles.micBtnRecording,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Ionicons
+                      name={isRecording ? 'stop' : isProcessing ? 'ellipsis-horizontal' : 'mic-outline'}
+                      size={20}
+                      color="#FFFFFF"
+                    />
+                  </Pressable>
+                </View>
+                <Text style={styles.cardSub}>
+                  What lingered in your mind today, even briefly?
+                </Text>
+
+                <View style={styles.editorBox}>
+                  <TextInput
+                    style={styles.editorInput}
+                    placeholder="Start writing freely... your words stay private in your sanctuary."
+                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                    multiline
+                    value={reflection}
+                    onChangeText={setReflection}
+                    textAlignVertical="top"
+                  />
+                </View>
+
+                {/* Tags */}
+                <View style={styles.tagRow}>
+                  {SUGGESTED_TAGS.map((tag) => {
+                    const active = selectedTags.includes(tag);
+                    return (
+                      <Pressable
+                        key={tag}
+                        onPress={() => toggleTag(tag)}
+                        style={[styles.tagChip, active && styles.tagChipActive]}
+                      >
+                        <Text style={[styles.tagText, active && styles.tagTextActive]}>{tag}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {/* Primary Save CTA */}
+                <Pressable
+                  onPress={handleSave}
+                  disabled={isSaving}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save reflection entry"
+                  style={({ pressed }) => [styles.saveBtnWrap, pressed && styles.pressed]}
+                >
+                  <LinearGradient
+                    colors={SANCTUARY_TOKENS.ctaGradient}
+                    locations={[0.06, 0.48, 0.94]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.saveBtn}
+                  >
+                    {isSaving ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Text style={styles.saveBtnText}>Save Reflection</Text>
+                        <ExpoImage
+                          source={HOME_SVG_ICONS.arrowWhite.source}
+                          style={{ width: 20, height: 20 }}
+                          contentFit="contain"
+                        />
+                      </>
+                    )}
+                  </LinearGradient>
+                </Pressable>
+              </LuminousGlass>
+            </View>
+
+            {/* Right Rail: Aria Remembers + Gratitude + Recent Pages */}
+            <View style={[styles.sideCol, isWide ? styles.sideColWide : styles.sideColMobile]}>
+              {/* Companion Memory Prompt */}
+              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
+                <View style={styles.memoryHeader}>
+                  <View style={styles.memoryAvatarRing}>
+                    <ExpoImage
+                      source={HOME_IMAGES.companionAvatar}
+                      style={styles.memoryAvatar}
+                      contentFit="cover"
+                    />
+                  </View>
+                  <View style={styles.flex1}>
+                    <Text style={styles.cardKicker}>{resolvedCompanion.toUpperCase()} REMEMBERS</Text>
+                    <Text style={styles.memoryTitle}>A gentle thread</Text>
+                  </View>
+                </View>
+                <Text style={styles.memoryQuote}>
+                  “Earlier this week you wanted more unhurried evenings. Did you find a quiet pocket of time for yourself today?”
+                </Text>
+              </LuminousGlass>
+
+              {/* Gratitude Moment */}
+              <LuminousGlass radius={24} contentStyle={styles.cardPad}>
+                <View style={styles.kickerRow}>
+                  <ExpoImage
+                    source={HOME_EMOJIS.spark}
+                    style={{ width: 18, height: 18 }}
+                    contentFit="contain"
+                  />
+                  <Text style={styles.goldKicker}>GRATITUDE MOMENT</Text>
+                </View>
+                <Text style={styles.cardTitleSmall}>Three small bright spots</Text>
+
+                <View style={styles.gratitudeList}>
+                  {[0, 1, 2].map((i) => (
+                    <View key={i} style={styles.gratitudeRow}>
+                      <Text style={styles.gratitudeNum}>{i + 1}.</Text>
+                      <TextInput
+                        style={styles.gratitudeInput}
+                        placeholder="I’m grateful for..."
+                        placeholderTextColor="rgba(166, 202, 226, 0.48)"
+                        value={gratitudes[i]}
+                        onChangeText={(val) => {
+                          const next = [...gratitudes];
+                          next[i] = val;
+                          setGratitudes(next);
+                        }}
+                      />
+                    </View>
                   ))}
                 </View>
-              </View>
-            </View>
-          </GlowCard>
-        </View>
+              </LuminousGlass>
 
-        {/* Save CTA */}
-        <Pressable style={styles.saveBtn} onPress={handleSave} disabled={isSaving}>
-          <LinearGradient
-            colors={isSaving ? ['#94A3B8', '#64748B'] : [theme.alert, theme.accent]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.saveGradient}
-          >
-            <Text style={[styles.saveText, { fontFamily: theme.typography.button }]}>
-              {isSaving ? 'Saving...' : 'Save Entry'}
-            </Text>
-            {!isSaving && <Ionicons name="checkmark" size={20} color="#fff" />}
-          </LinearGradient>
-        </Pressable>
+              {/* Recent Saved Pages */}
+              {recentJournals.length > 0 && (
+                <LuminousGlass radius={24} contentStyle={styles.cardPad}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={styles.cardTitleSmall}>Recent Pages</Text>
+                    <Pressable onPress={() => router.push('/(drawer)/vault')}>
+                      <Text style={styles.linkCyan}>See Vault →</Text>
+                    </Pressable>
+                  </View>
+                  <View style={styles.recentList}>
+                    {recentJournals.map((entry) => (
+                      <View key={entry.id} style={styles.recentItem}>
+                        <Text style={styles.recentTitle} numberOfLines={1}>
+                          {entry.title}
+                        </Text>
+                        <Text style={styles.recentBody} numberOfLines={2}>
+                          {entry.content}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </LuminousGlass>
+              )}
+            </View>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
-function Tag({ label, isLight }: { label: string; isLight: boolean }) {
-  const { theme } = useTheme() as any;
-  return (
-    <View style={[styles.tag, { backgroundColor: isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)' }]}>
-      <Text style={[styles.tagText, { color: isLight ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255, 0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: {
+  root: {
+    flex: 1,
+    backgroundColor: SANCTUARY_TOKENS.bgBase,
+  },
+  flex1: {
     flex: 1,
   },
-  headerBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: 3,
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 10,
-    right: 12,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#22C55E',
-    borderWidth: 1.5,
-    borderColor: '#020617',
+  scrollView: {
+    flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 28, // Increased outer padding
+    flexGrow: 1,
   },
-  hero: {
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  dateText: {
-    fontSize: 12,
-    fontWeight: '800',
-    marginBottom: 8,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-  },
-  greetingText: {
-    fontSize: 28,
-    fontWeight: '900',
-    marginBottom: 12,
-    letterSpacing: -0.5,
-  },
-  quoteText: {
-    fontSize: 14,
-    fontStyle: 'italic',
-    textAlign: 'center',
-    lineHeight: 22,
-    paddingHorizontal: 20,
-    letterSpacing: 0.2,
-  },
-  section: {
-    marginBottom: 32,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  sectionSub: {
-    fontSize: 14,
-    marginTop: -10,
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-  streakBadge: {
-    backgroundColor: 'rgba(34, 197, 94, 0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(34, 197, 94, 0.2)',
-  },
-  streakText: {
-    color: '#22C55E',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  moodRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  moodItem: {
-    width: 54,
-    height: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moodActiveGlow: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#A855F7',
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 10,
-  },
-  subHint: {
-    color: 'rgba(255,255,255,0.2)',
-    fontSize: 12,
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  insightHeader: {
-    flexDirection: 'row',
-    gap: 16,
-    padding: 20,
-  },
-  avatarMini: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarImage: {
+  maxContentWide: {
+    maxWidth: 1232,
     width: '100%',
-    height: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 28,
   },
-  insightLabel: {
-    color: '#A855F7',
-    fontSize: 12,
-    fontWeight: '900',
-    marginBottom: 4,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+  maxContentMobile: {
+    width: '100%',
+    paddingHorizontal: 16,
   },
-  insightContent: {
-    fontSize: 14,
-    lineHeight: 20,
-    flexShrink: 1,
-    paddingRight: 40,
-    fontWeight: '500',
-  },
-  cardHeader: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 12,
-  },
-  reflectionInputArea: {
-    height: 240,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  reflectionInput: {
-    flex: 1,
-    fontSize: 16,
-    lineHeight: 24,
-    textAlignVertical: 'top',
-    fontWeight: '500',
-  },
-  internalActions: {
-    position: 'absolute',
-    bottom: 16,
-    left: 16,
-    right: 16,
+  headerRow: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    zIndex: 10,
+    gap: 16,
   },
-  internalBtn: {
-    width: 56, // Large buttons
-    height: 56,
-    borderRadius: 28,
-    shadowColor: '#5ED5FF',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+  headerRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
   },
-  cardFooter: {
-    paddingHorizontal: 24,
-    paddingBottom: 24,
+  headerLeft: {
+    flexShrink: 1,
   },
-  tagRow: {
+  eyebrowRow: {
     flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginTop: 10,
-  },
-  tag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  tagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  addTag: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
-  addTagText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sideBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    shadowColor: '#5ED5FF',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  sideBtnGradient: {
-    flex: 1,
-    borderRadius: 28, // Match button radius
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 8,
   },
-  gratitudeHeader: {
+  eyebrowText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 13,
+    letterSpacing: 1.9,
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  pageTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 46,
+    lineHeight: 52,
+    letterSpacing: -1.3,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 6,
+  },
+  pageTitleMobile: {
+    fontSize: 32,
+    lineHeight: 38,
+    letterSpacing: -0.8,
+  },
+  cyanAccent: {
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  pageSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 15,
+    lineHeight: 22,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 6,
+  },
+  vaultPillContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  gratitudeList: {
-    gap: 12,
+  vaultPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textMuted,
   },
-  gratitudeItem: {
+  vaultPillBold: {
+    fontWeight: '800',
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  grid: {
+    marginTop: 24,
+    gap: 20,
+  },
+  gridWide: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  gridStacked: {
+    flexDirection: 'column',
+  },
+  primaryCol: {
+    flex: 1,
+    gap: 20,
+  },
+  sideCol: {
+    gap: 16,
+  },
+  sideColWide: {
+    width: 360,
+  },
+  sideColMobile: {
+    width: '100%',
+  },
+  cardPad: {
+    padding: 20,
+  },
+  cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 60,
-    borderRadius: 20,
-    paddingHorizontal: 12,
+    justifyContent: 'space-between',
     gap: 12,
-    borderWidth: 0.8,
-    borderColor: 'rgba(0,0,0,0.1)',
+  },
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cardKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 1.4,
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  goldKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 12,
+    letterSpacing: 1.4,
+    color: SANCTUARY_TOKENS.gold,
+  },
+  cardTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 26,
+    lineHeight: 32,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 6,
+  },
+  cardTitleSmall: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 21,
+    lineHeight: 28,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 4,
+  },
+  cardSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 4,
+  },
+  moodRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  moodTile: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.2)',
+    backgroundColor: 'rgba(7, 15, 34, 0.65)',
+  },
+  moodTileActive: {
+    borderColor: SANCTUARY_TOKENS.cyanBright,
+    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+  },
+  moodEmoji: {
+    fontSize: 26,
+  },
+  moodLabel: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 12,
+    fontWeight: '600',
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 6,
+  },
+  moodLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  micBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(21, 43, 84, 0.85)',
+    borderWidth: 1.5,
+    borderColor: SANCTUARY_TOKENS.glassBorderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtnRecording: {
+    backgroundColor: '#DC2626',
+    borderColor: '#FCA5A5',
+  },
+  editorBox: {
+    marginTop: 14,
+    minHeight: 190,
+    borderRadius: 16,
+    backgroundColor: 'rgba(6, 13, 30, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.24)',
+    padding: 16,
+  },
+  editorInput: {
+    flex: 1,
+    minHeight: 158,
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 16,
+    lineHeight: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
+  },
+  tagChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.24)',
+    backgroundColor: 'rgba(10, 22, 48, 0.65)',
+  },
+  tagChipActive: {
+    borderColor: SANCTUARY_TOKENS.cyan,
+    backgroundColor: 'rgba(56, 189, 248, 0.22)',
+  },
+  tagText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    fontWeight: '700',
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  tagTextActive: {
+    color: '#FFFFFF',
+  },
+  saveBtnWrap: {
+    marginTop: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: SANCTUARY_TOKENS.ctaBorder,
+    overflow: 'hidden',
     ...Platform.select({
-      ios: {
-        shadowColor: '#8B5CF6',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-      },
-      android: {
-        elevation: 3,
-      },
+      web: {
+        boxShadow: '0px 0px 20px 0px rgba(82, 235, 255, 0.45), 0px 6px 20px 0px rgba(168, 85, 247, 0.55)',
+      } as any,
     }),
   },
-  gratitudeNum: {
-    fontSize: 16,
-    fontWeight: '900',
-    width: 20,
-    textAlign: 'center',
-  },
-  gratitudeInputWrap: {
-    flex: 1,
-    height: 44,
-    borderRadius: 12,
+  saveBtn: {
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 10,
+  },
+  saveBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  memoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  memoryAvatarRing: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: 'rgba(103, 243, 255, 0.6)',
+    overflow: 'hidden',
+  },
+  memoryAvatar: {
+    width: '100%',
+    height: '100%',
+  },
+  memoryTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 19,
+    color: SANCTUARY_TOKENS.textPrimary,
+    marginTop: 2,
+  },
+  memoryQuote: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 22,
+    color: SANCTUARY_TOKENS.textQuote,
+  },
+  gratitudeList: {
+    marginTop: 12,
+    gap: 10,
+  },
+  gratitudeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(6, 13, 30, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.22)',
+    borderRadius: 12,
     paddingHorizontal: 12,
+    minHeight: 46,
+  },
+  gratitudeNum: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.gold,
+    width: 18,
   },
   gratitudeInput: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textPrimary,
+    paddingVertical: 10,
   },
-  viewReport: {
-    color: '#5ED5FF',
-    fontSize: 12,
+  linkCyan: {
+    fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.cyan,
   },
-  chartContentInner: {
-    padding: 24,
-    flexDirection: 'row',
-    gap: 16,
-  },
-  yAxisLabels: {
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  chartAxisText: {
-    fontSize: 12,
-    fontWeight: '900',
-  },
-  chartArea: {
-    flex: 1,
-  },
-  xAxisLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  recentList: {
     marginTop: 12,
-    paddingHorizontal: 4,
+    gap: 10,
   },
-  saveBtn: {
-    height: 64,
-    borderRadius: 32,
-    overflow: 'hidden',
-    marginTop: 10,
-    marginBottom: 20,
-    elevation: 10,
-    shadowColor: '#A855F7',
-    shadowOpacity: 0.3,
-    shadowRadius: 15,
+  recentItem: {
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(6, 13, 30, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.16)',
   },
-  saveGradient: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+  recentTitle: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textPrimary,
   },
-  saveText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
+  recentBody: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 3,
+  },
+  pressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.985 }],
   },
 });

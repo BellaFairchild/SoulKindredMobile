@@ -1,74 +1,209 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '@/context/AppTheme';
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  Linking,
+  useWindowDimensions,
+} from 'react-native';
 import { Stack } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuarySubHeader } from '@/components/home/SanctuaryTopHeader';
+
+const SECTIONS = [
+  {
+    title: '1. Basics',
+    bullets: [
+      { label: 'Age:', text: 'You must be at least 18 years old to use Soul Kindred.' },
+      { label: 'Use:', text: 'Personal, non-commercial use only.' },
+    ],
+  },
+  {
+    title: '2. AI Companion Usage',
+    bullets: [
+      {
+        label: 'Generated Content:',
+        text: 'Conversations are generated on-the-fly. The AI is a fictional companion, not a person.',
+      },
+      {
+        label: 'No Harassment:',
+        text: 'Do not use the app to generate hate speech, abuse, or illegal content.',
+      },
+      {
+        label: 'Reporting:',
+        text: 'Please report any offensive or unsafe content using the in-app reporting tools.',
+      },
+    ],
+  },
+  {
+    title: '3. Subscriptions',
+    bullets: [
+      {
+        label: 'Billing:',
+        text: 'Managed securely by Apple App Store or Google Play.',
+      },
+      {
+        label: 'Cancellation:',
+        text: 'Cancel anytime via your device subscription settings at least 24 hours before renewal.',
+      },
+    ],
+  },
+  {
+    title: '4. Prohibited Content (EULA)',
+    body: 'Zero tolerance for defamatory, discriminatory, or pornographic content. Abuse may result in account suspension or termination.',
+  },
+  {
+    title: '5. Medical Disclaimer',
+    body: 'Soul Kindred is NOT a medical device, clinical service, or licensed therapist. If you are in crisis, please contact emergency services or 988 immediately.',
+  },
+];
 
 export default function TermsOfServiceScreen() {
-    const { theme } = useTheme() as any;
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 820;
 
-    return (
-        <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-            <Stack.Screen options={{ title: "Terms of Service", headerBackTitle: "Back" }} />
-            {/* Gradient removed to fix visibility in light mode */}
+  return (
+    <View style={styles.root}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuarySubHeader
+        kicker="SANCTUARY GUIDELINES"
+        title="Terms of Service"
+        accentColor={SANCTUARY_TOKENS.gold}
+      />
 
-            <ScrollView contentContainerStyle={styles.content}>
-                <Text style={[styles.title, { color: theme.text }]}>Terms of Service</Text>
-                <Text style={[styles.date, { color: theme.secondaryText }]}>Last Updated: January 11, 2026</Text>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 24) + 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
+          <LuminousGlass radius={24} showTopLightPass contentStyle={styles.introCard}>
+            <Text style={styles.datePill}>LAST UPDATED · JANUARY 11, 2026</Text>
+            <Text style={styles.introText}>
+              Welcome to <Text style={styles.bold}>Soul Kindred</Text>. By using our app, you agree
+              to these terms and community guidelines.
+            </Text>
+          </LuminousGlass>
 
-                <Text style={[styles.p, { color: theme.text }]}>
-                    Welcome to <Text style={styles.bold}>Soul Kindred</Text>. By using our app, you agree to these terms.
-                </Text>
-
-                <Text style={[styles.h2, { color: theme.primaryText }]}>1. Basics</Text>
-                <View style={styles.bullet}>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Age:</Text> You must be at least 17 years old.</Text>
-                    <Text style={[styles.bulletPoint, { color: theme.text }]}>• <Text style={styles.bold}>Use:</Text> Personal, non-commercial use only.</Text>
+          {SECTIONS.map((sec) => (
+            <LuminousGlass key={sec.title} radius={22} contentStyle={styles.sectionCard}>
+              <Text style={styles.h2}>{sec.title}</Text>
+              {sec.body && <Text style={styles.p}>{sec.body}</Text>}
+              {sec.bullets && (
+                <View style={styles.bulletList}>
+                  {sec.bullets.map((b) => (
+                    <View key={b.label} style={styles.bulletRow}>
+                      <View style={styles.bulletDot} />
+                      <Text style={styles.bulletText}>
+                        <Text style={styles.bold}>{b.label} </Text>
+                        {b.text}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
+              )}
+            </LuminousGlass>
+          ))}
 
-                <Text style={[styles.h2, { color: theme.primaryText }]}>2. AI Companion Usage</Text>
-                <Text style={[styles.p, { color: theme.text }]}>
-                    • <Text style={styles.bold}>Generated Content:</Text> Conversations are generated on-the-fly. The AI is a fictional character, not a person.{"\n"}
-                    • <Text style={styles.bold}>No Harassment:</Text> Do not use the app to generate hate speech, abuse, or illegal content.{"\n"}
-                    • <Text style={styles.bold}>Reporting:</Text> Please report any offensive content using the reporting tools.
-                </Text>
-
-                <Text style={[styles.h2, { color: theme.primaryText }]}>3. Subscriptions</Text>
-                <Text style={[styles.p, { color: theme.text }]}>
-                    • <Text style={styles.bold}>Billing:</Text> Managed by Apple App Store / Google Play.{"\n"}
-                    • <Text style={styles.bold}>Cancellation:</Text> Must be done via your device Settings at least 24h before renewal.
-                </Text>
-
-                <Text style={[styles.h2, { color: theme.primaryText }]}>4. Prohibited Content (EULA)</Text>
-                <Text style={[styles.p, { color: theme.text }]}>
-                    Zero tolerance for defamatory, discriminatory, or pornographic content. Abuse may result in a ban.
-                </Text>
-
-                <Text style={[styles.h2, { color: theme.primaryText }]}>5. Medical Disclaimer</Text>
-                <Text style={[styles.p, { color: theme.text }]}>
-                    Soul Kindred is <Text style={styles.bold}>NOT</Text> a medical device or therapist. If you are in crisis, please contact emergency services immediately.
-                </Text>
-
-                <Text style={[styles.h2, { color: theme.primaryText }]}>6. Contact</Text>
-                <Text style={[styles.p, { color: theme.text }]}>
-                    Questions? Contact human support at:{"\n"}
-                    <Text style={[styles.bold, { color: theme.accentText }]}>support@soulkindred.com</Text>
-                </Text>
-
-                <View style={{ height: 40 }} />
-            </ScrollView>
+          <LuminousGlass radius={22} contentStyle={styles.sectionCard}>
+            <Text style={styles.h2}>6. Contact</Text>
+            <Text style={styles.p}>Questions? Contact human support anytime at:</Text>
+            <Pressable
+              onPress={() => Linking.openURL('mailto:support@soulkindred.com')}
+              style={({ pressed }) => [styles.emailPill, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name="mail-outline" size={16} color={SANCTUARY_TOKENS.gold} />
+              <Text style={styles.emailText}>support@soulkindred.com</Text>
+            </Pressable>
+          </LuminousGlass>
         </View>
-    );
+      </ScrollView>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
-    content: { padding: 24, paddingBottom: 60 },
-    title: { fontSize: 32, fontWeight: '800', marginBottom: 8 },
-    date: { fontSize: 14, marginBottom: 24 },
-    h2: { fontSize: 20, fontWeight: '700', marginTop: 24, marginBottom: 12 },
-    p: { fontSize: 16, lineHeight: 24, marginBottom: 12, opacity: 0.9 },
-    bullet: { marginLeft: 8, marginBottom: 12 },
-    bulletPoint: { fontSize: 16, lineHeight: 24, marginBottom: 6, opacity: 0.9 },
-    bold: { fontWeight: '700' },
+  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  scrollContent: { paddingTop: 16 },
+  container: { alignSelf: 'center', width: '100%', gap: 14 },
+  maxWide: { maxWidth: 780, paddingHorizontal: 28 },
+  maxMobile: { paddingHorizontal: 16 },
+  introCard: { padding: 20, gap: 10 },
+  datePill: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.4,
+    color: SANCTUARY_TOKENS.gold,
+  },
+  introText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 15,
+    lineHeight: 23,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  sectionCard: { padding: 20, gap: 10 },
+  h2: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 20,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  p: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 22,
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  bulletList: { gap: 8 },
+  bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  bulletDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: SANCTUARY_TOKENS.gold,
+    marginTop: 8,
+  },
+  bulletText: {
+    flex: 1,
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#D7E9F7',
+  },
+  bold: { fontWeight: '700', color: SANCTUARY_TOKENS.textPrimary },
+  emailPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: 'rgba(242, 208, 130, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(242, 208, 130, 0.45)',
+    marginTop: 4,
+  },
+  emailText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.gold,
+  },
 });

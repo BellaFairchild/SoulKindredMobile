@@ -3,493 +3,476 @@ import {
   Text,
   View,
   StyleSheet,
-  Image,
   ScrollView,
   Pressable,
   TextInput,
-  Switch,
-  Dimensions,
+  Alert,
+  Linking,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 
 import { useSoulKindred } from '@/state/useSoulKindred';
 import { useAuth } from '@/auth/useAuth';
-import { useStreak, useAffirmations } from '@/state/selectors';
-import { QuantumHeader } from '@/components/nav/QuantumHeader';
-import { useTheme } from '@/context/AppTheme';
 import { useAppStore } from '@/state/store';
-
-const { width } = Dimensions.get('window');
+import { useSubscription } from '@/context/SubscriptionContext';
+import {
+  LuminousGlass,
+  SanctuaryAuroraBackdrop,
+  SANCTUARY_FONTS,
+  SANCTUARY_TOKENS,
+} from '@/components/home/LuminousSurface';
+import { SanctuarySubHeader } from '@/components/home/SanctuaryTopHeader';
 
 export default function ProfileScreen() {
-  const { theme } = useTheme() as any;
-  const isLight = theme.mode === 'light';
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 820;
+
   const { displayName, userPhotoUrl, setUser } = useSoulKindred();
   const { user, logout } = useAuth();
-  const streak = useStreak();
-  const affirmations = useAffirmations();
-  const level = useAppStore(state => state.level);
-  const resonance = useAppStore(state => state.resonance);
+  const { isPremium } = useSubscription();
+  const daysTogether = useAppStore((s) => s.daysTogether);
+  const sparks = useAppStore((s) => s.sparks);
+  const level = useAppStore((s) => s.level);
 
-  const [nickname, setNickname] = useState(displayName);
+  const [nickname, setNickname] = useState(displayName || 'Friend');
   const [notifications, setNotifications] = useState(true);
+  const [savedToast, setSavedToast] = useState(false);
 
   const handleSave = () => {
-    setUser({ name: nickname });
-    // In a real app, you'd sync with backend here
-    router.back();
+    const trimmed = nickname.trim();
+    setUser({ name: trimmed || 'Friend' });
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 1800);
   };
 
-  return (
-    <View style={[styles.container, { backgroundColor: theme.appBackground }]}>
-      <LinearGradient
-        colors={isLight ? theme.chatGradient : ['#0f172a', '#020617']}
-        style={StyleSheet.absoluteFill}
-      />
+  const handleDeleteRequest = () => {
+    Alert.alert(
+      'Request Account Deletion',
+      'To permanently delete your account and wipe all stored data, please email support@soulkindred.com from your registered email address.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Email Support',
+          style: 'destructive',
+          onPress: () =>
+            Linking.openURL(
+              'mailto:support@soulkindred.com?subject=Account%20Deletion%20Request'
+            ),
+        },
+      ]
+    );
+  };
 
-      <QuantumHeader
-        left={
-          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-            <Ionicons name="chevron-back" size={24} color={isLight ? "#1A202C" : "#FFFFFF"} />
-          </Pressable>
+  const initial = (nickname.trim()[0] || user?.email?.[0] || 'S').toUpperCase();
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SanctuaryAuroraBackdrop />
+      <SanctuarySubHeader
+        kicker="YOUR SANCTUARY"
+        title="My Profile"
+        accentColor={SANCTUARY_TOKENS.cyan}
+        onBack={() =>
+          router.canGoBack() ? router.back() : router.replace('/(drawer)/(tabs)')
         }
-        center={<Text style={[styles.headerTitle, { color: isLight ? "#1A202C" : "#FFFFFF" }]}>My Profile</Text>}
-        right={
-          <Pressable onPress={handleSave} style={styles.saveBtn} hitSlop={8}>
-            <Text style={[styles.saveText, { color: theme.primaryText, fontFamily: theme.typography.button }]}>SAVE</Text>
+        rightSlot={
+          <Pressable
+            onPress={handleSave}
+            style={({ pressed }) => [styles.saveHeaderBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.saveHeaderText}>{savedToast ? 'Saved' : 'Save'}</Text>
           </Pressable>
         }
       />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 24) + 36 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Avatar Section */}
-        <View style={styles.avatarSection}>
-          <View style={styles.avatarWrapper}>
-            <LinearGradient
-              colors={[theme.primary, theme.accent]}
-              style={styles.avatarGlow}
+        <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
+          {/* Avatar Hero Card */}
+          <LuminousGlass radius={28} showTopLightPass contentStyle={styles.heroCard}>
+            <View style={styles.avatarRing}>
+              {userPhotoUrl ? (
+                <ExpoImage source={{ uri: userPhotoUrl }} style={styles.avatarImg} contentFit="cover" />
+              ) : (
+                <LinearGradient
+                  colors={['#0B8DB5', '#2B6EF5', '#7C3AED']}
+                  style={styles.avatarFallback}
+                >
+                  <Text style={styles.avatarInitial}>{initial}</Text>
+                </LinearGradient>
+              )}
+            </View>
+
+            <Text style={styles.userName}>
+              {nickname.trim() || 'Friend'}
+              <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
+            </Text>
+
+            {!!user?.email && <Text style={styles.userEmail}>{user.email}</Text>}
+
+            <Pressable
+              onPress={() => router.push(isPremium ? '/customer-center' : '/paywall')}
+              style={({ pressed }) => [styles.memberPill, pressed && styles.pressed]}
             >
-              <View style={styles.avatarInner}>
-                {userPhotoUrl ? (
-                  <Image source={{ uri: userPhotoUrl }} style={styles.avatarImage} />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarInitial}>{nickname[0] || '?'}</Text>
-                  </View>
-                )}
-              </View>
-            </LinearGradient>
-            <Pressable style={styles.editBtn}>
-              <LinearGradient colors={[theme.alert, theme.accent]} style={styles.editGradient}>
-                <Ionicons name="camera" size={16} color="#fff" />
-              </LinearGradient>
-            </Pressable>
-          </View>
-          <Text style={[styles.userName, { color: isLight ? '#1A202C' : '#FFFFFF', fontFamily: theme.typography.h1 }]}>{nickname}</Text>
-          <View style={[styles.badgeContainer, { backgroundColor: `${theme.alert}15` }]}>
-            <Ionicons name="sparkles" size={14} color={theme.alert} />
-            <Text style={[styles.badgeText, { color: theme.alertText, fontFamily: theme.typography.h3 }]}>Premium Member</Text>
-          </View>
-        </View>
-
-        {/* Stats Row */}
-        <View style={styles.statsRow}>
-          <StatCard value={streak.toString()} label="Streak" color={theme.alertText} />
-          <StatCard value={level.toString()} label="Soul Level" color={theme.primaryText} />
-          <StatCard value={resonance.toString()} label="Resonance" color={theme.secondaryText} />
-        </View>
-
-        {/* About You Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>About You</Text>
-          <BlurView intensity={isLight ? 40 : 10} style={[styles.sectionCard, { backgroundColor: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.03)' }]}>
-            <InputRow
-              label="Nickname"
-              value={nickname}
-              onChangeText={setNickname}
-              icon="person-outline"
-              subtext="This is what your companion will call you."
-              theme={theme}
-              isLight={isLight}
-            />
-            <InputRow
-              label="Account Email"
-              value={user?.email || ''}
-              editable={false}
-              icon="mail-outline"
-              theme={theme}
-              isLight={isLight}
-            />
-            <InputRow
-              label="Mobile Number"
-              placeholder="+1 (555) 123-4567"
-              icon="call-outline"
-              subtext="For emergency notifications and account security."
-              theme={theme}
-              isLight={isLight}
-            />
-            <InputRow
-              label="Birthday"
-              placeholder="mm/dd/yyyy"
-              icon="calendar-outline"
-              showArrow
-              theme={theme}
-              isLight={isLight}
-            />
-          </BlurView>
-        </View>
-
-        {/* Account & Settings Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: isLight ? theme.neutralDark : '#FFFFFF', fontFamily: theme.typography.h2 }]}>Account & Settings</Text>
-          <BlurView intensity={isLight ? 40 : 10} style={[styles.sectionCard, { backgroundColor: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.03)' }]}>
-            <SettingRow
-              label="Subscription Plan"
-              sublabel="Manage your premium access"
-              icon="card-outline"
-              iconBg="rgba(94, 213, 255, 0.1)"
-              iconColor="#5ED5FF"
-              showArrow
-              theme={theme}
-              isLight={isLight}
-            />
-            <View style={styles.divider} />
-            <SettingRow
-              label="Notifications"
-              sublabel="Daily nudges & messages"
-              icon="notifications-outline"
-              iconBg="rgba(34, 197, 94, 0.1)"
-              iconColor="#22C55E"
-              theme={theme}
-              isLight={isLight}
-            >
-              <Switch
-                value={notifications}
-                onValueChange={setNotifications}
-                trackColor={{ false: isLight ? '#cbd5e1' : '#1e293b', true: '#22C55E' }}
-                thumbColor={Platform.OS === 'ios' ? '#fff' : notifications ? '#fff' : isLight ? '#94a3b8' : '#475569'}
+              <Ionicons
+                name={isPremium ? 'sparkles' : 'leaf-outline'}
+                size={14}
+                color={isPremium ? SANCTUARY_TOKENS.gold : SANCTUARY_TOKENS.cyan}
               />
-            </SettingRow>
-            <View style={styles.divider} />
-            <SettingRow
-              label="Privacy & Data"
-              sublabel="Control your memory data"
-              icon="shield-checkmark-outline"
-              iconBg="rgba(249, 34, 255, 0.1)"
-              iconColor="#F922FF"
-              showArrow
-              theme={theme}
-              isLight={isLight}
-            />
-            <View style={styles.divider} />
-            <SettingRow
-              label="Log Out"
-              onPress={logout}
-              icon="log-out-outline"
-              iconBg="rgba(225, 29, 72, 0.1)"
-              iconColor="#E11D48"
-              theme={theme}
-              isLight={isLight}
-            />
-          </BlurView>
-        </View>
+              <Text
+                style={[
+                  styles.memberPillText,
+                  { color: isPremium ? SANCTUARY_TOKENS.gold : SANCTUARY_TOKENS.cyanSoft },
+                ]}
+              >
+                {isPremium ? 'Soul Plus Member' : 'Free Sanctuary · Upgrade'}
+              </Text>
+            </Pressable>
+          </LuminousGlass>
 
-        <Pressable style={styles.deleteBtn}>
-          <Text style={styles.deleteText}>Delete Account</Text>
-        </Pressable>
+          {/* Stats Row */}
+          <View style={styles.statsRow}>
+            <LuminousGlass radius={20} style={styles.statWrap} contentStyle={styles.statCard}>
+              <Text style={[styles.statVal, { color: SANCTUARY_TOKENS.cyan }]}>{daysTogether}</Text>
+              <Text style={styles.statLbl}>Days Together</Text>
+            </LuminousGlass>
+            <LuminousGlass radius={20} style={styles.statWrap} contentStyle={styles.statCard}>
+              <Text style={[styles.statVal, { color: SANCTUARY_TOKENS.gold }]}>{sparks}</Text>
+              <Text style={styles.statLbl}>Kindred Sparks</Text>
+            </LuminousGlass>
+            <LuminousGlass radius={20} style={styles.statWrap} contentStyle={styles.statCard}>
+              <Text style={[styles.statVal, { color: '#C4B5FD' }]}>Lvl {level}</Text>
+              <Text style={styles.statLbl}>Soul Level</Text>
+            </LuminousGlass>
+          </View>
+
+          {/* About You Card */}
+          <LuminousGlass radius={24} contentStyle={styles.cardPad}>
+            <Text style={styles.sectionKicker}>ABOUT YOU</Text>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Preferred Name</Text>
+              <View style={styles.inputWrap}>
+                <Ionicons name="person-outline" size={18} color={SANCTUARY_TOKENS.cyan} />
+                <TextInput
+                  style={styles.input}
+                  value={nickname}
+                  onChangeText={setNickname}
+                  placeholder="How should your companion greet you?"
+                  placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                  maxLength={40}
+                />
+              </View>
+              <Text style={styles.fieldHint}>Used in daily greetings and reflections.</Text>
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Account Email</Text>
+              <View style={[styles.inputWrap, styles.inputDisabled]}>
+                <Ionicons name="mail-outline" size={18} color={SANCTUARY_TOKENS.textMuted} />
+                <Text style={styles.readonlyText}>{user?.email || 'Signed in locally'}</Text>
+              </View>
+            </View>
+          </LuminousGlass>
+
+          {/* Account & Settings Links */}
+          <LuminousGlass radius={24} contentStyle={styles.cardPad}>
+            <Text style={styles.sectionKicker}>ACCOUNT & PREFERENCES</Text>
+
+            <Pressable
+              onPress={() => router.push('/customer-center')}
+              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: 'rgba(242, 208, 130, 0.14)' }]}>
+                <Ionicons name="card-outline" size={19} color={SANCTUARY_TOKENS.gold} />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.rowTitle}>Subscription Plan</Text>
+                <Text style={styles.rowSub}>
+                  {isPremium ? 'Manage your Soul Plus plan' : 'Explore Soul Plus benefits'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={SANCTUARY_TOKENS.textMuted} />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              onPress={() => setNotifications((n) => !n)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: notifications }}
+              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: 'rgba(92, 235, 255, 0.14)' }]}>
+                <Ionicons name="notifications-outline" size={19} color={SANCTUARY_TOKENS.cyan} />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.rowTitle}>Calm Check-In Reminders</Text>
+                <Text style={styles.rowSub}>Gentle daily nudges, never noisy</Text>
+              </View>
+              <View style={[styles.switchTrack, notifications && styles.switchTrackOn]}>
+                <View style={[styles.switchThumb, notifications && styles.switchThumbOn]} />
+              </View>
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              onPress={() => router.push('/legal/privacy')}
+              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: 'rgba(167, 139, 250, 0.15)' }]}>
+                <Ionicons name="shield-checkmark-outline" size={19} color="#C4B5FD" />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.rowTitle}>Privacy & Data Rights</Text>
+                <Text style={styles.rowSub}>How your reflections stay private</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={SANCTUARY_TOKENS.textMuted} />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              onPress={() => router.push('/(drawer)/support')}
+              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: 'rgba(45, 212, 191, 0.14)' }]}>
+                <Ionicons name="heart-outline" size={19} color="#5EEAD4" />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.rowTitle}>Get Help (24/7 Support)</Text>
+                <Text style={styles.rowSub}>988 Lifeline & international helplines</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={SANCTUARY_TOKENS.textMuted} />
+            </Pressable>
+
+            <View style={styles.divider} />
+
+            <Pressable
+              onPress={logout}
+              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: 'rgba(244, 63, 94, 0.14)' }]}>
+                <Ionicons name="log-out-outline" size={19} color="#FB7185" />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={[styles.rowTitle, { color: '#FDA4AF' }]}>Sign Out</Text>
+                <Text style={styles.rowSub}>Return to sign-in screen</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#FB7185" />
+            </Pressable>
+          </LuminousGlass>
+
+          <Pressable onPress={handleDeleteRequest} style={styles.deleteBtn}>
+            <Text style={styles.deleteText}>Request Account Deletion</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
-function StatCard({ value, label, color }: { value: string; label: string; color: string }) {
-  const { theme } = useTheme() as any;
-  const isLight = theme.mode === 'light';
-  return (
-    <BlurView intensity={isLight ? 40 : 15} style={[styles.statCard, { backgroundColor: isLight ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.03)' }]}>
-      <Text style={[styles.statValue, { color, fontFamily: theme.typography.h1 }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
-    </BlurView>
-  );
-}
-
-function InputRow({ label, value, placeholder, onChangeText, icon, subtext, editable = true, showArrow, theme, isLight }: any) {
-  return (
-    <View style={styles.inputRow}>
-      <Text style={[styles.inputLabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.h3 }]}>{label}</Text>
-      <View style={[
-        styles.inputField,
-        !editable && styles.disabledInput,
-        {
-          backgroundColor: isLight ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.03)',
-          borderColor: isLight ? `${theme.accent}60` : `${theme.alert}80`,
-          borderWidth: 1.5,
-        }
-      ]}>
-        <Ionicons name={icon} size={20} color={isLight ? theme.accent : 'rgba(255,255,255,0.4)'} style={styles.inputIcon} />
-        <TextInput
-          style={[styles.input, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.main }]}
-          value={value}
-          placeholder={placeholder}
-          placeholderTextColor={isLight ? "rgba(30, 41, 59, 0.55)" : "rgba(255,255,255,0.55)"}
-          onChangeText={onChangeText}
-          editable={editable}
-        />
-        {showArrow && <Ionicons name="calendar-clear-outline" size={20} color={isLight ? theme.accent : 'rgba(255,255,255,0.4)'} />}
-      </View>
-      {subtext && <Text style={[styles.inputSubtext, { color: isLight ? 'rgba(30, 41, 59, 0.75)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.main }]}>{subtext}</Text>}
-    </View>
-  );
-}
-
-function SettingRow({ label, sublabel, icon, iconBg, iconColor, showArrow, onPress, children, theme, isLight }: any) {
-  return (
-    <Pressable style={styles.settingRow} onPress={onPress}>
-      <View style={[styles.settingIconWrap, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={22} color={iconColor} />
-      </View>
-      <View style={styles.settingTextWrap}>
-        <Text style={[styles.settingLabel, { color: isLight ? theme.neutralDark : '#fff', fontFamily: theme.typography.h3 }]}>{label}</Text>
-        {sublabel && <Text style={[styles.settingSublabel, { color: isLight ? 'rgba(30, 41, 59, 0.8)' : 'rgba(255,255,255,0.7)', fontFamily: theme.typography.main }]}>{sublabel}</Text>}
-      </View>
-      {children}
-      {showArrow && <Ionicons name="chevron-forward" size={20} color={isLight ? 'rgba(30, 41, 59, 0.3)' : 'rgba(255,255,255,0.2)'} />}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  headerBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  saveBtn: {
-    backgroundColor: 'rgba(94, 213, 255, 0.1)',
+  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  flex1: { flex: 1 },
+  scrollContent: { paddingTop: 16 },
+  container: { alignSelf: 'center', width: '100%', gap: 16 },
+  maxWide: { maxWidth: 780, paddingHorizontal: 28 },
+  maxMobile: { paddingHorizontal: 16 },
+  saveHeaderBtn: {
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: 12,
+    backgroundColor: 'rgba(92, 235, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.5)',
   },
-  saveText: {
-    color: '#5ED5FF',
-    fontWeight: '900',
-    fontSize: 12,
-    letterSpacing: 1,
+  saveHeaderText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.cyanBright,
   },
-  scrollContent: {
-    paddingTop: 100, // accommodate Absolute QuantumHeader if needed, though QuantumHeader manages its own space if used in standard way. Here it's absolute.
-  },
-  avatarSection: {
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  avatarWrapper: {
-    position: 'relative',
-    marginBottom: 20,
-  },
-  avatarGlow: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+  heroCard: { padding: 24, alignItems: 'center', gap: 8 },
+  avatarRing: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     padding: 3,
+    borderWidth: 2,
+    borderColor: 'rgba(103, 243, 255, 0.7)',
+    backgroundColor: 'rgba(16, 35, 70, 0.9)',
+    marginBottom: 4,
   },
-  avatarInner: {
+  avatarImg: { width: '100%', height: '100%', borderRadius: 44 },
+  avatarFallback: {
     flex: 1,
-    borderRadius: 67,
-    backgroundColor: '#0f172a',
-    overflow: 'hidden',
-  },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarPlaceholder: {
-    flex: 1,
+    borderRadius: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1e293b',
   },
   avatarInitial: {
-    color: '#fff',
-    fontSize: 54,
-    fontWeight: '900',
-  },
-  editBtn: {
-    position: 'absolute',
-    bottom: 0,
-    right: 5,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 3,
-    borderColor: '#020617',
-    overflow: 'hidden',
-  },
-  editGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 38,
+    color: '#FFFFFF',
   },
   userName: {
-    color: '#fff',
+    fontFamily: SANCTUARY_FONTS.serif,
     fontSize: 28,
-    fontWeight: '900',
-    marginBottom: 8,
+    color: SANCTUARY_TOKENS.textPrimary,
   },
-  badgeContainer: {
+  userEmail: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  memberPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(249, 34, 255, 0.08)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  badgeText: {
-    color: '#F922FF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 24,
-    gap: 12,
-    marginBottom: 40,
-  },
-  statCard: {
-    flex: 1,
-    height: 90,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    marginTop: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(8, 17, 38, 0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: 'rgba(92, 235, 255, 0.35)',
   },
-  statValue: {
-    fontSize: 24,
-    fontWeight: '900',
-  },
-  statLabel: {
-    color: 'rgba(255,255,255,0.4)',
+  memberPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
     fontSize: 12,
+  },
+  statsRow: { flexDirection: 'row', gap: 10 },
+  statWrap: { flex: 1 },
+  statCard: { paddingVertical: 16, paddingHorizontal: 10, alignItems: 'center', gap: 4 },
+  statVal: { fontFamily: SANCTUARY_FONTS.serif, fontSize: 24 },
+  statLbl: {
+    fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '700',
-    marginTop: 2,
+    fontSize: 11,
+    color: SANCTUARY_TOKENS.textMuted,
+    textAlign: 'center',
   },
-  section: {
-    paddingHorizontal: 24,
-    marginBottom: 32,
+  cardPad: { padding: 20, gap: 14 },
+  sectionKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.5,
+    color: SANCTUARY_TOKENS.cyan,
   },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '900',
-    marginBottom: 16,
-    paddingLeft: 4,
-  },
-  sectionCard: {
-    borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    overflow: 'hidden',
-    padding: 20,
-    gap: 20,
-  },
-  inputRow: {
-    gap: 8,
-  },
-  inputLabel: {
-    color: 'rgba(255,255,255,0.4)',
+  fieldGroup: { gap: 6 },
+  fieldLabel: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
     fontSize: 13,
-    fontWeight: '700',
-    paddingLeft: 4,
+    color: SANCTUARY_TOKENS.textPrimary,
   },
-  inputField: {
+  inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 56,
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 18,
-    paddingHorizontal: 16,
+    gap: 10,
+    height: 48,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(8, 17, 38, 0.78)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: 'rgba(92, 235, 255, 0.34)',
   },
-  inputIcon: {
-    marginRight: 12,
-  },
+  inputDisabled: { opacity: 0.72 },
   input: {
     flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 15,
+    color: SANCTUARY_TOKENS.textPrimary,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
-  inputSubtext: {
-    color: 'rgba(255,255,255,0.3)',
+  readonlyText: {
+    flex: 1,
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  fieldHint: {
+    fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 12,
-    paddingLeft: 4,
+    color: SANCTUARY_TOKENS.textMuted,
   },
-  disabledInput: {
-    opacity: 0.6,
-  },
-  settingRow: {
+  rowBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    gap: 12,
+    paddingVertical: 6,
   },
-  settingIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 16,
   },
-  settingTextWrap: {
-    flex: 1,
+  rowTitle: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 15,
+    color: SANCTUARY_TOKENS.textPrimary,
   },
-  settingLabel: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  settingSublabel: {
-    color: 'rgba(255,255,255,0.4)',
-    fontSize: 13,
+  rowSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 12,
+    color: SANCTUARY_TOKENS.textMuted,
     marginTop: 2,
   },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    marginLeft: 60,
+  divider: { height: 1, backgroundColor: 'rgba(92, 235, 255, 0.14)' },
+  switchTrack: {
+    width: 48,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.25)',
+    padding: 3,
+    justifyContent: 'center',
   },
-  deleteBtn: {
-    alignItems: 'center',
-    marginTop: 10,
+  switchTrackOn: {
+    backgroundColor: 'rgba(11, 141, 181, 0.75)',
+    borderColor: SANCTUARY_TOKENS.cyanBright,
   },
+  switchThumb: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#A6CAE2',
+    transform: [{ translateX: 0 }],
+  },
+  switchThumbOn: {
+    backgroundColor: '#FFFFFF',
+    transform: [{ translateX: 22 }],
+  },
+  deleteBtn: { alignItems: 'center', paddingVertical: 10 },
   deleteText: {
-    color: '#BE123C',
-    fontSize: 14,
+    fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '700',
+    fontSize: 13,
+    color: '#FDA4AF',
     textDecorationLine: 'underline',
   },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

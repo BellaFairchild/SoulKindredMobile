@@ -28,10 +28,16 @@ export type VaultItem = {
 type AppState = {
   mood: MoodState;
   streak: number;
+  daysTogether: number;
   // Gamification
   resonance: number;
   level: number;
   essence: number;
+  sparks: number;
+  checkedInToday: boolean;
+  ambienceEnabled: boolean;
+  setAmbienceEnabled: (enabled: boolean) => void;
+  completeDailyCheckIn: (moodValue: number) => void;
   affirmations: string[];
   tasks: Task[];
   isDropAvailable: boolean;
@@ -115,11 +121,31 @@ const seedVaultItems: VaultItem[] = [
 
 export const useAppStore = create<AppState>((set, get) => ({
   mood: 'grounded',
-  streak: 3,
+  streak: 7,
+  daysTogether: 7,
   // Initial Gamification State
   resonance: 120, // Example start
   level: 2,
-  essence: 50,
+  essence: 120,
+  sparks: 120,
+  checkedInToday: false,
+  ambienceEnabled: false,
+  setAmbienceEnabled: (enabled: boolean) => set({ ambienceEnabled: enabled }),
+  completeDailyCheckIn: (moodValue: number) =>
+    set((state) => {
+      const alreadyChecked = state.checkedInToday;
+      const sparkGain = alreadyChecked ? 0 : 15;
+      const nextSparks = state.sparks + sparkGain;
+      const nextResonance = state.resonance + 10;
+      return {
+        checkedInToday: true,
+        sparks: nextSparks,
+        essence: nextSparks,
+        moodHistory: [...state.moodHistory, { date: new Date().toISOString(), value: moodValue }].slice(-14),
+        resonance: nextResonance,
+        level: calculateLevel(nextResonance),
+      };
+    }),
   affirmations: DEFAULT_AFFIRMATIONS,
   tasks: seedTasks,
   isDropAvailable: true, // Default to true for demo
