@@ -1,4 +1,4 @@
-import { devError, devLog, devWarn } from '../lib/log';
+import { useConvexAuth } from 'convex/react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { api } from '../../convex/_generated/api'; // Expects npx convex dev to run
@@ -30,39 +30,21 @@ export function useChat() {
         attemptedAt: number;
     })[]>([]);
 
-    // Convex Hooks
-    // 1. Get or Create Conversation (Simple approach: just create one for now, or find latest)
-    // Ideally we'd query "latest conversation" here.
-    // For this migration, we'll rely on a manual effect to generic validation.
-    // Instead of querying "latest", let's create a NEW conversation on mount for "Session-based" chat.
-    // In a real app, you'd list previous conversations.
-    // Let's use a temporary conversation ID state.
-
+    const { isAuthenticated } = useConvexAuth();
+    const [sessionError, setSessionError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const sendMessageAction = useAction(api.chat.sendMessage);
-
-    // 2. Subscribe to Messages
-    const rawMessages = useQuery(api.messages.list, conversationId ? { conversationId } : "skip");
-
-    // 3. Create Session on Mount (Mock logic for "Zen Session")
-    const storeUser = useMutation(api.users.storeUser);
-    const createConv = useMutation(api.conversations.create); // We need to add this to schema/mutations if missing
+    const rawMessages = useQuery(api.messages.list, isAuthenticated && conversationId ? { conversationId } : "skip");
+    const openConversation = useMutation(api.conversations.getOrCreate);
 
     useEffect(() => {
-        async function setupSession() {
-            try {
-                // Ensure user exists
-                await storeUser();
-                // Create new conversation
-                // Note: We need to define create in convex/conversations.ts or similar. 
-                // Since I haven't written conversations.ts, I'll assume we add it or I'll patch it next.
-                // Critical: I'll use a hardcoded Action wrapper or just add the file.
-                // For now, let's assume the user will run the 'fix' or I'll add the file.
-            } catch (e) {
-                devError("Session setup failed");
-            }
-        }
-        setupSession();
-    }, []);
+        if (!isAuthenticated) { setConversationId(null); setLocalMessages([]); return; }
+        let active = true;
+        setSessionError(false);
+        void openConversation().then((id) => { if (active) setConversationId(id); })
+            .catch(() => { if (active) setSessionError(true); });
+        return () => { active = false; };
+    }, [isAuthenticated, openConversation, attempt]);
 
     // Transform Convex Messages to UI Messages
     const serverMessages: Message[] = (rawMessages || []).map((msg: any) => ({
@@ -110,69 +92,32 @@ export function useChat() {
         ]);
     }, []);
 
-    const sendMessage = useCallback(async (text: string) => {
+    const sending = useRef(false);
+    const sendMessage = useCallback(async (text: string, requestId: string): Promise<boolean> => {
+        if (sending.current) return false;
         const concern = detectSafetyConcern(text);
-        if (concern.flagged) {
-            // No session yet: still show help. Do not keep their words on screen.
-            // Don't show the normal "Thinking..." state for this.
-            if (!conversationId) {
-                showSafetyReply(Date.now(), null);
-                return;
-            }
-            const attemptedAt = Date.now();
-            const idsAtStart = serverLoadedRef.current
-                ? serverSafetyRef.current.map((msg) => msg.id)
-                : null;
-            try {
-                const result = await sendMessageAction({
-                    conversationId,
-                    content: text,
-                    voiceId: "21m00Tcm4TlvDq8ikWAM"
-                });
-                // Over the speed limit: nothing new was saved, so show help on this phone.
-                if (result?.safety === true && result.saved === false) {
-                    showSafetyReply(attemptedAt, idsAtStart);
-                }
-            } catch (error) {
-                devError("Safety reply failed to save");
-                showSafetyReply(attemptedAt, idsAtStart);
-            }
-            return;
-        }
-
+        const attemptedAt = Date.now();
+        const idsAtStart = serverLoadedRef.current
+            ? serverSafetyRef.current.map((msg) => msg.id) : null;
         if (!conversationId) {
-            devWarn("No active conversation ID");
-            return;
+            if (concern.flagged) showSafetyReply(attemptedAt, idsAtStart);
+            return concern.flagged;
         }
-
-        setIsLoading(true);
+        sending.current = true;
+        setIsLoading(!concern.flagged);
         try {
-            // Optimistic update handled by Convex cache mostly, but usually we wait.
-            await sendMessageAction({
-                conversationId,
-                content: text,
-                voiceId: "21m00Tcm4TlvDq8ikWAM" // Default
-            });
-        } catch (error) {
-            devError("Failed to send message");
-            alert("Failed to send message. See logs.");
+            const result = await sendMessageAction({ conversationId, content: text, requestId });
+            if (result?.safety && !result.saved) showSafetyReply(attemptedAt, idsAtStart);
+            return true;
+        } catch {
+            if (concern.flagged) { showSafetyReply(attemptedAt, idsAtStart); return true; }
+            return false;
         } finally {
+            sending.current = false;
             setIsLoading(false);
         }
     }, [conversationId, sendMessageAction, showSafetyReply]);
 
-    const addSystemMessage = (text: string) => {
-        // Logic to inject local-only system message if needed, 
-        // but typically we'd just write to backend.
-        devLog("System message logic pending migration");
-    };
-
-    return {
-        messages,
-        isLoading,
-        sendMessage,
-        addSystemMessage,
-        setConversationId // Expose if we want to switch sessions
-    };
+    return { messages, isLoading, sendMessage, sessionError, ready: serverLoaded,
+        retrySession: () => setAttempt((n) => n + 1) };
 }
-

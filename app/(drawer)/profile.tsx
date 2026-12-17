@@ -72,7 +72,8 @@ export default function ProfileScreen() {
     );
   };
 
-  const initial = (nickname.trim()[0] || user?.email?.[0] || 'S').toUpperCase();
+  const emailAddress = user?.primaryEmailAddress?.emailAddress ?? '';
+  const initial = (nickname.trim()[0] || emailAddress[0] || 'S').toUpperCase();
 
   return (
     <View style={styles.root}>
@@ -123,7 +124,7 @@ export default function ProfileScreen() {
               <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
             </Text>
 
-            {!!user?.email && <Text style={styles.userEmail}>{user.email}</Text>}
+            {!!emailAddress && <Text style={styles.userEmail}>{emailAddress}</Text>}
 
             <Pressable
               onPress={() => router.push(isPremium ? '/customer-center' : '/paywall')}
@@ -185,7 +186,7 @@ export default function ProfileScreen() {
               <Text style={styles.fieldLabel}>Account Email</Text>
               <View style={[styles.inputWrap, styles.inputDisabled]}>
                 <Ionicons name="mail-outline" size={18} color={SANCTUARY_TOKENS.textMuted} />
-                <Text style={styles.readonlyText}>{user?.email || 'Signed in locally'}</Text>
+                <Text style={styles.readonlyText}>{emailAddress || 'Signed in locally'}</Text>
               </View>
             </View>
           </LuminousGlass>

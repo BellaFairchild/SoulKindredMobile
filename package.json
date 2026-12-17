@@ -7,7 +7,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test:safety": "node --experimental-strip-types --test tests/safety.test.mjs"
+    "test:safety": "node --experimental-strip-types --test tests/safety.test.mjs",
+    "test:beta": "vitest run"
   },
   "dependencies": {
     "@clerk/clerk-expo": "^2.19.21",
@@ -21,7 +22,6 @@
     "@lottiefiles/dotlottie-react": "^0.13.5",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/slider": "^5.1.2",
-    "@react-native-google-signin/google-signin": "^16.1.1",
     "@react-navigation/drawer": "^7.5.0",
     "@react-navigation/native": "^7.1.8",
     "@react-three/drei": "^10.7.7",
@@ -53,8 +53,8 @@
     "expo-splash-screen": "^31.0.13",
     "expo-status-bar": "~3.0.9",
     "expo-symbols": "^1.0.8",
+    "expo-system-ui": "~6.0.9",
     "expo-web-browser": "^15.0.10",
-    "firebase": "^12.8.0",
     "lottie-react-native": "^7.3.5",
     "lucide-react": "^1.88.0",
     "openai": "^4.104.0",
@@ -78,12 +78,16 @@
     "zustand": "^5.0.11"
   },
   "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.1.0",
     "babel-preset-expo": "^54.0.10",
+    "convex-test": "0.0.41",
     "reactotron-react-native": "^5.1.18",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2"
   },
   "private": true
 }

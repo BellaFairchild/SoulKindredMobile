@@ -4,9 +4,9 @@ import {
   DrawerContentComponentProps,
   DrawerContentScrollView,
 } from '@react-navigation/drawer';
+import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -15,21 +15,34 @@ import { useAppStore } from '@/state/store';
 import { HOME_IMAGES, HOME_EMOJIS } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
-  AuroraHairline,
   SanctuaryAuroraBackdrop,
+  AuroraHairline,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
 
-const menuItems = [
-  { key: '(tabs)', label: 'Sanctuary Home', subtitle: 'Your daily corner', icon: 'home-outline' },
-  { key: 'companion', label: 'Companion', subtitle: 'Aria · Persona & voice', icon: 'heart-outline' },
-  { key: 'scenes', label: 'Kindred Worlds', subtitle: 'Sanctuary environments', icon: 'compass-outline' },
-  { key: 'vault', label: 'Soul Vault', subtitle: 'Reflections & keepsakes', icon: 'file-tray-full-outline' },
-  { key: 'profile', label: 'Journey & Profile', subtitle: 'Days Together & details', icon: 'person-outline' },
-  { key: 'support', label: 'Get Help (988)', subtitle: 'Free, confidential crisis lines', icon: 'call-outline', isSupport: true },
-  { key: 'settings', label: 'Settings', subtitle: 'Rest Mode, privacy & membership', icon: 'settings-outline' },
-] as const;
+type DrawerItem = {
+  key: string;
+  label: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  accent?: string;
+};
+
+const MENU_ITEMS: DrawerItem[] = [
+  { key: '(tabs)', label: 'Home Sanctuary', subtitle: 'Your cabin & daily rhythm', icon: 'home-outline' },
+  { key: 'journeys', label: 'Calm Journeys', subtitle: 'Quiet guided series & sparks', icon: 'compass-outline', accent: SANCTUARY_TOKENS.gold },
+  { key: 'companion', label: 'My Companion', subtitle: 'Identity, tone & presence', icon: 'heart-outline' },
+  { key: 'voice', label: 'Voice Studio', subtitle: 'Walk-With-Me & voice preview', icon: 'mic-outline' },
+  { key: 'memories', label: 'Memory Journal', subtitle: 'What your companion remembers', icon: 'book-outline' },
+  { key: 'vault', label: 'Soul Vault', subtitle: 'Reflections & saved keepsakes', icon: 'archive-outline' },
+  { key: 'scenes', label: 'Kindred Worlds', subtitle: 'Switch sanctuary spaces', icon: 'planet-outline' },
+  { key: 'insights', label: 'Insights', subtitle: 'Gentle mood trends', icon: 'analytics-outline' },
+  { key: 'plan', label: 'Plan & Usage', subtitle: 'Kindred Plus & daily limits', icon: 'sparkles-outline', accent: SANCTUARY_TOKENS.gold },
+  { key: 'profile', label: 'My Profile', subtitle: 'Name & preferences', icon: 'person-outline' },
+  { key: 'settings', label: 'Settings', subtitle: 'Rest Mode, privacy & account', icon: 'settings-outline' },
+  { key: 'support', label: 'Get Help (988)', subtitle: '24/7 free human support', icon: 'call-outline', accent: '#5EEAD4' },
+];
 
 export function SoulDrawerContent(props: DrawerContentComponentProps) {
   const { state, navigation } = props;
@@ -46,7 +59,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
   };
 
   return (
-    <View style={[styles.mainContainer, { paddingTop: insets.top + 18 }]}>
+    <View style={[styles.root, { paddingTop: insets.top + 14 }]}>
       <SanctuaryAuroraBackdrop />
 
       {/* Brand Header */}
@@ -55,96 +68,105 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
           <View style={styles.brandBadge}>
             <LinearGradient
               colors={['#1B3E78', '#142D5B', '#0D1B3D']}
-              start={{ x: 0.2, y: 0.1 }}
-              end={{ x: 0.8, y: 0.9 }}
               style={StyleSheet.absoluteFill}
             />
-            <ExpoImage source={HOME_IMAGES.brandMark} style={styles.brandArt} contentFit="cover" />
+            <ExpoImage
+              source={HOME_IMAGES.brandMark}
+              style={styles.brandArt}
+              contentFit="cover"
+            />
           </View>
-          <View style={styles.headerTextCol}>
+          <View style={styles.flex1}>
             <Text style={styles.appName}>
-              SoulKindred<Text style={styles.cyanAccent}>.</Text>
+              SoulKindred<Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
             </Text>
-            <Text style={styles.tagline}>Calm. Caring. Connections.</Text>
+            <Text style={styles.tagline}>Calm, Caring, Connection</Text>
           </View>
         </View>
 
-        {/* Quick Journey Summary Pill */}
-        <LuminousGlass radius={14} style={styles.statsPill} contentStyle={styles.statsPillContent}>
-          <View style={styles.statItem}>
-            <ExpoImage source={HOME_EMOJIS.spark} style={{ width: 18, height: 18 }} contentFit="contain" />
-            <Text style={styles.statGold}>{sparks} Sparks</Text>
-          </View>
-          <View style={styles.statDivider} />
-          <Text style={styles.statDays}>{daysTogether} Days Together</Text>
-        </LuminousGlass>
+        <View style={styles.statStrip}>
+          <LuminousGlass radius={14} style={styles.statWrap} contentStyle={styles.statInner}>
+            <ExpoImage source={HOME_EMOJIS.spark} style={{ width: 16, height: 16 }} contentFit="contain" />
+            <Text style={[styles.statText, { color: SANCTUARY_TOKENS.gold }]}>{sparks} Sparks</Text>
+          </LuminousGlass>
+          <LuminousGlass radius={14} style={styles.statWrap} contentStyle={styles.statInner}>
+            <Ionicons name="calendar-outline" size={14} color={SANCTUARY_TOKENS.cyan} />
+            <Text style={styles.statText}>Day {daysTogether}</Text>
+          </LuminousGlass>
+        </View>
       </View>
 
-      <AuroraHairline style={styles.headerRule} />
+      <AuroraHairline style={{ marginHorizontal: 16, marginBottom: 8 }} />
 
       <DrawerContentScrollView
         {...props}
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.menu}>
-          {menuItems.map((item) => {
+          {MENU_ITEMS.map((item) => {
             const focused = activeKey === item.key;
-            const isSupport = 'isSupport' in item && item.isSupport;
+            const iconColor = item.accent ?? (focused ? SANCTUARY_TOKENS.cyanBright : SANCTUARY_TOKENS.cyanSoft);
             return (
               <Pressable
                 key={item.key}
                 onPress={() => handleNavigate(item.key)}
                 accessibilityRole="button"
-                accessibilityLabel={isSupport ? 'Get Help. Crisis lines including 988' : item.label}
+                accessibilityLabel={
+                  item.key === 'support' ? 'Get Help. Crisis lines including 988' : item.label
+                }
                 style={({ pressed }) => [
                   styles.menuItem,
                   focused && styles.menuItemActive,
-                  isSupport && styles.menuItemSupport,
                   pressed && styles.pressed,
                 ]}
               >
-                <View style={[styles.iconWrap, focused && styles.iconWrapActive, isSupport && styles.iconWrapSupport]}>
-                  <Ionicons
-                    name={item.icon as any}
-                    size={20}
-                    color={isSupport ? '#5EEAD4' : focused ? SANCTUARY_TOKENS.cyanBright : SANCTUARY_TOKENS.cyanSoft}
-                  />
+                <View style={[styles.menuIconWrap, focused && styles.menuIconWrapActive]}>
+                  <Ionicons name={item.icon} size={18} color={iconColor} />
                 </View>
-                <View style={styles.menuTextCol}>
-                  <Text style={[styles.menuLabel, focused && styles.menuLabelActive]}>
+                <View style={styles.flex1}>
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      focused && { color: SANCTUARY_TOKENS.cyanBright },
+                    ]}
+                  >
                     {item.label}
                   </Text>
                   <Text style={styles.menuSub} numberOfLines={1}>
                     {item.subtitle}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={16} color="rgba(166, 202, 226, 0.55)" />
               </Pressable>
             );
           })}
         </View>
       </DrawerContentScrollView>
 
-      {/* Footer Auth Action */}
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+      {/* Footer Sign Out / Sign In */}
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         <Pressable
           onPress={async () => {
+            navigation.closeDrawer?.();
             if (user) {
-              await logout();
+              await logout().catch(() => undefined);
               router.replace('/(auth)/login');
             } else {
               router.push('/(auth)/login');
             }
           }}
-          style={({ pressed }) => [styles.authBtn, pressed && styles.pressed]}
+          style={({ pressed }) => [pressed && styles.pressed]}
         >
-          <Ionicons
-            name={user ? 'log-out-outline' : 'log-in-outline'}
-            size={19}
-            color={SANCTUARY_TOKENS.cyan}
-          />
-          <Text style={styles.authText}>{user ? 'Sign Out' : 'Sign In'}</Text>
+          <LuminousGlass radius={16} contentStyle={styles.authBtn}>
+            <Ionicons
+              name={user ? 'log-out-outline' : 'log-in-outline'}
+              size={18}
+              color={user ? '#FDA4AF' : SANCTUARY_TOKENS.cyanBright}
+            />
+            <Text style={[styles.authText, user && { color: '#FDA4AF' }]}>
+              {user ? 'Sign Out' : 'Sign In'}
+            </Text>
+          </LuminousGlass>
         </Pressable>
       </View>
     </View>
@@ -152,174 +174,107 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
 }
 
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    backgroundColor: SANCTUARY_TOKENS.bgBase,
-    paddingHorizontal: 16,
-  },
-  header: {
-    marginBottom: 14,
-    gap: 14,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
+  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  flex1: { flex: 1 },
+  header: { paddingHorizontal: 18, paddingBottom: 14, gap: 14 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   brandBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(103, 243, 255, 0.53)',
+    borderColor: 'rgba(103, 243, 255, 0.55)',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
   },
-  brandArt: {
-    width: 36,
-    height: 36,
-  },
-  headerTextCol: {
-    flex: 1,
-  },
+  brandArt: { width: 38, height: 38 },
   appName: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 24,
-    letterSpacing: -0.5,
+    fontSize: 22,
     color: SANCTUARY_TOKENS.textPrimary,
-  },
-  cyanAccent: {
-    color: SANCTUARY_TOKENS.cyan,
   },
   tagline: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 12,
     color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 2,
   },
-  statsPill: {
-    width: '100%',
-  },
-  statsPillContent: {
+  statStrip: { flexDirection: 'row', gap: 8 },
+  statWrap: { flex: 1 },
+  statInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
   },
-  statGold: {
+  statText: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '800',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.gold,
-  },
-  statDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: 'rgba(92, 235, 255, 0.25)',
-  },
-  statDays: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
+    fontSize: 12,
     color: SANCTUARY_TOKENS.textPrimary,
   },
-  headerRule: {
-    marginBottom: 12,
-    opacity: 0.65,
-  },
-  scrollContainer: {
-    paddingTop: 4,
-    paddingBottom: 20,
-  },
-  menu: {
-    gap: 8,
-  },
+  scrollContent: { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 14 },
+  menu: { gap: 6 },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 11,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.16)',
-    backgroundColor: 'rgba(12, 26, 54, 0.55)',
+    borderColor: 'transparent',
   },
   menuItemActive: {
-    borderColor: SANCTUARY_TOKENS.glassBorderStrong,
-    backgroundColor: 'rgba(20, 48, 94, 0.78)',
+    backgroundColor: 'rgba(92, 235, 255, 0.12)',
+    borderColor: 'rgba(92, 235, 255, 0.45)',
   },
-  menuItemSupport: {
-    borderColor: 'rgba(94, 234, 212, 0.35)',
-    backgroundColor: 'rgba(15, 118, 110, 0.18)',
-  },
-  iconWrap: {
-    width: 38,
-    height: 38,
+  menuIconWrap: {
+    width: 34,
+    height: 34,
     borderRadius: 11,
-    backgroundColor: 'rgba(21, 43, 84, 0.75)',
+    backgroundColor: 'rgba(13, 27, 56, 0.8)',
     borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.24)',
+    borderColor: 'rgba(92, 235, 255, 0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconWrapActive: {
-    borderColor: SANCTUARY_TOKENS.cyan,
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
-  },
-  iconWrapSupport: {
-    borderColor: 'rgba(94, 234, 212, 0.45)',
-    backgroundColor: 'rgba(15, 118, 110, 0.32)',
-  },
-  menuTextCol: {
-    flex: 1,
+  menuIconWrapActive: {
+    backgroundColor: 'rgba(92, 235, 255, 0.18)',
+    borderColor: 'rgba(92, 235, 255, 0.55)',
   },
   menuLabel: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 15,
+    fontWeight: '800',
+    fontSize: 14,
     color: SANCTUARY_TOKENS.textPrimary,
-  },
-  menuLabelActive: {
-    color: '#FFFFFF',
   },
   menuSub: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 12,
+    fontSize: 11,
     color: SANCTUARY_TOKENS.textMuted,
     marginTop: 1,
   },
   footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(92, 235, 255, 0.18)',
-    paddingTop: 14,
+    borderTopColor: 'rgba(92, 235, 255, 0.16)',
   },
   authBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 46,
-    borderRadius: 14,
-    backgroundColor: 'rgba(16, 35, 70, 0.75)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.3)',
+    paddingVertical: 12,
   },
   authText: {
     fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
     fontSize: 14,
-    fontWeight: '700',
-    color: SANCTUARY_TOKENS.cyan,
+    color: SANCTUARY_TOKENS.cyanBright,
   },
-  pressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.985 }],
-  },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

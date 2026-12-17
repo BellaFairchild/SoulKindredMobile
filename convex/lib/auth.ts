@@ -39,6 +39,16 @@ export async function requireUser(ctx: Ctx): Promise<Doc<"users">> {
     if (!user) {
         throw new ConvexError("Your account is not set up yet. Please try again.");
     }
+    if (user.deletionPending) throw new ConvexError("This account is being deleted.");
+    return user;
+}
+
+/** Data features are available only after adult attestation and onboarding. */
+export async function requireBetaUser(ctx: Ctx): Promise<Doc<"users">> {
+    const user = await requireUser(ctx);
+    if (!user.adultConfirmed || !user.onboardingComplete) {
+        throw new ConvexError("Finish setting up your account first.");
+    }
     return user;
 }
 
@@ -51,6 +61,8 @@ export async function getOwnedConversation(
     conversationId: Id<"conversations">,
     clerkId: string
 ): Promise<Doc<"conversations"> | null> {
+    const user = await ctx.db.query("users").withIndex("by_clerkId", q => q.eq("clerkId", clerkId)).first();
+    if (!user?.adultConfirmed || !user.onboardingComplete || user.deletionPending) return null;
     const conversation = await ctx.db.get(conversationId);
     if (!conversation || conversation.userId !== clerkId) {
         return null;

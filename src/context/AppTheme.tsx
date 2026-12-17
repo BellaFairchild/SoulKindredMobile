@@ -1,6 +1,12 @@
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-const ThemeContext = createContext<any>(null);
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useColorScheme } from "react-native";
+
+export type ThemeChoice = "system" | "dark" | "light";
+type Theme = Omit<typeof lightTheme, "chatGradient"> & { chatGradient: readonly [string, string] };
+const ThemeContext = createContext<{ theme: Theme; themeChoice: ThemeChoice; setThemeChoice: (choice: ThemeChoice) => void; toggleTheme: () => void } | null>(null);
+const THEME_KEY = "soulkindred.theme";
 
 // --------------------------------------------------
 // 🌞 LIGHT THEME
@@ -8,7 +14,7 @@ const ThemeContext = createContext<any>(null);
 const lightTheme = {
     mode: "light",
     appBackground: "#F6F8FF",
-    chatGradient: ["#FDFBFF", "#EAF8FF"],
+    chatGradient: ["#FDFBFF", "#EAF8FF"] as const,
 
     // Brand Colors
     primary: "#38BDF8",
@@ -54,7 +60,7 @@ const lightTheme = {
 const darkTheme = {
     mode: "dark",
     appBackground: "#030921", // Deep base
-    chatGradient: ["#1E293B", "#0F172A"], // Using Neutral Dark gradient
+    chatGradient: ["#1E293B", "#0F172A"] as const, // Using Neutral Dark gradient
 
     // Brand Colors
     primary: "#38BDF8",
@@ -101,13 +107,24 @@ const darkTheme = {
 // PROVIDER
 // --------------------------------------------------
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setTheme] = useState(lightTheme);
-
-    const toggleTheme = () => {
-        setTheme((prev) => (prev.mode === "light" ? darkTheme : lightTheme));
-    };
-
-    const value = useMemo(() => ({ theme, toggleTheme }), [theme]);
+    const system = useColorScheme();
+    const [themeChoice, setChoice] = useState<ThemeChoice>("system");
+    const changed = useRef(false);
+    useEffect(() => {
+        let mounted = true;
+        void AsyncStorage.getItem(THEME_KEY).then((saved) => {
+            if (mounted && !changed.current && (saved === "system" || saved === "dark" || saved === "light")) setChoice(saved);
+        }).catch(() => undefined);
+        return () => { mounted = false; };
+    }, []);
+    const setThemeChoice = useCallback((value: ThemeChoice) => {
+        changed.current = true;
+        setChoice(value);
+        void AsyncStorage.setItem(THEME_KEY, value).catch(() => undefined);
+    }, []);
+    const theme = (themeChoice === "system" ? system : themeChoice) === "dark" ? darkTheme : lightTheme;
+    const toggleTheme = useCallback(() => setThemeChoice(theme.mode === "light" ? "dark" : "light"), [theme.mode, setThemeChoice]);
+    const value = useMemo(() => ({ theme, themeChoice, setThemeChoice, toggleTheme }), [theme, themeChoice, setThemeChoice, toggleTheme]);
 
     return (
         <ThemeContext.Provider value={value}>

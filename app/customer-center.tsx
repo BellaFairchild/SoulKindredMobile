@@ -11,12 +11,13 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
+import { Redirect, useRouter } from 'expo-router';
+import { BETA_PAYMENTS_ENABLED } from '@/constants/features';
 import RevenueCatUI from 'react-native-purchases-ui';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 
 import { useSubscription } from '@/context/SubscriptionContext';
 import { restorePurchases } from '@/services/revenuecat';
@@ -29,6 +30,10 @@ import {
 import { SanctuarySubHeader } from '@/components/home/SanctuaryTopHeader';
 
 export default function CustomerCenterScreen() {
+  return BETA_PAYMENTS_ENABLED ? <PaidCustomerCenterScreen /> : <Redirect href="/" />;
+}
+
+function PaidCustomerCenterScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();

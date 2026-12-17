@@ -1,143 +1,112 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Text,
   View,
+  Text,
+  TextInput,
+  Pressable,
   StyleSheet,
   ScrollView,
-  Pressable,
-  TextInput,
-  Platform,
   ActivityIndicator,
-  Alert,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
-import { Image as ExpoImage } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 
-import { useSoulKindred } from '@/state/useSoulKindred';
-import { useAppStore } from '@/state/store';
+import { api } from '../../../convex/_generated/api';
+import type { Id } from '../../../convex/_generated/dataModel';
 import { tabBarScrollPadding } from '@/constants/layout';
-import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
-import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
-import { SanctuaryTopHeader, SANCTUARY_HEADER_HEIGHT } from '@/components/home/SanctuaryTopHeader';
+import {
+  SanctuaryTopHeader,
+  SANCTUARY_HEADER_HEIGHT,
+} from '@/components/home/SanctuaryTopHeader';
 
-const MOODS_DATA = [
-  { label: 'Heavy', emoji: '😔', color: '#94A3B8' },
-  { label: 'Quiet', emoji: '😐', color: '#7DD3FC' },
-  { label: 'Grounded', emoji: '🙂', color: '#5CEBFF' },
-  { label: 'Warm', emoji: '😊', color: '#A78BFA' },
-  { label: 'Inspired', emoji: '✨', color: '#F2D082' },
-] as const;
-
-const SUGGESTED_TAGS = ['#Reflection', '#Gratitude', '#Work', '#Family', '#Rest', '#Clarity'] as const;
+const PROMPTS = [
+  'What felt heavy today, and what felt unexpectedly gentle?',
+  'Name one quiet thing you are grateful made it through the day with you.',
+  'If you could set one worry down for tonight, what would it be?',
+];
 
 export default function JournalScreen() {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { width } = useWindowDimensions();
-  const isWide = width >= 900;
+  const isWide = width >= 820;
 
-  const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecorder();
-  const { displayName } = useSoulKindred();
-  const companionName = useAppStore((s) => s.companionName);
-  const daysTogether = useAppStore((s) => s.daysTogether);
-  const addToVault = useAppStore((s) => s.addToVault);
-  const completeDailyCheckIn = useAppStore((s) => s.completeDailyCheckIn);
-  const vaultItems = useAppStore((s) => s.vaultItems);
+  const { isAuthenticated } = useConvexAuth();
+  const entries = useQuery(api.reflections.journal, isAuthenticated ? {} : 'skip');
+  const create = useMutation(api.reflections.createEntry);
+  const edit = useMutation(api.reflections.editEntry);
+  const remove = useMutation(api.reflections.deleteEntry);
 
-  const [mood, setMood] = useState(2);
-  const [reflection, setReflection] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>(['#Reflection']);
-  const [gratitudes, setGratitudes] = useState(['', '', '']);
-  const [isSaving, setIsSaving] = useState(false);
+  const [editing, setEditing] = useState<Id<'journals'> | 'new' | null>(null);
+  const [draft, setDraft] = useState('');
+  const [original, setOriginal] = useState('');
+  const [query, setQuery] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const lock = useRef(false);
 
-  const resolvedUserName =
-    displayName && displayName.trim().length > 0 && displayName !== 'You' ? displayName : 'Jamie';
-  const resolvedCompanion =
-    companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
-      ? companionName
-      : 'Aria';
+  const filteredEntries = useMemo(() => {
+    if (!entries) return [];
+    const q = query.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter((row) => row.text.toLowerCase().includes(q));
+  }, [entries, query]);
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }, []);
+  function close() {
+    setEditing(null);
+    setDraft('');
+    setOriginal('');
+    setConfirmDelete(false);
+    setDiscard(false);
+    setError('');
+  }
 
-  const todayLabel = useMemo(
-    () =>
-      new Date().toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-      }),
-    []
-  );
+  function open(id: Id<'journals'> | 'new', text = '') {
+    setEditing(id);
+    setDraft(text);
+    setOriginal(text);
+    setConfirmDelete(false);
+    setDiscard(false);
+    setError('');
+  }
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-  };
-
-  const handleMicPress = async () => {
-    if (isRecording) {
-      const text = await stopRecording();
-      if (text) {
-        setReflection((prev) => prev + (prev ? ' ' : '') + text);
+  async function commit(deleting = false) {
+    if (!editing || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      if (deleting && editing !== 'new') {
+        await remove({ id: editing });
+      } else if (editing === 'new') {
+        await create({ text: draft.trim() });
+      } else {
+        await edit({ id: editing, text: draft.trim() });
       }
-    } else {
-      await startRecording();
+      close();
+    } catch {
+      setError(
+        deleting
+          ? 'Couldn’t delete the entry. Please try again.'
+          : 'Couldn’t save the entry. Your writing is still safe right here.'
+      );
+    } finally {
+      setBusy(false);
+      lock.current = false;
     }
-  };
-
-  const handleSave = () => {
-    const hasGratitude = gratitudes.some((g) => g.trim().length > 0);
-    if (!reflection.trim() && !hasGratitude) {
-      Alert.alert('Take your time', 'Write a few words or one small gratitude before saving.');
-      return;
-    }
-
-    setIsSaving(true);
-    completeDailyCheckIn(mood);
-
-    const selectedMood = MOODS_DATA[mood];
-    const gratitudeTags = gratitudes
-      .filter((g) => g.trim().length > 0)
-      .map((g) => `#${g.trim().split(/\s+/).slice(0, 2).join('')}`);
-
-    addToVault({
-      id: Date.now().toString(),
-      type: 'journal',
-      title: `Reflection · ${selectedMood.label}`,
-      content: reflection.trim() || gratitudes.filter(Boolean).join(' • '),
-      date: new Date().toISOString(),
-      mood: selectedMood.label,
-      moodColor: selectedMood.color,
-      tags: Array.from(new Set([...selectedTags, ...gratitudeTags])),
-    });
-
-    setIsSaving(false);
-    setReflection('');
-    setGratitudes(['', '', '']);
-    Alert.alert('Saved to your Vault', 'Your reflection has been quietly kept for you.');
-  };
-
-  const recentJournals = useMemo(
-    () => vaultItems.filter((item) => item.type === 'journal').slice(0, 3),
-    [vaultItems]
-  );
+  }
 
   return (
     <View style={styles.root}>
@@ -146,272 +115,250 @@ export default function JournalScreen() {
       <SanctuaryTopHeader />
 
       <ScrollView
-        style={styles.scrollView}
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + (isWide ? 28 : 18),
-            paddingBottom: tabBarScrollPadding(insets.bottom),
+            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + 18,
+            paddingBottom: tabBarScrollPadding(insets.bottom) + 28,
           },
         ]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={isWide ? styles.maxContentWide : styles.maxContentMobile}>
-          {/* Page Header */}
-          <View style={[styles.headerRow, !isWide && styles.headerRowStacked]}>
-            <View style={styles.headerLeft}>
-              <View style={styles.eyebrowRow}>
-                <ExpoImage
-                  source={HOME_SVG_ICONS.moon.source}
-                  style={{ width: 20, height: 20 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.eyebrowText}>{todayLabel.toUpperCase()} · REFLECTION LAKE</Text>
-              </View>
-              <Text style={[styles.pageTitle, !isWide && styles.pageTitleMobile]}>
-                {greeting}, {resolvedUserName}
-                <Text style={styles.cyanAccent}>.</Text>
-              </Text>
-              <Text style={styles.pageSub}>
-                “Growth begins when we slow down long enough to listen to ourselves.”
+        <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
+          <View style={styles.headerRow}>
+            <View style={styles.flex1}>
+              <Text style={styles.kicker}>PRIVATE REFLECTIONS</Text>
+              <Text style={styles.title}>
+                {editing ? 'Journal Entry' : 'Your Journal'}
+                <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
               </Text>
             </View>
-
-            <Pressable
-              onPress={() => router.push('/(drawer)/vault')}
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <LuminousGlass radius={16} contentStyle={styles.vaultPillContent}>
-                <ExpoImage
-                  source={HOME_SVG_ICONS.calendar.source}
-                  style={{ width: 22, height: 22 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.vaultPillText}>
-                  <Text style={styles.vaultPillBold}>Day {daysTogether}</Text> · Open Soul Vault
-                </Text>
-                <ExpoImage
-                  source={HOME_SVG_ICONS.chevronRight.source}
-                  style={{ width: 18, height: 18 }}
-                  contentFit="contain"
-                />
-              </LuminousGlass>
-            </Pressable>
+            {!editing && (
+              <Pressable
+                onPress={() => open('new')}
+                style={({ pressed }) => [styles.newBtnWrap, pressed && styles.pressed]}
+              >
+                <LinearGradient
+                  colors={SANCTUARY_TOKENS.ctaGradient}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.newBtnGrad}
+                >
+                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                  <Text style={styles.newBtnText}>New Entry</Text>
+                </LinearGradient>
+              </Pressable>
+            )}
           </View>
 
-          {/* Main 2-Column Layout on Wide / Stacked on Mobile */}
-          <View style={[styles.grid, isWide ? styles.gridWide : styles.gridStacked]}>
-            {/* Left Primary Column: Mood + Reflection Editor */}
-            <View style={styles.primaryCol}>
-              {/* Mood Check-In Card */}
-              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
-                <View style={styles.cardHeaderRow}>
-                  <View style={styles.kickerRow}>
-                    <ExpoImage
-                      source={HOME_SVG_ICONS.heart.source}
-                      style={{ width: 20, height: 20 }}
-                      contentFit="contain"
-                    />
-                    <Text style={styles.cardKicker}>EMOTIONAL WEATHER</Text>
+          {editing ? (
+            <LuminousGlass radius={26} showTopLightPass contentStyle={styles.editorCard}>
+              <Text style={styles.editorHint}>
+                Private to your sanctuary. Take all the time you need.
+              </Text>
+
+              <TextInput
+                accessibilityLabel="Journal entry"
+                multiline
+                textAlignVertical="top"
+                value={draft}
+                onChangeText={setDraft}
+                editable={!busy}
+                maxLength={6000}
+                placeholder="What is on your mind tonight?"
+                placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                style={styles.editorInput}
+              />
+
+              {!!error && (
+                <Text accessibilityRole="alert" style={styles.errorBanner}>
+                  {error}
+                </Text>
+              )}
+
+              {discard ? (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmTitle}>Discard your unsaved changes?</Text>
+                  <View style={styles.actionRow}>
+                    <Pressable
+                      onPress={() => setDiscard(false)}
+                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.secondaryBtnText}>Keep Writing</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={close}
+                      style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.dangerBtnText}>Discard</Text>
+                    </Pressable>
                   </View>
-                  <ExpoImage
-                    source={HOME_EMOJIS.checkin}
-                    style={{ width: 34, height: 34 }}
-                    contentFit="contain"
-                  />
                 </View>
-
-                <Text style={styles.cardTitle}>How are you feeling right now?</Text>
-
-                <View style={styles.moodRow}>
-                  {MOODS_DATA.map((m, idx) => {
-                    const active = idx === mood;
-                    return (
-                      <Pressable
-                        key={m.label}
-                        onPress={() => setMood(idx)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={`Mood: ${m.label}`}
-                        style={[styles.moodTile, active && styles.moodTileActive]}
-                      >
-                        <Text style={styles.moodEmoji}>{m.emoji}</Text>
-                        <Text style={[styles.moodLabel, active && styles.moodLabelActive]}>
-                          {m.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </LuminousGlass>
-
-              {/* Today's Reflection Editor */}
-              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
-                <View style={styles.cardHeaderRow}>
-                  <View>
-                    <Text style={styles.cardKicker}>PRIVATE PAGE</Text>
-                    <Text style={styles.cardTitle}>Today’s Reflection</Text>
+              ) : confirmDelete ? (
+                <View style={styles.confirmBox}>
+                  <Text style={styles.confirmTitle}>Delete this entry permanently?</Text>
+                  <View style={styles.actionRow}>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => setConfirmDelete(false)}
+                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.secondaryBtnText}>Keep Entry</Text>
+                    </Pressable>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => void commit(true)}
+                      style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.dangerBtnText}>
+                        {busy ? 'Deleting…' : 'Delete Forever'}
+                      </Text>
+                    </Pressable>
                   </View>
+                </View>
+              ) : (
+                <View style={styles.editorActions}>
                   <Pressable
-                    onPress={handleMicPress}
-                    accessibilityRole="button"
-                    accessibilityLabel={isRecording ? 'Stop voice note' : 'Record voice note'}
+                    disabled={busy || !draft.trim()}
+                    onPress={() => void commit(false)}
                     style={({ pressed }) => [
-                      styles.micBtn,
-                      isRecording && styles.micBtnRecording,
+                      styles.ctaWrap,
+                      (!draft.trim() || busy) && { opacity: 0.45 },
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Ionicons
-                      name={isRecording ? 'stop' : isProcessing ? 'ellipsis-horizontal' : 'mic-outline'}
-                      size={20}
-                      color="#FFFFFF"
-                    />
+                    <LinearGradient
+                      colors={SANCTUARY_TOKENS.ctaGradient}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.ctaGrad}
+                    >
+                      <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                      <Text style={styles.ctaText}>{busy ? 'Saving…' : 'Save Entry'}</Text>
+                    </LinearGradient>
                   </Pressable>
-                </View>
-                <Text style={styles.cardSub}>
-                  What lingered in your mind today, even briefly?
-                </Text>
 
-                <View style={styles.editorBox}>
-                  <TextInput
-                    style={styles.editorInput}
-                    placeholder="Start writing freely... your words stay private in your sanctuary."
-                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
-                    multiline
-                    value={reflection}
-                    onChangeText={setReflection}
-                    textAlignVertical="top"
+                  <View style={styles.actionRow}>
+                    <Pressable
+                      disabled={busy}
+                      onPress={() => (draft === original ? close() : setDiscard(true))}
+                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.secondaryBtnText}>Back to Journal</Text>
+                    </Pressable>
+
+                    {editing !== 'new' && (
+                      <Pressable
+                        disabled={busy}
+                        onPress={() => setConfirmDelete(true)}
+                        style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.dangerBtnText}>Delete</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              )}
+            </LuminousGlass>
+          ) : (
+            <>
+              {/* Gentle Prompt Card */}
+              <LuminousGlass radius={22} showTopLightPass contentStyle={styles.promptCard}>
+                <View style={styles.promptTop}>
+                  <Ionicons name="sparkles-outline" size={16} color={SANCTUARY_TOKENS.gold} />
+                  <Text style={styles.promptKicker}>GENTLE PROMPT</Text>
+                </View>
+                <Text style={styles.promptText}>{PROMPTS[0]}</Text>
+                <Pressable
+                  onPress={() => open('new', '')}
+                  style={({ pressed }) => [styles.promptLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.promptLinkText}>Write a reflection →</Text>
+                </Pressable>
+              </LuminousGlass>
+
+              {/* Search */}
+              <View style={styles.searchWrap}>
+                <Ionicons name="search" size={16} color="rgba(166, 202, 226, 0.7)" />
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search past reflections..."
+                  placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                  style={styles.searchInput}
+                />
+                {query.length > 0 && (
+                  <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color="rgba(166, 202, 226, 0.7)" />
+                  </Pressable>
+                )}
+              </View>
+
+              {/* Entries List */}
+              {entries === undefined && isAuthenticated ? (
+                <LuminousGlass radius={22} contentStyle={styles.emptyCard}>
+                  <ActivityIndicator
+                    size="large"
+                    color={SANCTUARY_TOKENS.cyan}
+                    accessibilityLabel="Loading entries"
                   />
-                </View>
-
-                {/* Tags */}
-                <View style={styles.tagRow}>
-                  {SUGGESTED_TAGS.map((tag) => {
-                    const active = selectedTags.includes(tag);
+                  <Text style={styles.emptyText}>Opening your journal…</Text>
+                </LuminousGlass>
+              ) : filteredEntries.length === 0 ? (
+                <LuminousGlass radius={22} contentStyle={styles.emptyCard}>
+                  <Ionicons name="book-outline" size={30} color={SANCTUARY_TOKENS.cyanSoft} />
+                  <Text style={styles.emptyTitle}>
+                    {query ? 'No matching entries' : 'Your journal is quiet'}
+                  </Text>
+                  <Text style={styles.emptyText}>
+                    {query
+                      ? 'Try another word or clear your search.'
+                      : 'Start whenever you are ready. Every reflection stays private.'}
+                  </Text>
+                </LuminousGlass>
+              ) : (
+                <View style={styles.entryList}>
+                  {filteredEntries.map((row) => {
+                    const firstLine = row.text.trim().split('\n')[0] || 'Untitled reflection';
+                    const preview = row.text.trim().slice(0, 140);
                     return (
                       <Pressable
-                        key={tag}
-                        onPress={() => toggleTag(tag)}
-                        style={[styles.tagChip, active && styles.tagChipActive]}
+                        key={row._id}
+                        onPress={() => open(row._id, row.text)}
+                        style={({ pressed }) => [pressed && styles.pressed]}
                       >
-                        <Text style={[styles.tagText, active && styles.tagTextActive]}>{tag}</Text>
+                        <LuminousGlass radius={20} contentStyle={styles.entryCard}>
+                          <View style={styles.entryTop}>
+                            <Text style={styles.entryDate}>
+                              {new Date(row.timestamp).toLocaleDateString(undefined, {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })}
+                            </Text>
+                            <Ionicons
+                              name="chevron-forward"
+                              size={16}
+                              color={SANCTUARY_TOKENS.cyanSoft}
+                            />
+                          </View>
+                          <Text style={styles.entryTitle} numberOfLines={1}>
+                            {firstLine}
+                          </Text>
+                          {preview.length > firstLine.length && (
+                            <Text style={styles.entryPreview} numberOfLines={2}>
+                              {preview}
+                            </Text>
+                          )}
+                        </LuminousGlass>
                       </Pressable>
                     );
                   })}
                 </View>
-
-                {/* Primary Save CTA */}
-                <Pressable
-                  onPress={handleSave}
-                  disabled={isSaving}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save reflection entry"
-                  style={({ pressed }) => [styles.saveBtnWrap, pressed && styles.pressed]}
-                >
-                  <LinearGradient
-                    colors={SANCTUARY_TOKENS.ctaGradient}
-                    locations={[0.06, 0.48, 0.94]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.saveBtn}
-                  >
-                    {isSaving ? (
-                      <ActivityIndicator color="#FFFFFF" size="small" />
-                    ) : (
-                      <>
-                        <Text style={styles.saveBtnText}>Save Reflection</Text>
-                        <ExpoImage
-                          source={HOME_SVG_ICONS.arrowWhite.source}
-                          style={{ width: 20, height: 20 }}
-                          contentFit="contain"
-                        />
-                      </>
-                    )}
-                  </LinearGradient>
-                </Pressable>
-              </LuminousGlass>
-            </View>
-
-            {/* Right Rail: Aria Remembers + Gratitude + Recent Pages */}
-            <View style={[styles.sideCol, isWide ? styles.sideColWide : styles.sideColMobile]}>
-              {/* Companion Memory Prompt */}
-              <LuminousGlass radius={24} showTopLightPass contentStyle={styles.cardPad}>
-                <View style={styles.memoryHeader}>
-                  <View style={styles.memoryAvatarRing}>
-                    <ExpoImage
-                      source={HOME_IMAGES.companionAvatar}
-                      style={styles.memoryAvatar}
-                      contentFit="cover"
-                    />
-                  </View>
-                  <View style={styles.flex1}>
-                    <Text style={styles.cardKicker}>{resolvedCompanion.toUpperCase()} REMEMBERS</Text>
-                    <Text style={styles.memoryTitle}>A gentle thread</Text>
-                  </View>
-                </View>
-                <Text style={styles.memoryQuote}>
-                  “Earlier this week you wanted more unhurried evenings. Did you find a quiet pocket of time for yourself today?”
-                </Text>
-              </LuminousGlass>
-
-              {/* Gratitude Moment */}
-              <LuminousGlass radius={24} contentStyle={styles.cardPad}>
-                <View style={styles.kickerRow}>
-                  <ExpoImage
-                    source={HOME_EMOJIS.spark}
-                    style={{ width: 18, height: 18 }}
-                    contentFit="contain"
-                  />
-                  <Text style={styles.goldKicker}>GRATITUDE MOMENT</Text>
-                </View>
-                <Text style={styles.cardTitleSmall}>Three small bright spots</Text>
-
-                <View style={styles.gratitudeList}>
-                  {[0, 1, 2].map((i) => (
-                    <View key={i} style={styles.gratitudeRow}>
-                      <Text style={styles.gratitudeNum}>{i + 1}.</Text>
-                      <TextInput
-                        style={styles.gratitudeInput}
-                        placeholder="I’m grateful for..."
-                        placeholderTextColor="rgba(166, 202, 226, 0.48)"
-                        value={gratitudes[i]}
-                        onChangeText={(val) => {
-                          const next = [...gratitudes];
-                          next[i] = val;
-                          setGratitudes(next);
-                        }}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </LuminousGlass>
-
-              {/* Recent Saved Pages */}
-              {recentJournals.length > 0 && (
-                <LuminousGlass radius={24} contentStyle={styles.cardPad}>
-                  <View style={styles.cardHeaderRow}>
-                    <Text style={styles.cardTitleSmall}>Recent Pages</Text>
-                    <Pressable onPress={() => router.push('/(drawer)/vault')}>
-                      <Text style={styles.linkCyan}>See Vault →</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.recentList}>
-                    {recentJournals.map((entry) => (
-                      <View key={entry.id} style={styles.recentItem}>
-                        <Text style={styles.recentTitle} numberOfLines={1}>
-                          {entry.title}
-                        </Text>
-                        <Text style={styles.recentBody} numberOfLines={2}>
-                          {entry.content}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </LuminousGlass>
               )}
-            </View>
-          </View>
+            </>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -419,373 +366,213 @@ export default function JournalScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: SANCTUARY_TOKENS.bgBase,
-  },
-  flex1: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  maxContentWide: {
-    maxWidth: 1232,
-    width: '100%',
-    alignSelf: 'center',
-    paddingHorizontal: 28,
-  },
-  maxContentMobile: {
-    width: '100%',
-    paddingHorizontal: 16,
-  },
+  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  flex1: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  container: { alignSelf: 'center', width: '100%', gap: 16 },
+  maxWide: { maxWidth: 820, paddingHorizontal: 28 },
+  maxMobile: { paddingHorizontal: 16 },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    gap: 16,
+    gap: 12,
   },
-  headerRowStacked: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-  },
-  headerLeft: {
-    flexShrink: 1,
-  },
-  eyebrowRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  eyebrowText: {
+  kicker: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '800',
-    fontSize: 13,
-    letterSpacing: 1.9,
+    fontSize: 11,
+    letterSpacing: 1.7,
     color: SANCTUARY_TOKENS.cyan,
   },
-  pageTitle: {
+  title: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 46,
-    lineHeight: 52,
-    letterSpacing: -1.3,
-    color: SANCTUARY_TOKENS.textPrimary,
-    marginTop: 6,
-  },
-  pageTitleMobile: {
     fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.8,
-  },
-  cyanAccent: {
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  pageSub: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 15,
-    lineHeight: 22,
-    color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 6,
-  },
-  vaultPillContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  vaultPillText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.textMuted,
-  },
-  vaultPillBold: {
-    fontWeight: '800',
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  grid: {
-    marginTop: 24,
-    gap: 20,
-  },
-  gridWide: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  gridStacked: {
-    flexDirection: 'column',
-  },
-  primaryCol: {
-    flex: 1,
-    gap: 20,
-  },
-  sideCol: {
-    gap: 16,
-  },
-  sideColWide: {
-    width: 360,
-  },
-  sideColMobile: {
-    width: '100%',
-  },
-  cardPad: {
-    padding: 20,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  cardKicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    letterSpacing: 1.4,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  goldKicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    letterSpacing: 1.4,
-    color: SANCTUARY_TOKENS.gold,
-  },
-  cardTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 26,
-    lineHeight: 32,
-    color: SANCTUARY_TOKENS.textPrimary,
-    marginTop: 6,
-  },
-  cardTitleSmall: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 21,
-    lineHeight: 28,
-    color: SANCTUARY_TOKENS.textPrimary,
-    marginTop: 4,
-  },
-  cardSub: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    lineHeight: 20,
-    color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 4,
-  },
-  moodRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  moodTile: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.2)',
-    backgroundColor: 'rgba(7, 15, 34, 0.65)',
-  },
-  moodTileActive: {
-    borderColor: SANCTUARY_TOKENS.cyanBright,
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
-  },
-  moodEmoji: {
-    fontSize: 26,
-  },
-  moodLabel: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 12,
-    fontWeight: '600',
-    color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 6,
-  },
-  moodLabelActive: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  micBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(21, 43, 84, 0.85)',
-    borderWidth: 1.5,
-    borderColor: SANCTUARY_TOKENS.glassBorderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  micBtnRecording: {
-    backgroundColor: '#DC2626',
-    borderColor: '#FCA5A5',
-  },
-  editorBox: {
-    marginTop: 14,
-    minHeight: 190,
-    borderRadius: 16,
-    backgroundColor: 'rgba(6, 13, 30, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.24)',
-    padding: 16,
-  },
-  editorInput: {
-    flex: 1,
-    minHeight: 158,
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 16,
-    lineHeight: 24,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  tagRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 14,
-  },
-  tagChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.24)',
-    backgroundColor: 'rgba(10, 22, 48, 0.65)',
-  },
-  tagChipActive: {
-    borderColor: SANCTUARY_TOKENS.cyan,
-    backgroundColor: 'rgba(56, 189, 248, 0.22)',
-  },
-  tagText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 13,
-    fontWeight: '700',
-    color: SANCTUARY_TOKENS.textMuted,
-  },
-  tagTextActive: {
-    color: '#FFFFFF',
-  },
-  saveBtnWrap: {
-    marginTop: 18,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
-    overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        boxShadow: '0px 0px 20px 0px rgba(82, 235, 255, 0.45), 0px 6px 20px 0px rgba(168, 85, 247, 0.55)',
-      } as any,
-    }),
-  },
-  saveBtn: {
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  saveBtnText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  memoryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  memoryAvatarRing: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: 'rgba(103, 243, 255, 0.6)',
-    overflow: 'hidden',
-  },
-  memoryAvatar: {
-    width: '100%',
-    height: '100%',
-  },
-  memoryTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 19,
     color: SANCTUARY_TOKENS.textPrimary,
     marginTop: 2,
   },
-  memoryQuote: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    lineHeight: 22,
-    color: SANCTUARY_TOKENS.textQuote,
+  newBtnWrap: {
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: SANCTUARY_TOKENS.ctaBorder,
   },
-  gratitudeList: {
-    marginTop: 12,
-    gap: 10,
-  },
-  gratitudeRow: {
+  newBtnGrad: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(6, 13, 30, 0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.22)',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    minHeight: 46,
+    gap: 6,
+    paddingHorizontal: 16,
+    height: 44,
   },
-  gratitudeNum: {
+  newBtnText: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '800',
     fontSize: 14,
-    color: SANCTUARY_TOKENS.gold,
-    width: 18,
+    color: '#FFFFFF',
   },
-  gratitudeInput: {
+  promptCard: { padding: 18, gap: 8 },
+  promptTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  promptKicker: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.5,
+    color: SANCTUARY_TOKENS.gold,
+  },
+  promptText: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 19,
+    lineHeight: 26,
+    color: SANCTUARY_TOKENS.textQuote,
+  },
+  promptLink: { alignSelf: 'flex-start', paddingTop: 4 },
+  promptLinkText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.cyanBright,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 46,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(8, 17, 38, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.3)',
+  },
+  searchInput: {
     flex: 1,
     fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 14,
     color: SANCTUARY_TOKENS.textPrimary,
-    paddingVertical: 10,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
   },
-  linkCyan: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  recentList: {
-    marginTop: 12,
-    gap: 10,
-  },
-  recentItem: {
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(6, 13, 30, 0.62)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.16)',
-  },
-  recentTitle: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 14,
+  emptyCard: { padding: 32, alignItems: 'center', gap: 10 },
+  emptyTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 22,
     color: SANCTUARY_TOKENS.textPrimary,
   },
-  recentBody: {
+  emptyText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 21,
+    color: SANCTUARY_TOKENS.textMuted,
+    textAlign: 'center',
+  },
+  entryList: { gap: 12 },
+  entryCard: { padding: 18, gap: 6 },
+  entryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  entryDate: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 11,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
+    color: SANCTUARY_TOKENS.cyan,
+  },
+  entryTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 19,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  entryPreview: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 13,
     lineHeight: 19,
     color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 3,
   },
-  pressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.985 }],
+  editorCard: { padding: 20, gap: 14 },
+  editorHint: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.textMuted,
   },
+  editorInput: {
+    minHeight: 220,
+    borderRadius: 18,
+    padding: 16,
+    backgroundColor: 'rgba(8, 17, 38, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.34)',
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 16,
+    lineHeight: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+  },
+  errorBanner: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    color: '#FDE68A',
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderRadius: 12,
+    padding: 12,
+  },
+  confirmBox: { gap: 12 },
+  confirmTitle: {
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 18,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  editorActions: { gap: 10 },
+  actionRow: { flexDirection: 'row', gap: 10 },
+  ctaWrap: {
+    borderRadius: 26,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: SANCTUARY_TOKENS.ctaBorder,
+  },
+  ctaGrad: {
+    height: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  ctaText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 15,
+    color: '#FFFFFF',
+  },
+  secondaryBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 22,
+    backgroundColor: 'rgba(13, 27, 56, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  dangerBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 22,
+    backgroundColor: 'rgba(225, 29, 72, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 113, 133, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 14,
+    color: '#FDA4AF',
+  },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

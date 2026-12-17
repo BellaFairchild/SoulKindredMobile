@@ -91,34 +91,6 @@ const seedTasks: Task[] = DAILY_RITUALS.map((label, index) => ({
   completed: false,
 }));
 
-// Mock 7 days of history for the chart
-const seedMoodHistory = Array.from({ length: 7 }).map((_, i) => ({
-  date: new Date(Date.now() - (6 - i) * 86400000).toISOString(),
-  value: Math.floor(Math.random() * 5) // Random 0-4
-}));
-
-// Seed some initial data for visual testing
-const seedVaultItems: VaultItem[] = [
-  {
-    id: 'seed-1',
-    type: 'journal',
-    title: 'Morning Reflection',
-    content: 'I woke up feeling really energized today. The sun was shining and...',
-    date: new Date(Date.now() - 86400000).toISOString(),
-    mood: 'Happy',
-    moodColor: '#A855F7',
-    tags: ['#Morning', '#Gratitude']
-  },
-  {
-    id: 'seed-2',
-    type: 'audio',
-    title: 'Rain Sounds',
-    mediaUrl: 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&q=80&w=400',
-    date: new Date().toISOString(),
-    tags: ['#Relaxation']
-  }
-];
-
 export const useAppStore = create<AppState>((set, get) => ({
   mood: 'grounded',
   streak: 7,
@@ -150,8 +122,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   tasks: seedTasks,
   isDropAvailable: true, // Default to true for demo
   lastDropDate: null,
-  vaultItems: seedVaultItems,
-  moodHistory: seedMoodHistory,
+  vaultItems: [],
+  moodHistory: [],
   setMood: (mood) => set({ mood }),
   // Companion Settings
   companionVoiceId: 'Awx8TeMHHpDzbm42nIB6', // Default: User Selected

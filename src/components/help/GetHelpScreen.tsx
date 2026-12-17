@@ -104,7 +104,7 @@ export default function GetHelpScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(drawer)/(tabs)');
+      router.replace('/');
     }
   };
 

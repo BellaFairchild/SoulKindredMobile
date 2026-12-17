@@ -37,3 +37,19 @@ export function ageGateMessage(
     if (!confirmedAdult) return ADULT_CONFIRM_ERROR;
     return null;
 }
+
+/** Client-side only: the date is never sent to Clerk or Convex. */
+export function birthDateStatus(input: string, today = new Date()): "invalid" | "underage" | "adult" {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
+    if (!match) return "invalid";
+    const [, yyyy, mm, dd] = match;
+    const year = Number(yyyy);
+    const month = Number(mm);
+    const day = Number(dd);
+    const birth = new Date(year, month - 1, day);
+    if (year < 1900 || birth.getFullYear() !== year || birth.getMonth() !== month - 1 ||
+        birth.getDate() !== day || birth > today) return "invalid";
+    const hadBirthday = today.getMonth() + 1 > month ||
+        (today.getMonth() + 1 === month && today.getDate() >= day);
+    return today.getFullYear() - year - Number(!hadBirthday) >= 18 ? "adult" : "underage";
+}

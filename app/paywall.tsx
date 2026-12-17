@@ -10,7 +10,8 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { BETA_PAYMENTS_ENABLED } from '@/constants/features';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -56,6 +57,10 @@ const PLUS_BENEFITS = [
 ];
 
 export default function PaywallScreen() {
+  return BETA_PAYMENTS_ENABLED ? <PaidPaywallScreen /> : <Redirect href="/" />;
+}
+
+function PaidPaywallScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();

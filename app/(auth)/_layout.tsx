@@ -1,10 +1,7 @@
-import { Stack } from 'expo-router';
-
+import { Redirect, Stack } from "expo-router";
+import { useAuth } from "@/auth/useAuth";
 export default function AuthLayout() {
-    return (
-        <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="login" />
-            <Stack.Screen name="signup" />
-        </Stack>
-    );
+    const { user } = useAuth();
+    if (user) return <Redirect href="/" />;
+    return <Stack screenOptions={{ headerShown: false }} />;
 }

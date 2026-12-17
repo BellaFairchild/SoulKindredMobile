@@ -1,3 +1,7 @@
+import { Redirect } from "expo-router";
+import { useConvexAuth, useQuery } from "convex/react";
+import { ActivityIndicator } from "react-native";
+import { api } from "../../convex/_generated/api";
 import React from 'react';
 import { useWindowDimensions } from 'react-native';
 import { Drawer } from 'expo-router/drawer';
@@ -10,6 +14,11 @@ export default function DrawerLayout() {
   // Leave a strip of the screen showing on small phones so it's easy to tap outside and close.
   const { width: screenWidth } = useWindowDimensions();
   const drawerWidth = Math.min(310, Math.round(screenWidth * 0.85));
+
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const profile = useQuery(api.users.getUser, isAuthenticated ? {} : "skip");
+  if (isLoading || (isAuthenticated && profile === undefined)) return <ActivityIndicator accessibilityLabel="Loading your profile" />;
+  if (!profile?.adultConfirmed || !profile.onboardingComplete || profile.deletionPending) return <Redirect href="/" />;
 
   return (
     <Drawer
@@ -32,7 +41,12 @@ export default function DrawerLayout() {
       <Drawer.Screen name="scenes" options={{ title: 'Scenes' }} />
       <Drawer.Screen name="support" options={{ title: 'Get Help' }} />
       <Drawer.Screen name="settings" options={{ title: 'Settings' }} />
-      <Drawer.Screen name="resources" options={{ title: 'Get Help' }} />
+      <Drawer.Screen name="mood" options={{ title: "Mood check-in", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="insights" options={{ title: "Insights", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="memories" options={{ title: "Memory Journal", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="voice" options={{ title: "Voice Studio", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="plan" options={{ title: "Plan & Usage", drawerItemStyle: { display: "none" } }} />
+      <Drawer.Screen name="journeys" options={{ title: "Calm Journeys", drawerItemStyle: { display: "none" } }} />
       <Drawer.Screen name="management" options={{ title: 'App Management' }} />
     </Drawer>
   );

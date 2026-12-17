@@ -17,6 +17,9 @@ import { useNavigation, useRouter } from 'expo-router';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useConvexAuth, useQuery } from 'convex/react';
+
+import { api } from '../../../convex/_generated/api';
 
 import { useSoulKindred } from '@/state/useSoulKindred';
 import { useAppStore } from '@/state/store';
@@ -86,6 +89,9 @@ export default function HomeScreen() {
   const isWide = width >= 900;
   const isCompactPhone = width < 390;
 
+  const { isAuthenticated } = useConvexAuth();
+  const profile = useQuery(api.users.getUser, isAuthenticated ? {} : 'skip');
+  const activeCompanion = useQuery(api.companions.getActive, isAuthenticated ? {} : 'skip');
   const { displayName } = useSoulKindred();
   const companionName = useAppStore((s) => s.companionName);
   const sparks = useAppStore((s) => s.sparks);
@@ -101,13 +107,16 @@ export default function HomeScreen() {
   const [selectedMood, setSelectedMood] = useState<number>(2);
 
   const resolvedUserName =
-    displayName && displayName.trim().length > 0 && displayName !== 'You'
+    profile?.name ||
+    (displayName && displayName.trim().length > 0 && displayName !== 'You'
       ? displayName
-      : 'Jamie';
+      : 'Jamie');
   const resolvedCompanionName =
-    companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
+    activeCompanion?.name ||
+    profile?.companion?.name ||
+    (companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
       ? companionName
-      : 'Aria';
+      : 'Aria');
 
   const handleConfirmCheckIn = () => {
     const earned = checkedInToday ? 0 : 15;
@@ -124,14 +133,7 @@ export default function HomeScreen() {
   };
 
   const handleVoicePress = () => {
-    Alert.alert(
-      'Voice is coming soon',
-      "Talking out loud isn't ready yet. For now you can type with your companion anytime.",
-      [
-        { text: 'Maybe later', style: 'cancel' },
-        { text: 'Open Chat', onPress: () => router.push('/(drawer)/(tabs)/chat') },
-      ]
-    );
+    router.push('/(drawer)/voice');
   };
 
   const handleToggleAmbience = () => {

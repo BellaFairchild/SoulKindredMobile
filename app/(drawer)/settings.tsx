@@ -1,21 +1,28 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Text,
   View,
   StyleSheet,
   ScrollView,
   Pressable,
+  TextInput,
   Alert,
   ActivityIndicator,
+  Platform,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { ConvexError } from 'convex/values';
 
+import { api } from '../../convex/_generated/api';
 import { useAuth } from '@/auth/useAuth';
+import { useTheme, type ThemeChoice } from '@/context/AppTheme';
 import { restorePurchases } from '@/services/revenuecat';
+import { getDeviceTimeZone } from '@/lib/checkinQueue';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
@@ -35,6 +42,7 @@ type SettingRowProps = {
   onPress: () => void;
   destructive?: boolean;
   loading?: boolean;
+  disabled?: boolean;
 };
 
 function SettingRow({
@@ -45,13 +53,18 @@ function SettingRow({
   onPress,
   destructive = false,
   loading = false,
+  disabled = false,
 }: SettingRowProps) {
   const iconColor = destructive ? '#FB7185' : accent;
   return (
     <Pressable
       onPress={onPress}
-      disabled={loading}
-      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+      disabled={loading || disabled}
+      style={({ pressed }) => [
+        styles.item,
+        disabled && { opacity: 0.5 },
+        pressed && styles.pressed,
+      ]}
     >
       <View
         style={[
@@ -89,9 +102,71 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
-  const { logout } = useAuth();
   const router = useRouter();
+  const { logout } = useAuth();
+  const { themeChoice, setThemeChoice } = useTheme();
+  const { isAuthenticated } = useConvexAuth();
+
+  const timeZone = useMemo(() => getDeviceTimeZone(), []);
+  const progress = useQuery(api.progress.getSummary, isAuthenticated ? { timeZone } : 'skip');
+  const setRestMode = useMutation(api.progress.setRestMode);
+  const updateProgressPrefs = useMutation(api.progress.updatePreferences);
+  const eraseMemories = useMutation(api.account.requestEraseMemories);
+  const requestDeletion = useMutation(api.account.requestDeletion);
+
   const [restoring, setRestoring] = useState(false);
+  const [confirm, setConfirm] = useState<'memories' | 'account' | null>(null);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function toggleProgressSetting(action: () => Promise<unknown>, okMessage: string) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await action();
+      setNotice(okMessage);
+    } catch (e) {
+      setError(
+        e instanceof ConvexError && typeof e.data === 'string'
+          ? e.data
+          : 'Couldn’t update that setting. Try again.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAccountAction() {
+    if (busy || !confirm || (confirm === 'account' && word !== 'DELETE')) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (confirm === 'memories') {
+        await eraseMemories();
+        setNotice('Your saved companion memories are being erased.');
+      } else {
+        await requestDeletion();
+        await logout().catch(() => undefined);
+        router.replace('/');
+        return;
+      }
+      setConfirm(null);
+      setWord('');
+    } catch (e) {
+      setError(
+        e instanceof ConvexError && typeof e.data === 'string'
+          ? e.data
+          : 'Couldn’t start that request. Try again.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const handleRestore = async () => {
     setRestoring(true);
@@ -131,20 +206,132 @@ export default function SettingsScreen() {
             </Text>
           </View>
 
+          {!!notice && (
+            <Text accessibilityLiveRegion="polite" style={styles.noticeBanner}>
+              {notice}
+            </Text>
+          )}
+          {!!error && (
+            <Text accessibilityRole="alert" style={styles.errorBanner}>
+              {error}
+            </Text>
+          )}
+
+          {/* Appearance */}
           <LuminousGlass radius={24} showTopLightPass contentStyle={styles.groupCard}>
-            <Text style={styles.groupLabel}>PREFERENCES</Text>
+            <Text style={styles.groupLabel}>APPEARANCE</Text>
+            <View style={styles.choiceRow}>
+              {(['system', 'dark', 'light'] as ThemeChoice[]).map((choice) => {
+                const active = themeChoice === choice;
+                return (
+                  <Pressable
+                    key={choice}
+                    onPress={() => setThemeChoice(choice)}
+                    style={({ pressed }) => [
+                      styles.choiceChip,
+                      active && styles.choiceChipActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.choiceText, active && styles.choiceTextActive]}>
+                      {choice.charAt(0).toUpperCase() + choice.slice(1)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </LuminousGlass>
+
+          {/* Daily Progress & Rest Mode (Convex-synced) */}
+          {progress && (
+            <LuminousGlass radius={24} contentStyle={styles.groupCard}>
+              <Text style={styles.groupLabel}>DAILY PROGRESS & REST MODE</Text>
+              <SettingRow
+                icon="bed-outline"
+                label={
+                  progress.restModeActive
+                    ? 'Rest Mode: On (streak paused)'
+                    : 'Rest Mode: Off (free anytime)'
+                }
+                subtitle="Pause streak tracking whenever you need rest with zero penalty"
+                accent="#5EEAD4"
+                disabled={busy}
+                onPress={() =>
+                  void toggleProgressSetting(
+                    () => setRestMode({ active: !progress.restModeActive, timeZone }),
+                    progress.restModeActive
+                      ? 'Rest Mode turned off.'
+                      : 'Rest Mode turned on. Your streak is paused with no penalty.'
+                  )
+                }
+              />
+              <View style={styles.divider} />
+              <SettingRow
+                icon="flame-outline"
+                label={
+                  progress.showStreak
+                    ? 'Consecutive streak: Visible'
+                    : 'Consecutive streak: Hidden'
+                }
+                subtitle="Lifetime Days Together always stays saved"
+                disabled={busy}
+                onPress={() =>
+                  void toggleProgressSetting(
+                    () => updateProgressPrefs({ showStreak: !progress.showStreak }),
+                    progress.showStreak
+                      ? 'Consecutive streak hidden. Lifetime Days Together stays saved.'
+                      : 'Consecutive streak shown.'
+                  )
+                }
+              />
+              <View style={styles.divider} />
+              <SettingRow
+                icon="calendar-outline"
+                label={
+                  progress.gamificationEnabled
+                    ? 'Days Together card: Shown'
+                    : 'Days Together card: Off'
+                }
+                subtitle="Toggle the gentle progress card on Home"
+                disabled={busy}
+                onPress={() =>
+                  void toggleProgressSetting(
+                    () =>
+                      updateProgressPrefs({
+                        gamificationEnabled: !progress.gamificationEnabled,
+                      }),
+                    progress.gamificationEnabled
+                      ? 'Days Together card hidden. Core tools remain unchanged.'
+                      : 'Days Together card shown on Home.'
+                  )
+                }
+              />
+            </LuminousGlass>
+          )}
+
+          {/* Sanctuary & Features */}
+          <LuminousGlass radius={24} contentStyle={styles.groupCard}>
+            <Text style={styles.groupLabel}>SANCTUARY & FEATURES</Text>
             <SettingRow
-              icon="notifications-outline"
-              label="Notifications"
-              subtitle="Gentle daily check-in reminders"
-              onPress={() => router.push('/profile/settings/notifications')}
+              icon="book-outline"
+              label="Memory Journal"
+              subtitle="Review or clear what your companion remembers"
+              onPress={() => router.push('/(drawer)/memories')}
             />
             <View style={styles.divider} />
             <SettingRow
-              icon="moon-outline"
-              label="Quiet Hours & General"
-              subtitle="Restful pauses and sanctuary defaults"
-              onPress={() => router.push('/profile/settings/general')}
+              icon="compass-outline"
+              label="Calm Journeys"
+              subtitle="Quiet multi-day guided series & Sparks"
+              accent={SANCTUARY_TOKENS.gold}
+              onPress={() => router.push('/(drawer)/journeys')}
+            />
+            <View style={styles.divider} />
+            <SettingRow
+              icon="analytics-outline"
+              label="Insights"
+              subtitle="Gentle mood history and reflections"
+              onPress={() => router.push('/(drawer)/insights')}
             />
             <View style={styles.divider} />
             <SettingRow
@@ -163,14 +350,15 @@ export default function SettingsScreen() {
             />
           </LuminousGlass>
 
+          {/* Membership */}
           <LuminousGlass radius={24} contentStyle={styles.groupCard}>
             <Text style={styles.groupLabel}>MEMBERSHIP</Text>
             <SettingRow
               icon="sparkles-outline"
-              label="Explore Soul Plus"
-              subtitle="Unlock all worlds and guided practices"
+              label="Plan & Usage"
+              subtitle="View Kindred Plus plan and daily allowance"
               accent={SANCTUARY_TOKENS.gold}
-              onPress={() => router.push('/paywall')}
+              onPress={() => router.push('/(drawer)/plan')}
             />
             <View style={styles.divider} />
             <SettingRow
@@ -190,6 +378,7 @@ export default function SettingsScreen() {
             />
           </LuminousGlass>
 
+          {/* Safety & Legal */}
           <LuminousGlass radius={24} contentStyle={styles.groupCard}>
             <Text style={styles.groupLabel}>SAFETY & LEGAL</Text>
             <SettingRow
@@ -197,7 +386,7 @@ export default function SettingsScreen() {
               label="Get Help (24/7 Crisis Support)"
               subtitle="Call or text 988 · always free"
               accent="#5EEAD4"
-              onPress={() => router.push('/(drawer)/support')}
+              onPress={() => router.push('/get-help')}
             />
             <View style={styles.divider} />
             <SettingRow
@@ -215,22 +404,109 @@ export default function SettingsScreen() {
             />
           </LuminousGlass>
 
+          {/* Account & Data Controls */}
           <LuminousGlass radius={24} contentStyle={styles.groupCard}>
-            <Text style={styles.groupLabel}>ACCOUNT</Text>
-            <SettingRow
-              icon="person-outline"
-              label="My Profile"
-              subtitle="Update your preferred name and stats"
-              onPress={() => router.push('/(drawer)/profile')}
-            />
-            <View style={styles.divider} />
-            <SettingRow
-              icon="log-out-outline"
-              label="Sign Out"
-              subtitle="Sign out of SoulKindred on this device"
-              onPress={logout}
-              destructive
-            />
+            <Text style={styles.groupLabel}>ACCOUNT & DATA</Text>
+
+            {!confirm ? (
+              <>
+                <SettingRow
+                  icon="person-outline"
+                  label="My Profile"
+                  subtitle="Update your preferred name and stats"
+                  onPress={() => router.push('/(drawer)/profile')}
+                />
+                <View style={styles.divider} />
+                <SettingRow
+                  icon="trash-bin-outline"
+                  label="Erase Companion Memories"
+                  subtitle="Clear saved facts without deleting journal or chats"
+                  accent={SANCTUARY_TOKENS.gold}
+                  onPress={() => {
+                    setError('');
+                    setNotice('');
+                    setConfirm('memories');
+                  }}
+                />
+                <View style={styles.divider} />
+                <SettingRow
+                  icon="warning-outline"
+                  label="Delete Account"
+                  subtitle="Permanently delete your account and all app data"
+                  destructive
+                  onPress={() => {
+                    setError('');
+                    setNotice('');
+                    setConfirm('account');
+                  }}
+                />
+                <View style={styles.divider} />
+                <SettingRow
+                  icon="log-out-outline"
+                  label="Sign Out"
+                  subtitle="Sign out of SoulKindred on this device"
+                  destructive
+                  onPress={() =>
+                    void logout()
+                      .then(() => router.replace('/'))
+                      .catch(() => setError('Couldn’t sign out. Try again.'))
+                  }
+                />
+              </>
+            ) : (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmBody}>
+                  {confirm === 'account'
+                    ? 'This permanently deletes your sign-in, chats, saved memories, journal, and mood check-ins. Type DELETE to confirm.'
+                    : 'Erase the facts stored as companion memories? This won’t remove your chat history or journal.'}
+                </Text>
+
+                {confirm === 'account' && (
+                  <TextInput
+                    accessibilityLabel="Type DELETE to confirm"
+                    value={word}
+                    onChangeText={setWord}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    editable={!busy}
+                    placeholder="Type DELETE"
+                    placeholderTextColor="rgba(253, 164, 175, 0.55)"
+                    style={styles.confirmInput}
+                  />
+                )}
+
+                <View style={styles.confirmBtns}>
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => {
+                      setConfirm(null);
+                      setWord('');
+                      setError('');
+                    }}
+                    style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.cancelBtnText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={busy || (confirm === 'account' && word !== 'DELETE')}
+                    onPress={() => void submitAccountAction()}
+                    style={({ pressed }) => [
+                      styles.dangerBtn,
+                      (busy || (confirm === 'account' && word !== 'DELETE')) && { opacity: 0.45 },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.dangerBtnText}>
+                      {busy
+                        ? 'Submitting…'
+                        : confirm === 'account'
+                          ? 'Delete Account'
+                          : 'Erase Memories'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
           </LuminousGlass>
         </View>
       </ScrollView>
@@ -258,6 +534,30 @@ const styles = StyleSheet.create({
     fontSize: 32,
     color: SANCTUARY_TOKENS.textPrimary,
   },
+  noticeBanner: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#5EEAD4',
+    backgroundColor: 'rgba(45, 212, 191, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 191, 0.45)',
+    borderRadius: 14,
+    padding: 12,
+  },
+  errorBanner: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#FDE68A',
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 191, 36, 0.45)',
+    borderRadius: 14,
+    padding: 12,
+  },
   groupCard: { padding: 18, gap: 10 },
   groupLabel: {
     fontFamily: SANCTUARY_FONTS.sans,
@@ -267,6 +567,28 @@ const styles = StyleSheet.create({
     color: SANCTUARY_TOKENS.textMuted,
     marginBottom: 4,
   },
+  choiceRow: { flexDirection: 'row', gap: 10 },
+  choiceChip: {
+    flex: 1,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(8, 17, 38, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.28)',
+  },
+  choiceChipActive: {
+    backgroundColor: 'rgba(92, 235, 255, 0.2)',
+    borderColor: SANCTUARY_TOKENS.cyanBright,
+  },
+  choiceText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.textMuted,
+  },
+  choiceTextActive: { color: '#FFFFFF' },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -294,5 +616,58 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   divider: { height: 1, backgroundColor: 'rgba(92, 235, 255, 0.14)' },
+  confirmBox: { gap: 12 },
+  confirmBody: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#E2E8F0',
+  },
+  confirmInput: {
+    height: 48,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(8, 17, 38, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 113, 133, 0.55)',
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 15,
+    color: '#FFFFFF',
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+  },
+  confirmBtns: { flexDirection: 'row', gap: 10 },
+  cancelBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 22,
+    backgroundColor: 'rgba(13, 27, 56, 0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  dangerBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 22,
+    backgroundColor: 'rgba(225, 29, 72, 0.26)',
+    borderWidth: 1,
+    borderColor: 'rgba(251, 113, 133, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerBtnText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 14,
+    color: '#FFE4E6',
+  },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
 });

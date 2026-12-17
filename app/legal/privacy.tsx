@@ -28,15 +28,15 @@ const SECTIONS = [
     bullets: [
       {
         label: 'Account Info:',
-        text: 'Name, email, and authentication details (via Google/Apple Sign-In or email).',
+        text: 'Name, email, and sign-in details (via Clerk).',
       },
       {
-        label: 'Chat & Voice Logs:',
-        text: 'Text and audio interactions are processed to generate AI responses.',
+        label: 'Chats and reflections:',
+        text: 'Chat text, journal entries, and mood check-ins are stored with your account. Voice is off in the beta.',
       },
       {
         label: 'Companion Settings:',
-        text: 'Customizations like personality, voice, and sanctuary scene.',
+        text: 'Your companion name and personality. We keep an eligibility confirmation, not your birth date.',
       },
     ],
   },
@@ -45,15 +45,11 @@ const SECTIONS = [
     bullets: [
       {
         label: 'Processing:',
-        text: 'Inputs are sent to providers like OpenAI or ElevenLabs to generate responses.',
+        text: 'Chat text is sent to Anthropic to generate replies and may be sent to OpenAI for matching relevant memories. Journal entries and mood check-ins are not sent by those features.',
       },
       {
-        label: 'No Training:',
+        label: 'No Public Training:',
         text: 'We do NOT use your personal conversations to train public AI models.',
-      },
-      {
-        label: 'Voice:',
-        text: 'Audio is processed briefly to convert to text, then discarded.',
       },
     ],
   },
@@ -61,9 +57,12 @@ const SECTIONS = [
     title: '3. Who Sees Your Data?',
     body: 'We do not sell your data. We share only with essential infrastructure partners:',
     bullets: [
-      { label: 'AI Providers:', text: 'For companion responses and optional voice synthesis.' },
-      { label: 'Cloud Storage & Auth:', text: 'For secure authentication and encrypted storage.' },
-      { label: 'RevenueCat:', text: 'For subscription and entitlement management.' },
+      {
+        label: 'Anthropic and OpenAI:',
+        text: 'For the text chat and memory-matching functions described above.',
+      },
+      { label: 'Convex:', text: "The app's backend, for secure storage." },
+      { label: 'Clerk:', text: 'For sign-in and account management.' },
     ],
   },
   {
@@ -71,11 +70,15 @@ const SECTIONS = [
     bullets: [
       {
         label: 'Delete:',
-        text: 'You can delete your account in Settings to wipe your data.',
+        text: 'In Settings, you can request deletion of your account and its app data. Access is blocked while deletion is processed.',
+      },
+      {
+        label: 'Erase memories:',
+        text: 'Settings can clear saved companion memories without deleting your journal or chat history.',
       },
       {
         label: 'Export:',
-        text: 'Contact support anytime to request a copy of your data.',
+        text: 'Contact support anytime for a copy of your data.',
       },
     ],
   },
@@ -110,7 +113,7 @@ export default function PrivacyPolicyScreen() {
       >
         <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
           <LuminousGlass radius={24} showTopLightPass contentStyle={styles.introCard}>
-            <Text style={styles.datePill}>LAST UPDATED · JANUARY 11, 2026</Text>
+            <Text style={styles.datePill}>LAST UPDATED · DECEMBER 13, 2026</Text>
             <Text style={styles.introText}>
               At <Text style={styles.bold}>Soul Kindred</Text>, we believe your journey with your AI
               companion is sacred. We are committed to protecting your privacy and ensuring you
