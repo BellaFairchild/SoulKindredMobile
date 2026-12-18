@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop, Circle } from 'react-native-svg';
 
 import { useQuery } from 'convex/react';
+import { useAuth } from '@clerk/clerk-expo';
 import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { recentAuroraMoodPoints } from '@/lib/auroraMood';
@@ -91,6 +92,11 @@ const generateSmoothPath = (data: number[], chartWidth: number, chartHeight: num
 };
 
 export default function WellnessScreen() {
+  const { userId } = useAuth();
+  return <AccountWellness key={userId ?? 'signed-out'} />;
+}
+
+function AccountWellness() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -162,7 +168,7 @@ export default function WellnessScreen() {
                 </Pressable>
               </View>
 
-              {!moodPoints.length ? <Text style={styles.cardKicker}>{ready && moodRows !== undefined ? 'Log a mood to see your rhythm here.' : 'Loading your saved moods…'}</Text> :
+              {!moodPoints.length ? <Text style={styles.cardKicker}>{!ready ? 'Loading your saved moods…' : moodRows === undefined ? 'Loading your saved moods…' : 'Log a mood to see your rhythm here.'}</Text> :
               <View style={styles.chartBody}>
                 <View style={styles.yAxis}>
                   <Text style={styles.axisText}>Bright</Text>

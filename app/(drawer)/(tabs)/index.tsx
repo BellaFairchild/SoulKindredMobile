@@ -21,7 +21,7 @@ import { useConvexConnectionState, useMutation, useQuery } from 'convex/react';
 import { useAuth } from '@clerk/clerk-expo';
 import * as Crypto from 'expo-crypto';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
-import { AURORA_EMOTIONS, QUICK_CHECKIN_INTENSITY } from '@/lib/auroraMood';
+import { auroraEmotionForQuickMood, QUICK_CHECKIN_INTENSITY } from '@/lib/auroraMood';
 
 import { api } from '../../../convex/_generated/api';
 
@@ -125,16 +125,24 @@ function AuroraHome() {
     if (!ready || inFlight.current || !isWebSocketConnected) return;
     if (!pending.current) pending.current = { eventId: Crypto.randomUUID(), mood: selectedMood };
     const attempt = pending.current;
+    const emotion = auroraEmotionForQuickMood(attempt.mood);
+    if (!emotion) {
+      setCheckinError(true);
+      return;
+    }
     inFlight.current = true;
     setCheckinBusy(true);
     setCheckinError(false);
     try {
-      await saveCheckin({
+      const result = await saveCheckin({
         eventId: attempt.eventId,
         timeZone,
-        emotion: AURORA_EMOTIONS[attempt.mood],
+        emotion,
         intensity: QUICK_CHECKIN_INTENSITY,
       });
+      if (!result?.saved) {
+        throw new Error('Check-in was not confirmed.');
+      }
       pending.current = null;
       if (!mounted.current) return;
       setCheckInOpen(false);
