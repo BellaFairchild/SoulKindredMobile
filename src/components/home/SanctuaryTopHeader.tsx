@@ -15,7 +15,7 @@ import { useNavigation, useRouter } from 'expo-router';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppStore } from '@/state/store';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from './SanctuaryAssets';
 import {
   LuminousGlass,
@@ -100,7 +100,8 @@ export function SanctuaryTopHeader() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const sparks = useAppStore((s) => s.sparks);
+  const { hub } = useAuroraAccountData();
+  const sparks = hub?.wallet.balance ?? '—';
 
   const isWide = width >= 900;
   const isCompactPhone = width < 390;
@@ -168,7 +169,7 @@ export function SanctuaryTopHeader() {
             onPress={() =>
               Alert.alert(
                 `${sparks} Kindred Sparks`,
-                'Earned gently through daily check-ins, reflections, and milestones. Spend them in the Kindred Boutique.'
+                'Earned through eligible completed Journey activities. Spend them in the Kindred Boutique.'
               )
             }
             accessibilityRole="button"

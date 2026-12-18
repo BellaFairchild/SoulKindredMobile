@@ -1,6 +1,6 @@
 # Soul Kindred Android beta test checklist
 
-**Status: Not run.** This is the handoff for a future AI testing agent. Run it only when assigned. The initial changes are on `builderbuddy/beta-blocker-fixes`; record the exact commit you test. Do not treat a bundle export or mocked test as evidence that a flow works on a device.
+**Status: Not run.** This is the handoff for a future AI testing agent. Run it only when assigned. Use the latest approved main (or the explicitly assigned candidate branch) and record the exact commit you test. Do not treat a bundle export or mocked test as evidence that a flow works on a device.
 
 ## Set up a safe test session
 
@@ -25,17 +25,20 @@ Leave each box unchecked until its expected result is observed. If a prerequisit
 | [ ] | A08 · Wellness | Check tab labels and open all five Wellness tools. Try ending a session and toggle Android reduced motion on the test device. | Bottom tabs read Home, Journal, Chat, Wellness. Tools start and end without a paywall or microphone prompt. Reduced motion has a usable text alternative. |
 | [ ] | A09 · Android UI | Try System, Dark and Light; relaunch between checks. On a small screen and larger text setting, check the sign-in form, Chat keyboard, tab labels and the painted cabin. Check key controls with TalkBack where available. | Theme selection persists and System follows Android. The cabin has a visible fallback, labels are understandable, focus is usable, and the keyboard does not cover the Send button. |
 | [ ] | A10 · Delete last | Confirm the device is signed into A and both dashboards are development-only. Delete **disposable A** in Settings after saving the needed test evidence. Leave B intact. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk; A's app-owned records disappear from development Convex. B can still sign in and retain its own data. If pending stays unresolved, note the job status in development Convex; never retry against production. |
+| [ ] | A11 · Aurora data | In A, open Home/Wellness from a fresh account, save a synthetic mood from Home, relaunch, and compare account-backed mood, Days Together and Sparks across Home, Wellness and Journeys. Save a second mood the same day and retry a dev request with the same event ID. Disconnect before saving and reconnect; switch to B. Disable gamification and log another mood. | No seeded 7 days/120 Sparks or invented graph; loading is distinct from zero. The mood is durable, the day counts once, and the quick check-in itself does not grant Sparks. Offline is explicitly unsaved until server confirmation. A retry after committed response is idempotent; B never sees A’s data. A mood still saves when gamification is off. |
+
+A11 must be exercised before A10 deletion, or with a separate disposable account. In A02/A03, a simulated Clerk test code is not real delivery evidence: use an approved ordinary disposable inbox for signup/resend/recovery. Do not print codes. For development progress testing, verify the runtime maps 2026-12-15T07:01:00Z to December 15 in America/Vancouver (B.C. UTC−07 year-round) and December 14 in America/Los_Angeles. Use controlled test fixtures; never change a production clock or deployment.
 
 ## Report back
 
-Use **Pass / Fail / Blocked / Not run** per case. A01–A07 and A10 are release gates; do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08/A09 separately.
+Use **Pass / Fail / Blocked / Not run** per case. A01–A07, A10 and A11 are release gates; do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08/A09 separately.
 
 ```text
 Branch / tested commit:
 Android device and OS (physical or emulator):
 Build type / environment (no secrets):
 Local checks and results:
-A01–A10: status + one-line evidence for each
+A01–A11: status + one-line evidence for each
 What failed: steps, expected result, observed result, and sanitized evidence
 Unverified work and recommendation:
 ```

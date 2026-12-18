@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -17,11 +17,14 @@ import { useNavigation, useRouter } from 'expo-router';
 import { DrawerNavigationProp } from '@react-navigation/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useConvexAuth, useQuery } from 'convex/react';
+import { useConvexConnectionState, useMutation, useQuery } from 'convex/react';
+import { useAuth } from '@clerk/clerk-expo';
+import * as Crypto from 'expo-crypto';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { AURORA_EMOTIONS, QUICK_CHECKIN_INTENSITY } from '@/lib/auroraMood';
 
 import { api } from '../../../convex/_generated/api';
 
-import { useSoulKindred } from '@/state/useSoulKindred';
 import { useAppStore } from '@/state/store';
 import { tabBarScrollPadding } from '@/constants/layout';
 import {
@@ -59,18 +62,18 @@ const KINDRED_WORLDS = [
     kicker: 'STILL WATER · REFLECTION',
     title: 'Reflection Lake',
     image: HOME_IMAGES.worldReflectionLake,
-    route: '/(drawer)/(tabs)/journal' as const,
+    route: '/(drawer)/journeys' as const,
   },
   {
     id: 'worry-fire',
     kicker: 'FIRESIDE · LETTING GO',
     title: 'Worry Fire',
     image: HOME_IMAGES.worldWorryFire,
-    route: '/burn' as const,
+    route: '/(drawer)/journeys' as const,
   },
   {
     id: 'sandy-beach',
-    kicker: 'OCEAN AIR · EXPLORATION',
+    kicker: 'OCEAN AIR · COMING LATER',
     title: 'Sandy Beach Walk',
     image: HOME_IMAGES.worldSandyBeach,
     route: '/(drawer)/scenes' as const,
@@ -81,6 +84,11 @@ const SERIF_FONT = SANCTUARY_FONTS.serif;
 const SANS_FONT = SANCTUARY_FONTS.sans;
 
 export default function HomeScreen() {
+  const { userId } = useAuth();
+  return <AuroraHome key={userId ?? 'signed-out'} />;
+}
+
+function AuroraHome() {
   const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -89,46 +97,53 @@ export default function HomeScreen() {
   const isWide = width >= 900;
   const isCompactPhone = width < 390;
 
-  const { isAuthenticated } = useConvexAuth();
-  const profile = useQuery(api.users.getUser, isAuthenticated ? {} : 'skip');
-  const activeCompanion = useQuery(api.companions.getActive, isAuthenticated ? {} : 'skip');
-  const { displayName } = useSoulKindred();
-  const companionName = useAppStore((s) => s.companionName);
-  const sparks = useAppStore((s) => s.sparks);
-  const daysTogether = useAppStore((s) => s.daysTogether);
-  const checkedInToday = useAppStore((s) => s.checkedInToday);
+  const { userId, ready, timeZone, profile, progress, hub } = useAuroraAccountData();
+  const activeCompanion = useQuery(api.companions.getActive, ready ? {} : 'skip');
+  const sparks = hub?.wallet.balance ?? '—';
+  const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
+  const checkedInToday = progress?.checkedInToday ?? false;
+  const saveCheckin = useMutation(api.progress.recordAuroraCheckin);
+  const { isWebSocketConnected } = useConvexConnectionState();
   const ambienceEnabled = useAppStore((s) => s.ambienceEnabled);
   const setAmbienceEnabled = useAppStore((s) => s.setAmbienceEnabled);
-  const completeDailyCheckIn = useAppStore((s) => s.completeDailyCheckIn);
 
   const [activitiesOpen, setActivitiesOpen] = useState(true);
   const [immersiveOpen, setImmersiveOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [selectedMood, setSelectedMood] = useState<number>(2);
 
-  const resolvedUserName =
-    profile?.name ||
-    (displayName && displayName.trim().length > 0 && displayName !== 'You'
-      ? displayName
-      : 'Jamie');
-  const resolvedCompanionName =
-    activeCompanion?.name ||
-    profile?.companion?.name ||
-    (companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
-      ? companionName
-      : 'Aria');
+  const [checkinBusy, setCheckinBusy] = useState(false);
+  const [checkinError, setCheckinError] = useState(false);
+  const pending = useRef<{ eventId: string; mood: number } | null>(null);
+  const inFlight = useRef(false);
+  const resolvedUserName = profile?.name || 'friend';
+  const resolvedCompanionName = (activeCompanion?.userId === userId ? activeCompanion?.name : undefined) || profile?.companion?.name || 'Kindred';
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  const handleConfirmCheckIn = () => {
-    const earned = checkedInToday ? 0 : 15;
-    completeDailyCheckIn(selectedMood);
-    setCheckInOpen(false);
-    if (earned > 0) {
-      Alert.alert(
-        'Check-in saved',
-        `Thank you for pausing for yourself today. +${earned} Kindred Sparks added.`
-      );
-    } else {
-      Alert.alert('Check-in updated', 'Your mood rhythm for today has been refreshed.');
+  const handleConfirmCheckIn = async () => {
+    if (!ready || inFlight.current || !isWebSocketConnected) return;
+    if (!pending.current) pending.current = { eventId: Crypto.randomUUID(), mood: selectedMood };
+    const attempt = pending.current;
+    inFlight.current = true;
+    setCheckinBusy(true);
+    setCheckinError(false);
+    try {
+      await saveCheckin({
+        eventId: attempt.eventId,
+        timeZone,
+        emotion: AURORA_EMOTIONS[attempt.mood],
+        intensity: QUICK_CHECKIN_INTENSITY,
+      });
+      pending.current = null;
+      if (!mounted.current) return;
+      setCheckInOpen(false);
+      Alert.alert('Check-in saved', 'Your mood is saved to your account.');
+    } catch {
+      if (mounted.current) setCheckinError(true);
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setCheckinBusy(false);
     }
   };
 
@@ -210,7 +225,7 @@ export default function HomeScreen() {
               onPress={() =>
                 Alert.alert(
                   `${sparks} Kindred Sparks`,
-                  'Earned gently through daily check-ins, reflections, and milestones. Spend them in the Kindred Boutique.'
+                  'Earned through eligible completed Journey activities. Spend them in the Kindred Boutique.'
                 )
               }
               accessibilityRole="button"
@@ -310,8 +325,8 @@ export default function HomeScreen() {
             <Pressable
               onPress={() =>
                 Alert.alert(
-                  `${daysTogether} Days Together`,
-                  'Your Days Together count never resets—every quiet check-in and conversation adds to your journey.'
+                  progress?.gamificationEnabled === false ? 'Days Together is hidden' : daysTogether === '—' ? 'Days Together is loading' : `${daysTogether} Days Together`,
+                  'Your lifetime Days Together count grows with eligible daily check-ins, not conversations. Missing a day does not reset it.'
                 )
               }
               accessibilityRole="button"
@@ -607,7 +622,7 @@ export default function HomeScreen() {
 
                   {/* Choose a Journey */}
                   <Pressable
-                    onPress={() => router.push('/(drawer)/scenes')}
+                    onPress={() => router.push('/(drawer)/journeys')}
                     accessibilityRole="button"
                     accessibilityLabel="Choose a Journey. Go somewhere beautiful"
                     style={({ pressed }) => [pressed && styles.pressed]}
@@ -680,7 +695,7 @@ export default function HomeScreen() {
               </View>
 
               <Pressable
-                onPress={() => router.push('/(drawer)/scenes')}
+                onPress={() => router.push('/(drawer)/journeys')}
                 accessibilityRole="button"
                 accessibilityLabel="View world map"
                 style={({ pressed }) => [styles.worldMapBtn, pressed && styles.pressed]}
@@ -708,6 +723,8 @@ export default function HomeScreen() {
               {KINDRED_WORLDS.map((world) => (
                 <Pressable
                   key={world.id}
+                  disabled={world.id === 'sandy-beach'}
+                  accessibilityState={{ disabled: world.id === 'sandy-beach' }}
                   onPress={() => router.push(world.route)}
                   accessibilityRole="button"
                   accessibilityLabel={`${world.title}. ${world.kicker}`}
@@ -805,6 +822,7 @@ export default function HomeScreen() {
                 return (
                   <Pressable
                     key={m.label}
+                    disabled={checkinBusy || pending.current !== null}
                     onPress={() => setSelectedMood(m.value)}
                     style={[styles.moodChip, active && styles.moodChipActive]}
                   >
@@ -817,19 +835,23 @@ export default function HomeScreen() {
               })}
             </View>
 
-            <Pressable onPress={handleConfirmCheckIn} style={styles.checkInBtnWrap}>
+            {!isWebSocketConnected && <Text style={styles.modalSub}>Connect to save your mood. It isn’t saved offline.</Text>}
+            {checkinError && <Text accessibilityRole="alert" style={styles.modalSub}>Couldn’t confirm the save. Your selection is still here; retry when connected.</Text>}
+            <Text style={styles.modalSub}>Quick check-ins use a default intensity of 3/5. For a custom intensity, use Mood Check-in.</Text>
+            <Pressable accessibilityRole="button" disabled={checkinBusy || !ready || !isWebSocketConnected} accessibilityState={{ disabled: checkinBusy || !ready || !isWebSocketConnected, busy: checkinBusy }} onPress={() => void handleConfirmCheckIn()} style={[styles.checkInBtnWrap, (checkinBusy || !ready || !isWebSocketConnected) && {opacity: 0.5}]}>
               <LinearGradient
                 colors={SANCTUARY_TOKENS.ctaGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.checkInBtn}
               >
-                <Text style={styles.checkInBtnText}>Save Check-in</Text>
+                <Text style={styles.checkInBtnText}>{checkinBusy ? 'Saving…' : checkinError ? 'Retry Save' : 'Save Check-in'}</Text>
               </LinearGradient>
             </Pressable>
 
             <Pressable
               onPress={() => {
+                if (inFlight.current) return;
                 setCheckInOpen(false);
                 router.push('/(drawer)/(tabs)/journal');
               }}

@@ -277,6 +277,7 @@ export const getHubSummary = query({
         );
 
         return {
+            userId: user.clerkId,
             todayLocalDate,
             timeZone: tz,
             wallet: {
