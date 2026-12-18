@@ -48,9 +48,11 @@ export default defineSchema({
         note: v.optional(v.string()),
         sceneId: v.optional(v.string()), // Context of where it was logged
         timestamp: v.number(),
+        checkinEventId: v.optional(v.string()),
     })
         .index("by_userId", ["userId"])
-        .index("by_userId_timestamp", ["userId", "timestamp"]),
+        .index("by_userId_timestamp", ["userId", "timestamp"])
+        .index("by_user_checkin_event", ["userId", "checkinEventId"]),
 
     // Journals: Written or spoken entries
     journals: defineTable({

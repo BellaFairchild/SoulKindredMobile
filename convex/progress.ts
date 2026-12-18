@@ -63,6 +63,7 @@ async function buildSummary(
 
     return {
         ...projection,
+        userId,
         timeZone,
         restModeActive: progressRow?.restModeActive ?? false,
         showStreak: progressRow?.showStreak ?? true,
@@ -212,6 +213,116 @@ export const listMilestones = query({
     },
 });
 
+async function recordCheckinForUser(
+    ctx: MutationCtx,
+    userId: string,
+    args: { eventId: string; timeZone?: string; clientTimestamp?: number; offline?: boolean }
+) {
+    if (!isValidEventId(args.eventId)) {
+        throw new ConvexError("Invalid check-in request. Please try again.");
+    }
+
+    const existingEvent = await ctx.db
+        .query("dailyCheckins")
+        .withIndex("by_user_event", (q) => q.eq("userId", userId).eq("eventId", args.eventId))
+        .first();
+    if (existingEvent) {
+        return {
+            status: "duplicate_event" as const,
+            localDate: existingEvent.localDate,
+            newlyUnlocked: [] as UnlockedMilestoneSummary[],
+            summary: await buildSummary(ctx, userId, existingEvent.timeZone),
+        };
+    }
+
+    const nowMs = Date.now();
+    const tsCheck = validateCheckinTimestamp({
+        nowMs,
+        clientTimestamp: args.clientTimestamp,
+    });
+    if (!tsCheck.ok) {
+        if (tsCheck.reason === "future_timestamp") {
+            throw new ConvexError("Check-in time cannot be in the future.");
+        }
+        if (tsCheck.reason === "stale_offline") {
+            throw new ConvexError("Offline check-ins can only be synced within 48 hours.");
+        }
+        throw new ConvexError("Invalid check-in timestamp.");
+    }
+
+    const existingProgress = await ctx.db
+        .query("userProgress")
+        .withIndex("by_userId", (q) => q.eq("userId", userId))
+        .first();
+    const timeZone = normalizeTimeZone(args.timeZone, existingProgress?.timeZone ?? "UTC");
+    const localDate = toLocalDate(tsCheck.effectiveUtcMs, timeZone);
+
+    const existingDay = await ctx.db
+        .query("dailyCheckins")
+        .withIndex("by_user_date", (q) => q.eq("userId", userId).eq("localDate", localDate))
+        .first();
+    if (existingDay) {
+        return {
+            status: "already_checked_in" as const,
+            localDate,
+            newlyUnlocked: [] as UnlockedMilestoneSummary[],
+            summary: await buildSummary(ctx, userId, timeZone),
+        };
+    }
+
+    if (
+        isTimezoneHopCooldown({
+            previousLocalDate: existingProgress?.lastCheckinDate,
+            previousUtcMs: existingProgress?.lastCheckinUtc,
+            previousTimeZone: existingProgress?.lastCheckinTimeZone,
+            nextLocalDate: localDate,
+            nextUtcMs: tsCheck.effectiveUtcMs,
+            nextTimeZone: timeZone,
+        })
+    ) {
+        return {
+            status: "travel_cooldown" as const,
+            localDate,
+            newlyUnlocked: [] as UnlockedMilestoneSummary[],
+            summary: await buildSummary(ctx, userId, timeZone),
+        };
+    }
+
+    await ctx.db.insert("dailyCheckins", {
+        userId,
+        localDate,
+        timeZone,
+        utcTimestamp: tsCheck.effectiveUtcMs,
+        recordedAt: nowMs,
+        eventId: args.eventId,
+        source: args.offline ? "offline_sync" : "online",
+        ruleVersion: PROGRESS_RULE_VERSION,
+    });
+
+    prepareDormantRewardHook({
+        userId,
+        activityId: "daily_checkin",
+        localDate,
+        eventId: args.eventId,
+        signedSparks: 0,
+        reason: "Say Hello / check-in",
+        ruleVersion: PROGRESS_RULE_VERSION,
+    });
+
+    const { newlyUnlocked } = await recomputeAndPersistProgress(ctx, userId, {
+        timeZone,
+        nowMs,
+        triggerLocalDate: localDate,
+    });
+
+    return {
+        status: "recorded" as const,
+        localDate,
+        newlyUnlocked,
+        summary: await buildSummary(ctx, userId, timeZone),
+    };
+}
+
 export const recordCheckin = mutation({
     args: {
         eventId: v.string(),
@@ -221,111 +332,42 @@ export const recordCheckin = mutation({
     },
     handler: async (ctx, args) => {
         const user = await requireBetaUser(ctx);
+        return await recordCheckinForUser(ctx, user.clerkId, args);
+    },
+});
+
+// Aurora's mood and optional progress are one transaction; a failed write rolls both back.
+export const recordAuroraCheckin = mutation({
+    args: {
+        eventId: v.string(),
+        timeZone: v.optional(v.string()),
+        emotion: v.union(v.literal("Sad"), v.literal("Neutral"), v.literal("Calm"), v.literal("Happy"), v.literal("Inspired")),
+        intensity: v.number(),
+    },
+    handler: async (ctx, args) => {
+        const user = await requireBetaUser(ctx);
         const userId = user.clerkId;
-
-        if (!isValidEventId(args.eventId)) {
-            throw new ConvexError("Invalid check-in request. Please try again.");
+        if (!isValidEventId(args.eventId) || !Number.isInteger(args.intensity) || args.intensity < 1 || args.intensity > 5) {
+            throw new ConvexError("Choose a valid mood and intensity.");
         }
-
-        const existingEvent = await ctx.db
-            .query("dailyCheckins")
-            .withIndex("by_user_event", (q) => q.eq("userId", userId).eq("eventId", args.eventId))
-            .first();
-        if (existingEvent) {
-            return {
-                status: "duplicate_event" as const,
-                localDate: existingEvent.localDate,
-                newlyUnlocked: [] as UnlockedMilestoneSummary[],
-                summary: await buildSummary(ctx, userId, existingEvent.timeZone),
-            };
-        }
-
-        const nowMs = Date.now();
-        const tsCheck = validateCheckinTimestamp({
-            nowMs,
-            clientTimestamp: args.clientTimestamp,
-        });
-        if (!tsCheck.ok) {
-            if (tsCheck.reason === "future_timestamp") {
-                throw new ConvexError("Check-in time cannot be in the future.");
+        const prior = await ctx.db.query("moods").withIndex("by_user_checkin_event", q =>
+            q.eq("userId", userId).eq("checkinEventId", args.eventId)).first();
+        if (prior) {
+            if (prior.emotion !== args.emotion || prior.intensity !== args.intensity) {
+                throw new ConvexError("This check-in was already saved with a different mood.");
             }
-            if (tsCheck.reason === "stale_offline") {
-                throw new ConvexError("Offline check-ins can only be synced within 48 hours.");
-            }
-            throw new ConvexError("Invalid check-in timestamp.");
+            return { saved: true, progressStatus: "duplicate_event" as const };
         }
-
-        const existingProgress = await ctx.db
-            .query("userProgress")
-            .withIndex("by_userId", (q) => q.eq("userId", userId))
-            .first();
-        const timeZone = normalizeTimeZone(args.timeZone, existingProgress?.timeZone ?? "UTC");
-        const localDate = toLocalDate(tsCheck.effectiveUtcMs, timeZone);
-
-        const existingDay = await ctx.db
-            .query("dailyCheckins")
-            .withIndex("by_user_date", (q) => q.eq("userId", userId).eq("localDate", localDate))
-            .first();
-        if (existingDay) {
-            return {
-                status: "already_checked_in" as const,
-                localDate,
-                newlyUnlocked: [] as UnlockedMilestoneSummary[],
-                summary: await buildSummary(ctx, userId, timeZone),
-            };
-        }
-
-        if (
-            isTimezoneHopCooldown({
-                previousLocalDate: existingProgress?.lastCheckinDate,
-                previousUtcMs: existingProgress?.lastCheckinUtc,
-                previousTimeZone: existingProgress?.lastCheckinTimeZone,
-                nextLocalDate: localDate,
-                nextUtcMs: tsCheck.effectiveUtcMs,
-                nextTimeZone: timeZone,
-            })
-        ) {
-            return {
-                status: "travel_cooldown" as const,
-                localDate,
-                newlyUnlocked: [] as UnlockedMilestoneSummary[],
-                summary: await buildSummary(ctx, userId, timeZone),
-            };
-        }
-
-        await ctx.db.insert("dailyCheckins", {
-            userId,
-            localDate,
-            timeZone,
-            utcTimestamp: tsCheck.effectiveUtcMs,
-            recordedAt: nowMs,
-            eventId: args.eventId,
-            source: args.offline ? "offline_sync" : "online",
-            ruleVersion: PROGRESS_RULE_VERSION,
+        const progress = await ctx.db.query("userProgress").withIndex("by_userId", q => q.eq("userId", userId)).first();
+        const result = progress?.gamificationEnabled === false
+            ? null
+            : await recordCheckinForUser(ctx, userId, { eventId: args.eventId, timeZone: args.timeZone });
+        await ctx.db.insert("moods", {
+            userId, emotion: args.emotion, intensity: args.intensity,
+            timestamp: Date.now(), checkinEventId: args.eventId,
         });
-
-        prepareDormantRewardHook({
-            userId,
-            activityId: "daily_checkin",
-            localDate,
-            eventId: args.eventId,
-            signedSparks: 0,
-            reason: "Say Hello / check-in",
-            ruleVersion: PROGRESS_RULE_VERSION,
-        });
-
-        const { newlyUnlocked } = await recomputeAndPersistProgress(ctx, userId, {
-            timeZone,
-            nowMs,
-            triggerLocalDate: localDate,
-        });
-
-        return {
-            status: "recorded" as const,
-            localDate,
-            newlyUnlocked,
-            summary: await buildSummary(ctx, userId, timeZone),
-        };
+        // No Sparks are awarded by the daily check-in contract. Journey rewards are separate.
+        return { saved: true, progressStatus: result?.status ?? "disabled" as const };
     },
 });
 

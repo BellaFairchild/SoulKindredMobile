@@ -15,7 +15,10 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop, Circle } from 'react-native-svg';
 
-import { useAppStore } from '@/state/store';
+import { useQuery } from 'convex/react';
+import { api } from '../../../convex/_generated/api';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { recentAuroraMoodPoints } from '@/lib/auroraMood';
 import { tabBarScrollPadding } from '@/constants/layout';
 import { HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
@@ -66,10 +69,10 @@ const WELLNESS_TOOLS = [
 ] as const;
 
 const generateSmoothPath = (data: number[], chartWidth: number, chartHeight: number) => {
-  if (data.length < 2) return { line: '', points: [] as [number, number][] };
+  if (!data.length) return { line: '', points: [] as [number, number][] };
 
   const points: [number, number][] = data.map((val, i) => {
-    const x = (i / (data.length - 1)) * chartWidth;
+    const x = data.length === 1 ? chartWidth / 2 : 5 + (i / (data.length - 1)) * (chartWidth - 10);
     const clamped = Math.max(0, Math.min(4, val));
     const y = chartHeight - (clamped / 4) * (chartHeight - 16) - 8;
     return [x, y];
@@ -93,25 +96,13 @@ export default function WellnessScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
 
-  const daysTogether = useAppStore((s) => s.daysTogether);
-  const sparks = useAppStore((s) => s.sparks);
-  const moodHistory = useAppStore((s) => s.moodHistory);
-  const vaultItems = useAppStore((s) => s.vaultItems);
-
-  const dayLabels = useMemo(() => {
-    const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const today = new Date().getDay();
-    return Array.from({ length: 7 }, (_, i) => (i === 6 ? 'Today' : names[(today - 6 + i + 7) % 7]));
-  }, []);
-
-  const chart = useMemo(() => {
-    const data = moodHistory.slice(-7).map((m) => m.value);
-    if (data.length === 0) return generateSmoothPath([2, 2, 2, 2, 2, 2, 2], 320, 96);
-    while (data.length < 7) {
-      data.unshift(data[0] ?? 2);
-    }
-    return generateSmoothPath(data, 320, 96);
-  }, [moodHistory]);
+  const { userId, ready, progress, hub } = useAuroraAccountData();
+  const moodRows = useQuery(api.reflections.recentMoods, ready ? {} : "skip");
+  const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
+  const sparks = hub?.wallet.balance ?? '—';
+  const keepsakes = hub?.keepsakes.filter(item => item.earned).length ?? '—';
+  const moodPoints = useMemo(() => recentAuroraMoodPoints(ready ? (moodRows ?? []).filter(row => row.userId === userId) : []), [ready, moodRows, userId]);
+  const chart = useMemo(() => generateSmoothPath(moodPoints.map(m => m.value), 320, 96), [moodPoints]);
 
   return (
     <View style={styles.root}>
@@ -160,17 +151,18 @@ export default function WellnessScreen() {
             >
               <View style={styles.cardHeaderRow}>
                 <View>
-                  <Text style={styles.cardKicker}>7-DAY EMOTIONAL RHYTHM</Text>
+                  <Text style={styles.cardKicker}>RECENT SAVED MOODS</Text>
                   <Text style={styles.cardTitle}>How your days have felt</Text>
                 </View>
                 <Pressable
-                  onPress={() => router.push('/(drawer)/(tabs)/journal')}
+                  onPress={() => router.push('/(drawer)/mood')}
                   style={({ pressed }) => [styles.smallPillBtn, pressed && styles.pressed]}
                 >
                   <Text style={styles.smallPillText}>Log Mood</Text>
                 </Pressable>
               </View>
 
+              {!moodPoints.length ? <Text style={styles.cardKicker}>{ready && moodRows !== undefined ? 'Log a mood to see your rhythm here.' : 'Loading your saved moods…'}</Text> :
               <View style={styles.chartBody}>
                 <View style={styles.yAxis}>
                   <Text style={styles.axisText}>Bright</Text>
@@ -192,7 +184,7 @@ export default function WellnessScreen() {
                     </Defs>
                     {chart.line ? (
                       <>
-                        <Path d={`${chart.line} L 320,106 L 0,106 Z`} fill="url(#rhythmFill)" />
+                        {chart.points.length > 1 && <Path d={`${chart.line} L 315,106 L 5,106 Z`} fill="url(#rhythmFill)" />}
                         <Path
                           d={chart.line}
                           fill="none"
@@ -215,16 +207,11 @@ export default function WellnessScreen() {
                 </View>
               </View>
 
-              <View style={styles.xAxis}>
-                {dayLabels.map((label, i) => (
-                  <Text
-                    key={`${label}-${i}`}
-                    style={[styles.axisDay, i === 6 && styles.axisDayToday]}
-                  >
-                    {label}
-                  </Text>
-                ))}
-              </View>
+              }
+              {moodPoints.length > 0 && <View style={styles.xAxis}>
+                <Text style={styles.axisDay}>{new Date(moodPoints[0].timestamp).toLocaleDateString()}</Text>
+                {moodPoints.length > 1 && <Text style={styles.axisDay}>{new Date(moodPoints[moodPoints.length - 1].timestamp).toLocaleDateString()}</Text>}
+              </View>}
             </LuminousGlass>
 
             {/* Right Stats Stack */}
@@ -260,7 +247,7 @@ export default function WellnessScreen() {
               </LuminousGlass>
 
               <Pressable
-                onPress={() => router.push('/(drawer)/vault')}
+                onPress={() => router.push('/(drawer)/journeys')}
                 style={({ pressed }) => [pressed && styles.pressed]}
               >
                 <LuminousGlass radius={24} contentStyle={styles.statCardContent}>
@@ -268,8 +255,8 @@ export default function WellnessScreen() {
                     <Ionicons name="book-outline" size={22} color={SANCTUARY_TOKENS.cyan} />
                   </View>
                   <View style={styles.flex1}>
-                    <Text style={styles.statNumber}>{vaultItems.length} Keepsakes</Text>
-                    <Text style={styles.statLabel}>Open Soul Vault →</Text>
+                    <Text style={styles.statNumber}>{keepsakes} Keepsakes</Text>
+                    <Text style={styles.statLabel}>Open Journeys →</Text>
                   </View>
                 </LuminousGlass>
               </Pressable>
