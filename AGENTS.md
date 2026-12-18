@@ -61,11 +61,13 @@ The following older prototypes remain in the repo until approved for pruning in 
 3. **Verify before reporting**:
    ```bash
    npm ci --legacy-peer-deps --no-audit --no-fund
+   npm run check:secrets
    npm run test:safety
    npm run test:beta
    npx tsc --noEmit
    CI=1 EXPO_OFFLINE=1 npx expo export --platform all --output-dir /tmp/soulkindred-export && rm -rf /tmp/soulkindred-export
    ```
+   CI runs these checks on main pull requests and pushes. It needs no provider credentials and never builds or deploys a native app. The client/config secret scanner is a guardrail, not a guarantee that all secrets are detected. Review newly proposed public variables explicitly.
 4. **Evidence over claims**: Report exact commands run, test counts, what was **not** run, and any blockers. Never claim real-device QA from unit tests, bundle exports, or emulator runs alone—use [docs/ANDROID-BETA-TEST-CHECKLIST.md](docs/ANDROID-BETA-TEST-CHECKLIST.md) for Android device sign-off.
 5. **Approval**: Open a pull request against `main` with summary + verification evidence. **Never merge to `main` without owner consent.**
 
