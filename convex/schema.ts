@@ -1,5 +1,13 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import {
+    journalHighlightsValidator,
+    lunchboxDropContentValidator,
+    messageMetadataValidator,
+    notificationPrefsValidator,
+    traitSlidersValidator,
+    vaultItemPayloadValidator,
+} from "./lib/validators";
 
 export default defineSchema({
     // Users: Syncs with Clerk
@@ -26,14 +34,14 @@ export default defineSchema({
             name: v.optional(v.string()),
             appearancePresetId: v.optional(v.string()),
             personaPreset: v.optional(v.string()),
-            traitSliders: v.optional(v.any()), // JSON blob for slider values
+            traitSliders: v.optional(traitSlidersValidator),
         })),
 
         // Preferences
         preferences: v.optional(v.object({
-            theme: v.string(), // "day" | "night"
+            theme: v.string(), // "day" | "night" | "dark" | "light" | "system"
             soundEnabled: v.boolean(),
-            notificationPrefs: v.optional(v.any()), // JSON blob
+            notificationPrefs: v.optional(notificationPrefsValidator),
         })),
 
         // Monetization
@@ -60,7 +68,7 @@ export default defineSchema({
         text: v.string(),
         audioFileId: v.optional(v.string()), // Reference to file storage
         tags: v.optional(v.array(v.string())),
-        highlights: v.optional(v.any()), // JSON blob for extracted insights (Gratitude, etc.)
+        highlights: v.optional(journalHighlightsValidator),
         timestamp: v.number(),
     })
         .index("by_userId", ["userId"])
@@ -93,7 +101,7 @@ export default defineSchema({
         role: v.union(v.literal("user"), v.literal("assistant")),
         content: v.string(),
         timestamp: v.number(),
-        metadata: v.optional(v.any()), // Reactions, etc.
+        metadata: v.optional(messageMetadataValidator),
         requestId: v.optional(v.string()),
     }).index("by_conversationId", ["conversationId"])
         .index("by_conversation_request", ["conversationId", "requestId"]),
@@ -143,7 +151,7 @@ export default defineSchema({
     // Lunchbox Drops: Daily gamification
     lunchbox_drops: defineTable({
         date: v.string(), // YYYY-MM-DD (Global or User Local?)
-        content: v.any(), // JSON blob of 3 memes/quotes
+        content: lunchboxDropContentValidator,
     }).index("by_date", ["date"]),
 
     // Rewards: User inventory/unlocks from Lunchbox
@@ -160,7 +168,7 @@ export default defineSchema({
     vault_items: defineTable({
         userId: v.string(),
         type: v.string(), // "meme" | "capsule"
-        payload: v.any(),
+        payload: vaultItemPayloadValidator,
         savedAt: v.number(),
     }).index("by_userId", ["userId"]),
 

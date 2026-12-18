@@ -1,6 +1,7 @@
 import { v, ConvexError } from "convex/values";
 import { query, internalMutation, internalQuery } from "./_generated/server";
 import { getClerkId, getOwnedConversation } from "./lib/auth";
+import { messageMetadataValidator } from "./lib/validators";
 
 // Server-only: saves one chat message. The phone cannot call this directly, so nobody
 // can write messages into someone else's chat. It double-checks the owner anyway.
@@ -10,8 +11,8 @@ export const save = internalMutation({
         userId: v.string(), // Clerk user id of the chat owner
         role: v.union(v.literal("user"), v.literal("assistant")),
         content: v.string(),
-        // Only a small flag. Never put the person's crisis words in here.
-        metadata: v.optional(v.object({ safety: v.boolean() })),
+        // Only typed safe flags/cues. Never put the person's crisis words in here.
+        metadata: v.optional(messageMetadataValidator),
     },
     handler: async (ctx, args) => {
         const conversation = await getOwnedConversation(ctx, args.conversationId, args.userId);
