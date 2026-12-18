@@ -254,6 +254,9 @@ async function recordCheckinForUser(
         .query("userProgress")
         .withIndex("by_userId", (q) => q.eq("userId", userId))
         .first();
+    if (existingProgress?.gamificationEnabled === false) {
+        throw new ConvexError("Days Together is turned off.");
+    }
     const timeZone = normalizeTimeZone(args.timeZone, existingProgress?.timeZone ?? "UTC");
     const localDate = toLocalDate(tsCheck.effectiveUtcMs, timeZone);
 
@@ -373,6 +376,9 @@ export const recordAuroraCheckin = mutation({
 
 export const syncOfflineCheckins = mutation({
     args: {
+        // Assertion only: ownership always comes from authenticated Clerk identity.
+        // A queued mutation replayed after an account switch must fail closed.
+        expectedAccount: v.optional(v.string()),
         events: v.array(
             v.object({
                 eventId: v.string(),
@@ -385,6 +391,10 @@ export const syncOfflineCheckins = mutation({
         const user = await requireBetaUser(ctx);
         const userId = user.clerkId;
 
+        if (args.expectedAccount !== undefined && args.expectedAccount !== userId) {
+            throw new ConvexError("The check-in queue belongs to a different account.");
+        }
+
         if (args.events.length > MAX_OFFLINE_SYNC_BATCH) {
             throw new ConvexError(`Too many queued check-ins. Sync at most ${MAX_OFFLINE_SYNC_BATCH} at once.`);
         }
@@ -394,6 +404,10 @@ export const syncOfflineCheckins = mutation({
             .query("userProgress")
             .withIndex("by_userId", (q) => q.eq("userId", userId))
             .first();
+
+        if (existingProgress?.gamificationEnabled === false) {
+            throw new ConvexError("Days Together is turned off.");
+        }
 
         let latestLocalDate = existingProgress?.lastCheckinDate;
         let latestUtcMs = existingProgress?.lastCheckinUtc;
