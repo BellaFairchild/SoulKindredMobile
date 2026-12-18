@@ -27,7 +27,7 @@ Leave each box unchecked until its expected result is observed. If a prerequisit
 | [ ] | A10 · Delete last | Confirm the device is signed into A and both dashboards are development-only. Delete **disposable A** in Settings after saving the needed test evidence. Leave B intact. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk; A's app-owned records disappear from development Convex. B can still sign in and retain its own data. If pending stays unresolved, note the job status in development Convex; never retry against production. |
 | [ ] | A11 · Aurora data | In A, open Home/Wellness from a fresh account, save a synthetic mood from Home, relaunch, and compare account-backed mood, Days Together and Sparks across Home, Wellness and Journeys. Save a second mood the same day and retry a dev request with the same event ID. Disconnect before saving and reconnect; switch to B. Disable gamification and log another mood. | No seeded 7 days/120 Sparks or invented graph; loading is distinct from zero. The mood is durable, the day counts once, and the quick check-in itself does not grant Sparks. Offline is explicitly unsaved until server confirmation. A retry after committed response is idempotent; B never sees A’s data. A mood still saves when gamification is off. |
 
-A11 must be exercised before A10 deletion, or with a separate disposable account. In A02/A03, a simulated Clerk test code is not real delivery evidence: use an approved ordinary disposable inbox for signup/resend/recovery. Do not print codes.
+A11 must be exercised before A10 deletion, or with a separate disposable account. In A02/A03, a simulated Clerk test code is not real delivery evidence: use an approved ordinary disposable inbox for signup/resend/recovery. Do not print codes. For development progress testing, verify the runtime maps 2026-12-15T07:01:00Z to December 15 in America/Vancouver (B.C. UTC−07 year-round) and December 14 in America/Los_Angeles. Use controlled test fixtures; never change a production clock or deployment.
 
 ## Report back
 
@@ -38,7 +38,7 @@ Branch / tested commit:
 Android device and OS (physical or emulator):
 Build type / environment (no secrets):
 Local checks and results:
-A01–A10: status + one-line evidence for each
+A01–A11: status + one-line evidence for each
 What failed: steps, expected result, observed result, and sanitized evidence
 Unverified work and recommendation:
 ```
