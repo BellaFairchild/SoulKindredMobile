@@ -22,6 +22,10 @@ Two places hold settings:
 
 Never put these in the app: OpenAI, Inworld, LiveKit API secrets, Anthropic, RevenueCat secret/webhook keys, or Clerk secret keys.
 
+## Local and CI secret check
+
+Run `npm run check:secrets` before opening a PR. It scans client source, root app configuration, text assets, and local `.env*` files. Findings report only the file, line number and rule; never paste values into logs or PR comments. Newly proposed `EXPO_PUBLIC_*` names require an explicit review and update of the public-name allowlist. This guardrail catches known patterns and unapproved names, not every possible credential or git history. Keep actual provider secrets in the approved server's settings. CI requires no provider credentials and does not deploy.
+
 ## Rules for Convex code
 
 Every query, mutation and action the phone can call must find out who is signed in
