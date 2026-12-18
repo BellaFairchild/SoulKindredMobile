@@ -2,6 +2,8 @@
 
 For an Android run assigned to an AI agent, use the [Android beta test checklist](ANDROID-BETA-TEST-CHECKLIST.md) and its reporting template. It is a handoff, not a record of completed testing.
 
+Existing development users may predate the email field. Keep email optional metadata, never a user ownership key; the backend may fill a missing value only from the authenticated Clerk identity when `storeUser` runs. Never fabricate addresses, bulk-edit or delete older accounts to force schema validation. Test a pinned development deployment before any rollout.
+
 The fix branch does not change any live service. Use a **development** Clerk and Convex deployment and disposable accounts before merging or inviting testers.
 
 1. In the test Clerk instance, enable email/password sign-up with email code verification and recovery. Confirm that Convex receives the correct Clerk JWT from this same instance.

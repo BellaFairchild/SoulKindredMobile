@@ -77,13 +77,19 @@ export const storeUser = mutation({
             .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
             .first();
 
+        // Email is optional metadata, never an ownership key. Older records
+        // and tokens without an email claim must remain usable.
+        const email = identity.email?.trim() || undefined;
         if (user !== null) {
+            if (!user.deletionPending && !user.email?.trim() && email) {
+                await ctx.db.patch(user._id, { email });
+            }
             return user._id;
         }
 
         return await ctx.db.insert("users", {
             name: identity.name,
-            email: identity.email ?? "",
+            ...(email !== undefined ? { email } : {}),
             clerkId: identity.subject,
             createdAt: Date.now(),
             preferences: {

@@ -5,7 +5,7 @@ export default defineSchema({
     // Users: Syncs with Clerk
     users: defineTable({
         clerkId: v.string(), // Unique index
-        email: v.string(),
+        email: v.optional(v.string()), // Older Clerk-owned profiles may not have an email claim.
         name: v.optional(v.string()),
         createdAt: v.number(),
 
