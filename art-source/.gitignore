@@ -1,0 +1,4 @@
+# Third-party asset packs and Blender autosaves stay out of this backup.
+*.zip
+*.blend1
+*.blend2
