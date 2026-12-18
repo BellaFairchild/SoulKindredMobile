@@ -292,3 +292,17 @@ test("preferences validate bounds and account deletion purges all progress table
     expect(remainingProgress.map((r) => r.userId)).toEqual(["user_prog_keep"]);
     expect(remainingMilestones.map((r) => r.userId)).toEqual(["user_prog_keep"]);
 });
+
+test("offline sync and new direct check-ins respect a server-side gamification opt-out", async () => {
+    const t = setup();
+    const user = tester(t, "user_offline_disabled");
+    await onboard(user);
+    await user.mutation(api.progress.updatePreferences, { gamificationEnabled: false });
+    await expect(user.mutation(api.progress.syncOfflineCheckins, { events: [
+        { eventId: "evt_disabled_offline", clientTimestamp: Date.now(), timeZone: "UTC" }
+    ] })).rejects.toThrow();
+    await expect(user.mutation(api.progress.recordCheckin, {
+        eventId: "evt_disabled_online", timeZone: "UTC"
+    })).rejects.toThrow();
+    expect((await user.query(api.progress.getSummary, {})).lifetimeDays).toBe(0);
+});

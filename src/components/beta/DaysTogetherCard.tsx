@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useConvexConnectionState, useMutation, useQuery } from "convex/react";
+import { useAuth } from "@clerk/clerk-expo";
 import * as Crypto from "expo-crypto";
 import { api } from "../../../convex/_generated/api";
 import { useTheme } from "@/context/AppTheme";
@@ -9,7 +10,8 @@ import {
     enqueueOfflineCheckin,
     getDeviceTimeZone,
     loadQueuedCheckins,
-    removeQueuedCheckins,
+    syncQueuedCheckins,
+    type QueuedCheckinEvent,
 } from "@/lib/checkinQueue";
 
 type Props = {
@@ -17,92 +19,131 @@ type Props = {
 };
 
 export function DaysTogetherCard({ userId }: Props) {
+    const { userId: signedInUserId } = useAuth();
+    const { isAuthenticated } = useConvexAuth();
+    // A different account must never inherit the previous account's pending
+    // retry, notice, or asynchronous sync callback.
+    if (!userId || signedInUserId !== userId || !isAuthenticated) return null;
+    return <AccountDaysTogetherCard key={userId} userId={userId} />;
+}
+
+function AccountDaysTogetherCard({ userId }: { userId: string }) {
     const { theme } = useTheme();
     const isLight = theme.mode === "light";
     const timeZone = useMemo(() => getDeviceTimeZone(), []);
     const summary = useQuery(api.progress.getSummary, { timeZone });
-    const recordCheckin = useMutation(api.progress.recordCheckin);
     const syncOffline = useMutation(api.progress.syncOfflineCheckins);
     const setRestMode = useMutation(api.progress.setRestMode);
+    const { isWebSocketConnected } = useConvexConnectionState();
 
     const [busy, setBusy] = useState(false);
+    const [syncing, setSyncing] = useState(false);
     const [notice, setNotice] = useState("");
-    const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
-    const syncedRef = useRef(false);
+    const [pendingOfflineCount, setPendingOfflineCount] = useState<number | null>(null);
+    const [syncFailed, setSyncFailed] = useState(false);
+    const mounted = useRef(true);
+    const busyRef = useRef(false);
+    const syncingRef = useRef(false);
+    const attempt = useRef<QueuedCheckinEvent | null>(null);
+    const enabled = summary?.userId === userId && summary.gamificationEnabled;
+    const canSync = useRef(false);
+    canSync.current = Boolean(enabled && isWebSocketConnected);
 
-    useEffect(() => {
-        if (!userId || !summary || syncedRef.current) return;
-        let cancelled = false;
-        syncedRef.current = true;
-        void (async () => {
-            const queued = await loadQueuedCheckins(userId);
-            if (cancelled) return;
-            setPendingOfflineCount(queued.length);
-            if (queued.length === 0) return;
-            try {
-                const response = await syncOffline({ events: queued });
-                if (cancelled) return;
-                const resolvedIds = response.results.map((r) => r.eventId);
-                const remaining = await removeQueuedCheckins(userId, resolvedIds);
-                if (!cancelled) {
-                    setPendingOfflineCount(remaining.length);
-                    if (response.newlyUnlocked.length > 0) {
-                        const latest = response.newlyUnlocked[response.newlyUnlocked.length - 1];
-                        setNotice(`Milestone reached: ${latest.title}.`);
-                    }
-                }
-            } catch {
-                // Keep queued events safely for the next reconnect.
-                syncedRef.current = false;
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [userId, summary, syncOffline]);
+    useLayoutEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
 
-    if (summary === undefined || !summary.gamificationEnabled) {
-        return null;
-    }
-
-    async function handleCheckin() {
-        if (busy) return;
-        setBusy(true);
-        setNotice("");
-        const eventId = Crypto.randomUUID();
-        const clientTimestamp = Date.now();
+    async function flushQueue() {
+        if (!mounted.current || !canSync.current || syncingRef.current) return;
+        syncingRef.current = true;
+        setSyncing(true);
+        setSyncFailed(false);
         try {
-            const result = await recordCheckin({ eventId, timeZone });
-            if (result.newlyUnlocked.length > 0) {
-                const latest = result.newlyUnlocked[result.newlyUnlocked.length - 1];
+            const result = await syncQueuedCheckins(userId, events => {
+                if (!mounted.current || !canSync.current) throw new Error("Sync paused.");
+                return syncOffline({ events, expectedAccount: userId });
+            });
+            if (!mounted.current) return;
+            setPendingOfflineCount(result.remaining.length);
+            if (result.rejectedCount) {
+                setNotice("Some offline check-ins could not be counted (for example, after 48 hours).");
+            } else if (result.response?.newlyUnlocked.length) {
+                const latest = result.response.newlyUnlocked[result.response.newlyUnlocked.length - 1];
                 setNotice(`Milestone reached: ${latest.title}.`);
-            } else if (result.status === "recorded") {
-                setNotice("Welcome back. Pick up wherever you’d like.");
-            } else if (result.status === "already_checked_in") {
-                setNotice("You’re already checked in for today.");
-            } else if (result.status === "travel_cooldown") {
-                setNotice("Your recent check-in is already counted across time zones.");
-            }
-        } catch {
-            if (userId) {
-                const queued = await enqueueOfflineCheckin(userId, {
-                    eventId,
-                    clientTimestamp,
-                    timeZone,
-                });
-                setPendingOfflineCount(queued.length);
-                syncedRef.current = false;
-                setNotice("Saved offline — your check-in will sync when you reconnect.");
+            } else if (result.response) {
+                setNotice("Your offline check-ins have been processed.");
             } else {
-                setNotice("Couldn’t save your check-in right now. Try again in a moment.");
+                setNotice("No offline check-ins waiting to sync.");
+            }
+            if (result.remaining.length) setSyncFailed(true);
+        } catch {
+            if (mounted.current) {
+                setSyncFailed(true);
+                setNotice("Couldn’t finish syncing. Saved check-ins can be retried safely.");
             }
         } finally {
-            setBusy(false);
+            syncingRef.current = false;
+            if (mounted.current) setSyncing(false);
+        }
+    }
+
+    useEffect(() => {
+        if (!enabled) return;
+        let cancelled = false;
+        void (async () => {
+            try {
+                const queued = await loadQueuedCheckins(userId);
+                if (cancelled) return;
+                setPendingOfflineCount(queued.length);
+                if (isWebSocketConnected && queued.length) await flushQueue();
+            } catch {
+                if (!cancelled) {
+                    setPendingOfflineCount(null);
+                    setSyncFailed(true);
+                    setNotice("Couldn’t read offline check-ins. Retry when storage is available.");
+                }
+            }
+        })();
+        return () => { cancelled = true; };
+        // Run on mount, eligibility changes, and connection transitions, not on
+        // every Convex summary refresh (which may occur during a successful sync).
+    }, [userId, enabled, isWebSocketConnected]);
+
+    if (!summary || !enabled) return null;
+
+    async function handleCheckin() {
+        if (busyRef.current || syncingRef.current) return;
+        busyRef.current = true;
+        setBusy(true);
+        setNotice("");
+        try {
+            const event = attempt.current ?? { eventId: Crypto.randomUUID(), clientTimestamp: Date.now(), timeZone };
+            attempt.current = event;
+            // Persist first, even when online. A dropped connection or lost
+            // response can then be retried with the same ID after relaunch.
+            const queued = await enqueueOfflineCheckin(userId, event);
+            attempt.current = null;
+            if (!mounted.current) return;
+            setPendingOfflineCount(queued.length);
+            setNotice("Saved on this device. Your check-in will sync when connected.");
+            if (canSync.current) await flushQueue();
+        } catch {
+            if (mounted.current) {
+                setNotice("Couldn’t save this check-in on your device. Reconnect or free storage, then retry.");
+                // If a full queue caused the failure, offer a sync independently
+                // of the unsaved attempt. The attempted ID stays stable.
+                setSyncFailed(true);
+            }
+        } finally {
+            busyRef.current = false;
+            if (mounted.current) setBusy(false);
         }
     }
 
     async function handleToggleRestMode() {
-        if (busy || !summary) return;
+        if (busyRef.current || syncingRef.current || !summary) return;
+        busyRef.current = true;
         setBusy(true);
         setNotice("");
         const nextActive = !summary.restModeActive;
@@ -116,7 +157,8 @@ export function DaysTogetherCard({ userId }: Props) {
         } catch {
             setNotice("Couldn’t update Rest Mode right now. Try again.");
         } finally {
-            setBusy(false);
+            busyRef.current = false;
+            if (mounted.current) setBusy(false);
         }
     }
 
@@ -228,10 +270,18 @@ export function DaysTogetherCard({ userId }: Props) {
                 </Text>
             )}
 
-            {pendingOfflineCount > 0 && (
+            {pendingOfflineCount !== null && pendingOfflineCount > 0 && (
                 <Text style={{ color: mutedText, fontSize: 13 }}>
-                    {pendingOfflineCount} offline check-in waiting to sync.
+                    {pendingOfflineCount} offline check-in(s) waiting to sync.
                 </Text>
+            )}
+
+            {syncFailed && (
+                <Action
+                    label={syncing ? "Syncing…" : "Retry sync"}
+                    disabled={busy || syncing || !isWebSocketConnected}
+                    onPress={() => void flushQueue()}
+                />
             )}
 
             {!!notice && (
@@ -245,17 +295,18 @@ export function DaysTogetherCard({ userId }: Props) {
                     label={
                         busy
                             ? "Saving…"
+                            : attempt.current ? "Retry save"
                             : summary.checkedInToday
                                 ? "Checked in for today"
                                 : "Say hello for today"
                     }
-                    disabled={busy || summary.checkedInToday}
+                    disabled={busy || syncing || (summary.checkedInToday && !attempt.current)}
                     onPress={() => void handleCheckin()}
                 />
                 <Action
                     subtle
                     label={summary.restModeActive ? "Leave Rest Mode" : "Rest Mode"}
-                    disabled={busy}
+                    disabled={busy || syncing || !isWebSocketConnected}
                     onPress={() => void handleToggleRestMode()}
                 />
             </View>
