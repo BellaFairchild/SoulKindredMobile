@@ -56,6 +56,8 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 ## 5. Agent Workflow & Verification
 
+Optional: use the [AI workflow starter kit](docs/ai-workflow/README.md) for ticket templates and the [skill menu](skills.md) for task-specific instructions. These do not replace the required rules or roadmap.
+
 1. **Scope**: Review the repo first, pick the smallest safe change, and work on a dedicated feature branch off `main`.
 2. **Preserve baseline**: Do not break auth, 18+ gating, crisis help, journal/mood isolation, or account deletion. Keep migrations additive and reversible.
 3. **Verify before reporting**:

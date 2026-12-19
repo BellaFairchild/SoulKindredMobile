@@ -1,0 +1,12 @@
+# [ID] · [One outcome]
+
+- **Owner / bot:** [one editor]
+- **Starting branch/commit:** [exact version]
+- **Goal:** [the one change a person can see or verify]
+- **Actual / expected:** [short evidence if fixing something]
+- **Start here:** [relevant files or checklist cases only]
+- **Use this skill:** [one path from skills.md]
+- **Leave alone:** [what is outside the job]
+- **Done when:** [specific checks, device if needed]
+- **Approval needed for:** [if any]
+- **Result:** [Pass / Fail / Blocked / Not run, evidence, next step]
