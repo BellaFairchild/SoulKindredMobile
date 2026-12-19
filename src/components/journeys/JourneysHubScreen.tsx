@@ -416,7 +416,7 @@ export function JourneysHubScreen() {
                         </Text>
                         <Text style={[styles.meta, { color: theme.secondaryText }]}>
                             Elapsed: {formatTimer(elapsedSeconds)} •{" "}
-                            {lowPowerMode ? "Low-power static canvas active" : "Gentle motion active"}
+                            {lowPowerMode ? "30 fps battery saver active" : "Gentle motion active"}
                         </Text>
                         <Action
                             subtle
