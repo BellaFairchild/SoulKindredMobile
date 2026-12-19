@@ -167,11 +167,11 @@ const DEFAULT_ORBIT: CameraOrbitBounds = {
 
 const CABIN_BOUTIQUE_ANCHORS: Record<string, Vec3> = {
     lantern_amber: [-1.55, 0.35, -2.1],
-    tea_kettle_clay: [0.55, 0.42, -0.15],
-    knit_throw_sage: [1.85, 0.72, -0.55],
+    tea_kettle_clay: [-1.35, 0.52, 0.45],
+    knit_throw_sage: [0.72, 0.72, -1.4],
     firefly_jar: [1.7, 0.85, -3.85],
     rain_chime_copper: [2.4, 2.1, -3.6],
-    stargazer_scarf: [-0.2, 0.55, 0.7],
+    stargazer_scarf: [0.05, 0.62, -1.35],
 };
 
 function journeyCamera(position: Vec3, target: Vec3, fov = 60): CameraRig {

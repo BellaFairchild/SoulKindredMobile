@@ -38,6 +38,9 @@ test("Companion Cabin SceneManifest carries typed spatial-3d fields and the appr
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.fov).toBe(68);
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.aspect).toBe(0.5625);
     expect(COMPANION_CABIN_MANIFEST.worldAnchors?.companion).toEqual(FOCUS_HEARTH_COMPANION_ANCHOR);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.tea_kettle_clay).toEqual([-1.35, 0.52, 0.45]);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.knit_throw_sage).toEqual([0.72, 0.72, -1.4]);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.stargazer_scarf).toEqual([0.05, 0.62, -1.35]);
     expect(COMPANION_CABIN_MANIFEST.assetBudget).toEqual(SANCTUARY_ASSET_BUDGET);
     expect(COMPANION_CABIN_MANIFEST.bundledAssetStats).toEqual({
         fileSizeMb: 2.11,
