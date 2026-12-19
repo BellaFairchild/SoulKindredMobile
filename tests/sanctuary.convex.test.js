@@ -24,6 +24,8 @@ import {
     manifestHasBundledGlb,
     resolveSanctuaryFrameRate,
 } from "../src/sanctuary/sanctuaryRenderer";
+import { convertSanctuaryMaterialsToUnlit } from "../src/sanctuary/sanctuaryMaterials";
+import * as THREE from "three";
 
 const BUNDLED_SPATIAL_MANIFESTS = [
     COMPANION_CABIN_MANIFEST,
@@ -271,6 +273,37 @@ test("3D-to-2D fallback decision covers web, reduced motion, low power, WebGL lo
         useSpatial3D: false,
         reason: "low-tier",
     });
+});
+
+test("baked Journey materials convert to unlit maps so lake water and emissive bakes stay visible", () => {
+    const lakeWater = new THREE.MeshStandardMaterial({
+        map: new THREE.Texture(),
+        metalness: 1,
+        roughness: 1,
+    });
+    const bakedPorch = new THREE.MeshStandardMaterial({
+        emissiveMap: new THREE.Texture(),
+        emissive: new THREE.Color(1, 1, 1),
+        metalness: 1,
+    });
+    const cabinUnlit = new THREE.MeshBasicMaterial({ map: new THREE.Texture() });
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lakeWater));
+    root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bakedPorch));
+    root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cabinUnlit));
+
+    convertSanctuaryMaterialsToUnlit(root);
+
+    const converted = [];
+    root.traverse((obj) => {
+        if (obj.isMesh) converted.push(obj.material);
+    });
+    expect(converted).toHaveLength(3);
+    for (const material of converted) {
+        expect(material.isMeshBasicMaterial).toBe(true);
+        expect(material.toneMapped).toBe(false);
+        expect(material.map).toBeTruthy();
+    }
 });
 
 test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside mobile limits", () => {

@@ -29,6 +29,7 @@ import {
     clampSanctuaryDpr,
     resolveSanctuaryFrameRate,
 } from "./sanctuaryRenderer";
+import { convertSanctuaryMaterialsToUnlit } from "./sanctuaryMaterials";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -93,6 +94,7 @@ function cloneSceneForRuntime(source: THREE.Object3D): THREE.Object3D {
             mesh.material = mesh.material.clone();
         }
     });
+    convertSanctuaryMaterialsToUnlit(cloned);
     return cloned;
 }
 
@@ -376,6 +378,11 @@ export function LivingSanctuary3DCanvas({
         setWebglFailed(true);
         onFatalFallback?.();
     };
+
+    useEffect(() => {
+        fallbackOnce.current = false;
+        setWebglFailed(false);
+    }, [manifest.sceneId]);
 
     useEffect(() => {
         let mounted = true;
