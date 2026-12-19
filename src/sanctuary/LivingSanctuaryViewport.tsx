@@ -25,6 +25,10 @@ export function LivingSanctuaryViewport({
     const [webglFailed, setWebglFailed] = useState(false);
 
     useEffect(() => {
+        setWebglFailed(false);
+    }, [manifest.sceneId]);
+
+    useEffect(() => {
         let mounted = true;
         AccessibilityInfo.isReduceMotionEnabled()
             .then((enabled) => {
