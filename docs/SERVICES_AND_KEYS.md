@@ -28,3 +28,7 @@ Every query, mutation and action the phone can call must find out who is signed 
 (`convex/lib/auth.ts`), and only touch records whose `userId` equals that person's Clerk id.
 Work only our own server code should do is an `internal` function (saving messages,
 saving memories, reading memories, rate limits). New tables (moods, journals) must follow the same rules.
+
+## Launch and provider gates
+
+See [roadmap](../ROADMAP.md) §6–7 and [unit economics](UNIT_ECONOMICS.md). Development Clerk/Convex with matching issuer for Android QA; voice and billing off for the private beta. LiveKit/Inworld worker setup, RevenueCat sandbox, store accounts and production changes require separate owner approval. Before first external AI/voice sharing, disclose processors and purpose and obtain consent; memory opt-in separately, discard voice-profile metadata, run transcript safety before normal reply/save/memory. No raw worry, journal, chat or sensitive identity in telemetry. Store-facing privacy policy, deletion link and AI reply reporting must be implemented and checked before public submission. App must never send secrets or treat an unapproved pricing hypothesis as a live product.

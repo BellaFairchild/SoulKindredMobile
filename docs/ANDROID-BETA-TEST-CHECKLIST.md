@@ -213,3 +213,14 @@ Unverified work and recommendation:
 ```
 
 Report results to the requester in the assigned conversation. Do not publish test data, post to GitHub, change code, merge, deploy, or invite testers without the appropriate authorization.
+
+## Future growth acceptance (separate from current A01–A16 gate)
+
+All are **Not run / planned**, not prerequisites falsely retrofitted onto the existing baseline. Test when implemented on a pinned approved candidate:
+- [ ] First Three Minutes: four-step Creator, skippable Worry Fire, server-confirmed first Keepsake, static alternative. No private worry in storage, logs or share.
+- [ ] Quiet Together: opt-in Soft Ember Glow direction, no autoplay/mic, timer completion once, predictable pause/exit/interruption, 15-minute thermal/battery check and static fallback. Share card only duration, approved art and wordmark, explicit preview/share.
+- [ ] Growing Cabin: real earned 40/day-cap Sparks and deterministic preview/redemption; owned decor preserved; first download only optimized default world and documented fallback/asset rights.
+- [ ] Pre-public-release safety: actual AI reply reporting, explicit consent before AI/voice transfer, free memory controls/export/delete and public privacy/deletion links; all current core wellness free. Review prompts only after permitted positive milestones, never distress/Worry Fire/error/startup or compensated.
+- [ ] Store evidence later: verified current platform requirements, actual screenshots/footage, separate closed test/store sandbox if applicable, approved CAD localized pricing/trial terms, opted-in or in-app day-five renewal notice. Do not enable live billing or voice; see [rewards test plan](REWARDS_TEST_PLAN.md).
+
+Preserve all A01–A16 evidence and A10 deletion-last ordering. Public store readiness is a distinct owner-approved gate, not claimed by these draft cases.

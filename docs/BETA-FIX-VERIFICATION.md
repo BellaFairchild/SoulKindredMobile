@@ -15,3 +15,7 @@ The fix branch does not change any live service. Use a **development** Clerk and
 7. Request account deletion last, after the earlier checks, for one disposable user. In the test dashboards confirm the scheduled job completed, the Clerk user and app records are gone, and the second user remains. The UI reports that deletion was requested, not that it already completed. A failing Clerk request leaves the account blocked and retries; check the Convex Scheduled Functions logs, credentials and test issuer if it stays pending.
 
 Local checks: `npm run test:safety`, `npm run test:beta`, `npx tsc --noEmit`, and `CI=1 EXPO_OFFLINE=1 npx expo export --platform all`. Local tests stub providers; they don't verify real email delivery, real phone behavior, or live data deletion.
+
+## Growth plan alignment
+
+The current milestone remains an Android-first adult private beta. Follow [ROADMAP.md](../ROADMAP.md) sections 6–7. New growth proposals (first meaningful moment, opt-in focus, Cabin decor, monthly chapters, store listing, pricing and widgets) do not convert an emulator or export into a physical-device pass. Add separate verification for each implemented feature before claiming it in public copy. No voice/payment activation, store submission or tester invitation is implied.
