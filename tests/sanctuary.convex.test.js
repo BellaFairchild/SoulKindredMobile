@@ -22,6 +22,7 @@ import {
     clampSanctuaryDpr,
     decideSanctuaryRenderer,
     manifestHasBundledGlb,
+    resolveBoutiqueMarkerRadius,
     resolveSanctuaryFrameRate,
 } from "../src/sanctuary/sanctuaryRenderer";
 import { convertSanctuaryMaterialsToUnlit } from "../src/sanctuary/sanctuaryMaterials";
@@ -337,4 +338,22 @@ test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside m
     expect(resolveSanctuaryFrameRate({ quietTogether: true })).toBe(30);
     expect(resolveSanctuaryFrameRate({ batterySaver: true })).toBe(30);
     expect(resolveSanctuaryFrameRate({})).toBe(60);
+    expect(
+        resolveBoutiqueMarkerRadius(
+            COMPANION_CABIN_MANIFEST.cameraRig.position,
+            COMPANION_CABIN_MANIFEST.worldAnchors.companion
+        )
+    ).toBeLessThanOrEqual(0.07);
+    expect(
+        resolveBoutiqueMarkerRadius(
+            RESTING_ROOM_MANIFEST.cameraRig.position,
+            RESTING_ROOM_MANIFEST.worldAnchors.companion
+        )
+    ).toBeLessThan(0.02);
+    expect(
+        resolveBoutiqueMarkerRadius(
+            REFLECTION_LAKE_MANIFEST.cameraRig.position,
+            REFLECTION_LAKE_MANIFEST.worldAnchors.companion
+        )
+    ).toBeLessThan(0.03);
 });

@@ -27,6 +27,7 @@ import {
 import {
     clampCameraSwayDegrees,
     clampSanctuaryDpr,
+    resolveBoutiqueMarkerRadius,
     resolveSanctuaryFrameRate,
 } from "./sanctuaryRenderer";
 import { convertSanctuaryMaterialsToUnlit } from "./sanctuaryMaterials";
@@ -236,9 +237,11 @@ function CompanionAnchor({ position }: { position: Vec3 }) {
 function BoutiquePropAnchors({
     anchors,
     equippedPropIds,
+    markerRadius,
 }: {
     anchors: Record<string, Vec3>;
     equippedPropIds: readonly string[];
+    markerRadius: number;
 }) {
     return (
         <group name="boutique-prop-anchors">
@@ -248,7 +251,7 @@ function BoutiquePropAnchors({
                     <group key={id} name={`prop-${id}`} position={[position[0], position[1], position[2]]}>
                         {equipped ? (
                             <mesh>
-                                <sphereGeometry args={[0.07, 10, 10]} />
+                                <sphereGeometry args={[markerRadius, 10, 10]} />
                                 <meshBasicMaterial color="#FDE68A" />
                             </mesh>
                         ) : null}
@@ -330,7 +333,11 @@ function SanctuaryScene({
             <SceneLights lighting={lighting} />
             <SanctuaryModel key={moduleId} moduleId={moduleId} reducedMotion={reducedMotion} />
             <CompanionAnchor position={anchors.companion} />
-            <BoutiquePropAnchors anchors={anchors.boutiqueProps} equippedPropIds={equippedPropIds} />
+            <BoutiquePropAnchors
+                anchors={anchors.boutiqueProps}
+                equippedPropIds={equippedPropIds}
+                markerRadius={resolveBoutiqueMarkerRadius(rig.position, anchors.companion)}
+            />
             <RitualHotspotAnchors anchors={anchors.ritualHotspots} />
         </>
     );
