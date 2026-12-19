@@ -2,7 +2,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema";
 import { api } from "../convex/_generated/api";
-import { recentAuroraMoodPoints } from "../src/lib/auroraMood";
+import { readFileSync } from "node:fs";
+import { auroraEmotionForQuickMood, recentAuroraMoodPoints } from "../src/lib/auroraMood";
 
 const modules = import.meta.glob("../convex/**/*.{ts,js}");
 const setup = () => convexTest(schema, modules);
@@ -73,4 +74,37 @@ test("opting out of gamification keeps private mood check-ins available", async 
 test("wellness chart never fabricates or pads mood records", () => {
     expect(recentAuroraMoodPoints([])).toEqual([]);
     expect(recentAuroraMoodPoints([{emotion:"Happy", timestamp:2}, {emotion:"Sad", timestamp:1}, {emotion:"unknown", timestamp:3}])).toEqual([{timestamp:1,value:0},{timestamp:2,value:3}]);
+});
+
+test("quick check-in labels map onto the validated Aurora mood API", () => {
+    expect([0, 1, 2, 3, 4].map(auroraEmotionForQuickMood)).toEqual(["Sad", "Neutral", "Calm", "Happy", "Inspired"]);
+    expect(auroraEmotionForQuickMood(5)).toBeUndefined();
+});
+
+test("Home and Wellness read account data and never seed demo Sparks or Days Together", () => {
+    const home = readFileSync(new URL("../app/(drawer)/(tabs)/index.tsx", import.meta.url), "utf8");
+    const wellness = readFileSync(new URL("../app/(drawer)/(tabs)/wellness.tsx", import.meta.url), "utf8");
+    expect(home).toContain("useAuroraAccountData");
+    expect(home).toContain("recordAuroraCheckin");
+    expect(home).toContain("result?.saved");
+    expect(home).not.toContain("completeDailyCheckIn");
+    expect(home).not.toMatch(/sparks:\s*120|daysTogether:\s*7/);
+    expect(wellness).toContain("useAuroraAccountData");
+    expect(wellness).toContain("recentMoods");
+    expect(wellness).toContain("key={userId");
+    expect(wellness).not.toContain("useAppStore");
+});
+
+test("failed Aurora writes leave a new account at zero and do not leak across users", async () => {
+    const t = setup();
+    const a = await onboard(t, "aurora-fail-a");
+    const b = await onboard(t, "aurora-fail-b");
+    await expect(a.mutation(api.progress.recordAuroraCheckin, {...args, emotion:"Nope"})).rejects.toThrow();
+    expect(await a.query(api.progress.getSummary, {})).toMatchObject({ userId: "aurora-fail-a", lifetimeDays: 0 });
+    expect(await a.query(api.journeys.getHubSummary, {})).toMatchObject({ userId: "aurora-fail-a", wallet: { balance: 0 } });
+    expect(await a.query(api.reflections.recentMoods)).toEqual([]);
+    await a.mutation(api.progress.recordAuroraCheckin, args);
+    expect(await b.query(api.reflections.recentMoods)).toEqual([]);
+    expect(await b.query(api.progress.getSummary, {})).toMatchObject({ lifetimeDays: 0 });
+    expect(await b.query(api.journeys.getHubSummary, {})).toMatchObject({ wallet: { balance: 0 } });
 });
