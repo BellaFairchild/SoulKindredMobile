@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema";
 import { api } from "../convex/_generated/api";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 const modules = import.meta.glob("../convex/**/*.{ts,js}");
 
 const { storage, records } = vi.hoisted(() => {
@@ -97,9 +99,24 @@ test("sync failure leaves durable events intact; retry clears only acknowledged 
         expect(events).toEqual([event(1),event(2)]);
         // A new event saved during sync must not be removed by this response.
         await enqueueOfflineCheckin(user,event(3));
-        return {results:[{eventId:event(1).eventId,status:"recorded"},{eventId:event(3).eventId,status:"recorded"}]};
+        return {results:[
+            {eventId:event(1).eventId,status:"recorded"},
+            {eventId:event(2).eventId,status:"recorded"},
+        ]};
     });
-    expect(result.remaining).toEqual([event(2),event(3)]);
+    expect(result.unacknowledgedCount).toBe(0);
+    expect(result.remaining).toEqual([event(3)]);
+});
+
+test("an incomplete server acknowledgement is not treated as a successful sync", async () => {
+    await enqueueOfflineCheckin(user, event(1));
+    await enqueueOfflineCheckin(user, event(2));
+    const result = await syncQueuedCheckins(user, async () => ({
+        results: [{ eventId: event(1).eventId, status: "recorded" }],
+    }));
+    expect(result.unacknowledgedCount).toBe(1);
+    expect(result.remaining).toEqual([event(2)]);
+    expect(await loadQueuedCheckins(user)).toEqual([event(2)]);
 });
 
 test("server acknowledgement with failed local cleanup replays the same event ID", async () => {
@@ -145,4 +162,82 @@ test("real Convex test mutation plus failed local cleanup counts the day only on
     expect(retried.response.results[0].status).toBe("duplicate_event");
     expect(retried.remaining).toEqual([]);
     expect((await a.query(api.progress.getSummary,{})).lifetimeDays).toBe(1);
+    expect((await a.query(api.journeys.getHubSummary, {})).wallet.balance).toBe(0);
+    const stored = await t.run(async (ctx) => await ctx.db.query("dailyCheckins").collect());
+    expect(stored.filter((row) => row.userId === user)).toHaveLength(1);
+});
+
+test("a rejected storage read is not treated as an empty successful queue", async () => {
+    await enqueueOfflineCheckin(user, event(1));
+    storage.getItem.mockRejectedValueOnce(new Error("storage unavailable"));
+    await expect(loadQueuedCheckins(user)).rejects.toThrow();
+    expect(await loadQueuedCheckins(user)).toEqual([event(1)]);
+});
+
+test("a write that storage does not persist is not reported as saved", async () => {
+    storage.setItem.mockImplementationOnce(async () => undefined);
+    await expect(enqueueOfflineCheckin(user, event(1))).rejects.toThrow();
+    expect(await loadQueuedCheckins(user)).toEqual([]);
+});
+
+test("pending queued check-ins survive a simulated app restart", async () => {
+    await enqueueOfflineCheckin(user, event(1));
+    await enqueueOfflineCheckin(user, event(2));
+    vi.resetModules();
+    const restarted = await import("../src/lib/checkinQueue");
+    expect(await restarted.loadQueuedCheckins(user)).toEqual([event(1), event(2)]);
+    const send = vi.fn(async (events) => ({
+        results: events.map((item) => ({ eventId: item.eventId, status: "recorded" })),
+    }));
+    const synced = await restarted.syncQueuedCheckins(user, send);
+    expect(send.mock.calls[0][0].map((item) => item.eventId)).toEqual([event(1).eventId, event(2).eventId]);
+    expect(synced.remaining).toEqual([]);
+});
+
+test("offline sync requires the signed-in account and never credits a different user", async () => {
+    const t = convexTest(schema, modules);
+    const a = t.withIdentity({ subject: "switch-a", email: "switch-a@example.invalid" });
+    const b = t.withIdentity({ subject: "switch-b", email: "switch-b@example.invalid" });
+    await a.mutation(api.users.storeUser);
+    await a.mutation(api.users.attestAdult);
+    await a.mutation(api.users.completeOnboarding, { name: "QA A", companion: { name: "Kindred" } });
+    await b.mutation(api.users.storeUser);
+    await b.mutation(api.users.attestAdult);
+    await b.mutation(api.users.completeOnboarding, { name: "QA B", companion: { name: "Kindred" } });
+    const queued = { eventId: "offline-switch-1", clientTimestamp: Date.now(), timeZone: "UTC" };
+    await enqueueOfflineCheckin("switch-a", queued);
+    await expect(t.mutation(api.progress.syncOfflineCheckins, {
+        events: [queued],
+        expectedAccount: "switch-a",
+    })).rejects.toThrow();
+    await expect(b.mutation(api.progress.syncOfflineCheckins, {
+        events: [queued],
+        expectedAccount: "switch-a",
+    })).rejects.toThrow();
+    await expect(a.mutation(api.progress.syncOfflineCheckins, {
+        events: [queued],
+    })).rejects.toThrow();
+    expect((await a.query(api.progress.getSummary, {})).lifetimeDays).toBe(0);
+    expect((await b.query(api.progress.getSummary, {})).lifetimeDays).toBe(0);
+    expect(await loadQueuedCheckins("switch-a")).toEqual([queued]);
+    expect(await loadQueuedCheckins("switch-b")).toEqual([]);
+    await expect(enqueueOfflineCheckin("", queued)).rejects.toThrow();
+});
+
+test("development sync stays on the local Convex test harness and never deploys", async () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    const scripts = Object.values(pkg.scripts ?? {}).join("\n");
+    expect(scripts).not.toMatch(/convex\s+(deploy|dev)|eas\s+(build|submit|update)/i);
+    const workflowsDir = new URL("../.github/workflows", import.meta.url);
+    if (existsSync(workflowsDir)) {
+        for (const name of readdirSync(workflowsDir)) {
+            const body = readFileSync(join(workflowsDir.pathname, name), "utf8");
+            expect(body).not.toMatch(/convex\s+deploy|npx convex deploy/i);
+        }
+    }
+    const t = convexTest(schema, modules);
+    await expect(t.mutation(api.progress.syncOfflineCheckins, {
+        events: [{ eventId: "offline-unauth-1", clientTimestamp: Date.now(), timeZone: "UTC" }],
+        expectedAccount: "nobody",
+    })).rejects.toThrow();
 });
