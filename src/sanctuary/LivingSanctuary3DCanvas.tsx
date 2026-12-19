@@ -1,0 +1,480 @@
+import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+    AccessibilityInfo,
+    AppState,
+    PixelRatio,
+    StyleSheet,
+    View,
+    type AppStateStatus,
+} from "react-native";
+import { useIsFocused } from "@react-navigation/native";
+import { Canvas, useFrame, useThree } from "@react-three/fiber/native";
+import { useGLTF } from "@react-three/drei/native";
+import * as THREE from "three";
+import {
+    LivingSanctuaryCanvas,
+    type LivingSanctuaryCanvasProps,
+} from "./LivingSanctuaryCanvas";
+import { resolveSanctuaryGlbModule } from "./glbAssets";
+import {
+    COMPANION_CABIN_MANIFEST,
+    resolveTimeOfDay,
+    type CameraRig,
+    type SceneManifest,
+    type TimeOfDayLighting,
+    type Vec3,
+} from "./sceneManifest";
+import {
+    clampCameraSwayDegrees,
+    clampSanctuaryDpr,
+    resolveSanctuaryFrameRate,
+} from "./sanctuaryRenderer";
+
+export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
+    equippedPropIds?: readonly string[];
+    quietTogether?: boolean;
+    onFatalFallback?: () => void;
+};
+
+const TIME_OF_DAY_LIGHT: Record<TimeOfDayLighting, { color: string; intensity: number }> = {
+    dawn: { color: "#FBBF92", intensity: 0.55 },
+    day: { color: "#FFF6E0", intensity: 0.72 },
+    dusk: { color: "#C4B5FD", intensity: 0.48 },
+    night: { color: "#93C5FD", intensity: 0.32 },
+};
+
+class Sanctuary3DErrorBoundary extends Component<
+    { fallback: React.ReactNode; onError: () => void; children: React.ReactNode },
+    { hasError: boolean }
+> {
+    state = { hasError: false };
+
+    static getDerivedStateFromError() {
+        return { hasError: true };
+    }
+
+    componentDidCatch() {
+        this.props.onError();
+    }
+
+    render() {
+        if (this.state.hasError) return this.props.fallback;
+        return this.props.children;
+    }
+}
+
+function disposeObject(root: THREE.Object3D) {
+    root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const material = mesh.material;
+        if (!material) return;
+        const materials = Array.isArray(material) ? material : [material];
+        for (const entry of materials) {
+            const mapped = entry as THREE.MeshBasicMaterial;
+            mapped.map?.dispose();
+            mapped.dispose();
+        }
+    });
+}
+
+function cloneSceneForRuntime(source: THREE.Object3D): THREE.Object3D {
+    const cloned = source.clone(true);
+    cloned.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        mesh.frustumCulled = true;
+        if (mesh.geometry) mesh.geometry = mesh.geometry.clone();
+        if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((material) => material.clone());
+        } else if (mesh.material) {
+            mesh.material = mesh.material.clone();
+        }
+    });
+    return cloned;
+}
+
+function FrameRateCap({ fps, paused }: { fps: number; paused: boolean }) {
+    const advance = useThree((state) => state.advance);
+    const setFrameloop = useThree((state) => state.setFrameloop);
+
+    useEffect(() => {
+        if (paused) {
+            setFrameloop("never");
+            return;
+        }
+        if (fps >= 60) {
+            setFrameloop("always");
+            return;
+        }
+
+        setFrameloop("never");
+        let raf = 0;
+        let last = 0;
+        const interval = 1000 / fps;
+        const loop = (time: number) => {
+            raf = requestAnimationFrame(loop);
+            if (time - last >= interval) {
+                last = time;
+                advance(time);
+            }
+        };
+        raf = requestAnimationFrame(loop);
+        return () => {
+            cancelAnimationFrame(raf);
+            setFrameloop("always");
+        };
+    }, [advance, fps, paused, setFrameloop]);
+
+    return null;
+}
+
+function ManifestCamera({
+    rig,
+    reducedMotion,
+}: {
+    rig: CameraRig;
+    reducedMotion: boolean;
+}) {
+    const camera = useThree((state) => state.camera);
+    const sway = reducedMotion ? 0 : clampCameraSwayDegrees(rig.swayDegreesMax);
+    const baseQuat = useMemo(() => {
+        if (rig.quaternion) {
+            return new THREE.Quaternion(
+                rig.quaternion[0],
+                rig.quaternion[1],
+                rig.quaternion[2],
+                rig.quaternion[3]
+            );
+        }
+        return null;
+    }, [rig.quaternion]);
+
+    useFrame(({ clock }) => {
+        camera.position.set(rig.position[0], rig.position[1], rig.position[2]);
+        if (baseQuat) {
+            camera.quaternion.copy(baseQuat);
+        } else if (rig.target) {
+            camera.lookAt(rig.target[0], rig.target[1], rig.target[2]);
+        } else if (rig.rotation) {
+            camera.rotation.set(rig.rotation[0], rig.rotation[1], rig.rotation[2]);
+        }
+
+        if (camera instanceof THREE.PerspectiveCamera) {
+            camera.fov = rig.fov;
+            if (rig.aspect) camera.aspect = rig.aspect;
+            camera.near = rig.near ?? 0.05;
+            camera.far = rig.far ?? 60;
+            camera.updateProjectionMatrix();
+        }
+
+        if (sway > 0) {
+            const yaw = THREE.MathUtils.degToRad(
+                Math.sin(clock.elapsedTime * 0.22) * Math.min(sway, 1.4)
+            );
+            const pitch = THREE.MathUtils.degToRad(
+                Math.sin(clock.elapsedTime * 0.17) * Math.min(sway * 0.55, 0.8)
+            );
+            camera.rotateY(yaw);
+            camera.rotateX(pitch);
+        }
+    });
+
+    return null;
+}
+
+function CabinModel({
+    moduleId,
+    reducedMotion,
+}: {
+    moduleId: number;
+    reducedMotion: boolean;
+}) {
+    const gltf = useGLTF(moduleId as unknown as string, false, false);
+    const runtimeScene = useMemo(() => cloneSceneForRuntime(gltf.scene), [gltf.scene]);
+
+    useEffect(() => {
+        return () => {
+            disposeObject(runtimeScene);
+        };
+    }, [runtimeScene]);
+
+    useFrame(({ clock }) => {
+        const flame = runtimeScene.getObjectByName("SK_flame");
+        if (!flame) return;
+        const mesh = flame as THREE.Mesh;
+        const material = mesh.material as THREE.MeshBasicMaterial | undefined;
+        if (!material) return;
+        material.transparent = true;
+        material.opacity = reducedMotion ? 0.92 : 0.78 + Math.sin(clock.elapsedTime * 2.1) * 0.14;
+    });
+
+    return <primitive object={runtimeScene} />;
+}
+
+function CompanionAnchor({ position }: { position: Vec3 }) {
+    return <group name="companion-anchor" position={[position[0], position[1], position[2]]} />;
+}
+
+function BoutiquePropAnchors({
+    anchors,
+    equippedPropIds,
+}: {
+    anchors: Record<string, Vec3>;
+    equippedPropIds: readonly string[];
+}) {
+    return (
+        <group name="boutique-prop-anchors">
+            {Object.entries(anchors).map(([id, position]) => {
+                const equipped = equippedPropIds.includes(id);
+                return (
+                    <group key={id} name={`prop-${id}`} position={[position[0], position[1], position[2]]}>
+                        {equipped ? (
+                            <mesh>
+                                <sphereGeometry args={[0.07, 10, 10]} />
+                                <meshBasicMaterial color="#FDE68A" />
+                            </mesh>
+                        ) : null}
+                    </group>
+                );
+            })}
+        </group>
+    );
+}
+
+function RitualHotspotAnchors({ anchors }: { anchors: Record<string, Vec3> }) {
+    return (
+        <group name="ritual-hotspot-anchors">
+            {Object.entries(anchors).map(([id, position]) => (
+                <group key={id} name={`hotspot-${id}`} position={[position[0], position[1], position[2]]} />
+            ))}
+        </group>
+    );
+}
+
+function SceneLights({ lighting }: { lighting: TimeOfDayLighting }) {
+    const preset = TIME_OF_DAY_LIGHT[lighting];
+    return (
+        <>
+            <ambientLight color={preset.color} intensity={preset.intensity} />
+            <hemisphereLight args={[preset.color, "#1F2937", 0.28]} />
+        </>
+    );
+}
+
+function ContextLossGuard({ onLost }: { onLost: () => void }) {
+    const gl = useThree((state) => state.gl);
+
+    useEffect(() => {
+        const canvas = gl.domElement as unknown as {
+            addEventListener?: (type: string, listener: (event: Event) => void) => void;
+            removeEventListener?: (type: string, listener: (event: Event) => void) => void;
+        };
+        const handleLost = (event: Event) => {
+            event.preventDefault?.();
+            onLost();
+        };
+        canvas.addEventListener?.("webglcontextlost", handleLost);
+        return () => {
+            canvas.removeEventListener?.("webglcontextlost", handleLost);
+        };
+    }, [gl, onLost]);
+
+    return null;
+}
+
+function SanctuaryScene({
+    manifest,
+    moduleId,
+    lighting,
+    reducedMotion,
+    equippedPropIds,
+    paused,
+    fps,
+    onLost,
+}: {
+    manifest: SceneManifest;
+    moduleId: number;
+    lighting: TimeOfDayLighting;
+    reducedMotion: boolean;
+    equippedPropIds: readonly string[];
+    paused: boolean;
+    fps: number;
+    onLost: () => void;
+}) {
+    const rig = manifest.cameraRig!;
+    const anchors = manifest.worldAnchors!;
+
+    return (
+        <>
+            <FrameRateCap fps={fps} paused={paused} />
+            <ContextLossGuard onLost={onLost} />
+            <ManifestCamera rig={rig} reducedMotion={reducedMotion} />
+            <SceneLights lighting={lighting} />
+            <CabinModel moduleId={moduleId} reducedMotion={reducedMotion} />
+            <CompanionAnchor position={anchors.companion} />
+            <BoutiquePropAnchors anchors={anchors.boutiqueProps} equippedPropIds={equippedPropIds} />
+            <RitualHotspotAnchors anchors={anchors.ritualHotspots} />
+        </>
+    );
+}
+
+export function LivingSanctuary3DCanvas({
+    companionName,
+    appearancePresetId,
+    personaPreset,
+    manifest = COMPANION_CABIN_MANIFEST,
+    forceReducedMotion = false,
+    lowPowerMode = false,
+    externalStateCue = null,
+    equippedPropIds = [],
+    quietTogether = false,
+    onFatalFallback,
+}: LivingSanctuary3DCanvasProps) {
+    const isFocused = useIsFocused();
+    const [systemReducedMotion, setSystemReducedMotion] = useState(false);
+    const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
+    const [webglFailed, setWebglFailed] = useState(false);
+    const fallbackOnce = useRef(false);
+
+    const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
+    const moduleId = resolveSanctuaryGlbModule(manifest.glbAssetRef);
+    const lighting = resolveTimeOfDay(new Date().getHours());
+    const paused = !isFocused || appState !== "active";
+    const fps = resolveSanctuaryFrameRate({ quietTogether, batterySaver: lowPowerMode });
+
+    const fallback = (
+        <LivingSanctuaryCanvas
+            companionName={companionName}
+            appearancePresetId={appearancePresetId}
+            personaPreset={personaPreset}
+            manifest={manifest}
+            forceReducedMotion={forceReducedMotion}
+            lowPowerMode={lowPowerMode}
+            externalStateCue={externalStateCue}
+        />
+    );
+
+    const triggerFallback = () => {
+        if (fallbackOnce.current) return;
+        fallbackOnce.current = true;
+        setWebglFailed(true);
+        onFatalFallback?.();
+    };
+
+    useEffect(() => {
+        let mounted = true;
+        AccessibilityInfo.isReduceMotionEnabled()
+            .then((enabled) => {
+                if (mounted) setSystemReducedMotion(Boolean(enabled));
+            })
+            .catch(() => undefined);
+        const motionSub = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+            setSystemReducedMotion(Boolean(enabled));
+        });
+        const appSub = AppState.addEventListener("change", setAppState);
+        return () => {
+            mounted = false;
+            motionSub.remove();
+            appSub.remove();
+        };
+    }, []);
+
+    if (
+        reducedMotion ||
+        webglFailed ||
+        !moduleId ||
+        !manifest.cameraRig ||
+        !manifest.worldAnchors ||
+        manifest.rendererType !== "spatial-3d"
+    ) {
+        return fallback;
+    }
+
+    return (
+        <View style={styles.shell}>
+            <Sanctuary3DErrorBoundary fallback={fallback} onError={triggerFallback}>
+                <Suspense fallback={fallback}>
+                    <View style={styles.stage}>
+                        <Canvas
+                            style={styles.canvas}
+                            frameloop={paused ? "never" : "always"}
+                            gl={{ antialias: false, powerPreference: "low-power" }}
+                            camera={{
+                                position: [
+                                    manifest.cameraRig.position[0],
+                                    manifest.cameraRig.position[1],
+                                    manifest.cameraRig.position[2],
+                                ],
+                                fov: manifest.cameraRig.fov,
+                                near: manifest.cameraRig.near ?? 0.05,
+                                far: manifest.cameraRig.far ?? 60,
+                            }}
+                            onCreated={({ gl, camera }) => {
+                                gl.setPixelRatio(clampSanctuaryDpr(PixelRatio.get()));
+                                gl.shadowMap.enabled = false;
+                                if (manifest.cameraRig?.quaternion) {
+                                    camera.quaternion.set(
+                                        manifest.cameraRig.quaternion[0],
+                                        manifest.cameraRig.quaternion[1],
+                                        manifest.cameraRig.quaternion[2],
+                                        manifest.cameraRig.quaternion[3]
+                                    );
+                                }
+                            }}
+                        >
+                            <SanctuaryScene
+                                manifest={manifest}
+                                moduleId={moduleId}
+                                lighting={lighting}
+                                reducedMotion={reducedMotion}
+                                equippedPropIds={equippedPropIds}
+                                paused={paused}
+                                fps={fps}
+                                onLost={triggerFallback}
+                            />
+                        </Canvas>
+                        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+                            <LivingSanctuaryCanvas
+                                companionName={companionName}
+                                appearancePresetId={appearancePresetId}
+                                personaPreset={personaPreset}
+                                manifest={manifest}
+                                forceReducedMotion={forceReducedMotion}
+                                lowPowerMode={lowPowerMode}
+                                hideBackdrop
+                                fillParent
+                                externalStateCue={externalStateCue}
+                            />
+                        </View>
+                    </View>
+                </Suspense>
+            </Sanctuary3DErrorBoundary>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    shell: {
+        borderRadius: 16,
+        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: "rgba(148, 163, 184, 0.24)",
+        backgroundColor: "#0D132B",
+    },
+    stage: {
+        width: "100%",
+        aspectRatio: 9 / 16,
+        minHeight: 420,
+        backgroundColor: "#0D132B",
+    },
+    canvas: {
+        position: "absolute",
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+    },
+});

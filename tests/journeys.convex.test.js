@@ -37,7 +37,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-test("all 5 living 2.5D SceneManifest sanctuaries validate with static fallback and routine Sparks cap works", () => {
+test("all 5 SceneManifest sanctuaries validate with static fallback and routine Sparks cap works", () => {
     for (const id of JOURNEY_DESTINATION_IDS) {
         const manifest = SANCTUARY_MANIFESTS[id];
         expect(manifest).toBeTruthy();

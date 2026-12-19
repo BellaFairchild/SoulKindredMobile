@@ -15,7 +15,7 @@ import {
 import { useTheme } from "@/context/AppTheme";
 import { Action, Copy, Screen } from "@/components/beta/Parts";
 import { getDeviceTimeZone } from "@/lib/checkinQueue";
-import { LivingSanctuaryCanvas } from "@/sanctuary/LivingSanctuaryCanvas";
+import { LivingSanctuaryViewport } from "@/sanctuary/LivingSanctuaryViewport";
 import {
     getSceneManifest,
     type CompanionVisualState,
@@ -282,7 +282,7 @@ export function JourneysHubScreen() {
 
     return (
         <Screen title="Calm Journeys">
-            <LivingSanctuaryCanvas
+            <LivingSanctuaryViewport
                 companionName={companionName}
                 appearancePresetId={
                     activeCompanion?.appearancePresetId ?? profile?.companion?.appearancePresetId
@@ -290,13 +290,17 @@ export function JourneysHubScreen() {
                 personaPreset={activeCompanion?.personaPreset ?? profile?.companion?.personaPreset}
                 manifest={manifest}
                 lowPowerMode={lowPowerMode && timerRunning}
+                quietTogether={timerRunning}
+                equippedPropIds={
+                    hub?.boutique.filter((item) => item.equipped).map((item) => item.id) ?? []
+                }
                 externalStateCue={cue}
             />
 
             {/* Sanctuary Destination Switcher */}
             <View style={cardStyle}>
                 <Text style={[styles.eyebrow, { color: theme.accentText }]}>
-                    LIVING 2.5D SANCTUARIES
+                    LIVING SANCTUARIES
                 </Text>
                 <View style={styles.chipRow}>
                     {JOURNEY_DESTINATION_IDS.map((id) => {

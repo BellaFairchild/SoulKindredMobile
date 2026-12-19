@@ -24,19 +24,23 @@ import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/com
 
 const CABIN_PLATE = require("../../assets/images/cabin_final.png");
 
-type Props = {
+export type LivingSanctuaryCanvasProps = {
     companionName: string;
     appearancePresetId?: string;
     personaPreset?: string;
     manifest?: SceneManifest;
     forceReducedMotion?: boolean;
     lowPowerMode?: boolean;
+    hideBackdrop?: boolean;
+    fillParent?: boolean;
     externalStateCue?: {
         state: CompanionVisualState;
         copy: string;
         seq: number;
     } | null;
 };
+
+type Props = LivingSanctuaryCanvasProps;
 
 const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
 
@@ -237,6 +241,8 @@ export function LivingSanctuaryCanvas({
     manifest = COMPANION_CABIN_MANIFEST,
     forceReducedMotion = false,
     lowPowerMode = false,
+    hideBackdrop = false,
+    fillParent = false,
     externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
@@ -399,9 +405,9 @@ export function LivingSanctuaryCanvas({
     const primaryHotspot = manifest.hotspots[0];
 
     return (
-        <View style={styles.container}>
-            <View style={styles.stage}>
-                <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />
+        <View style={[styles.container, fillParent && styles.containerFill, hideBackdrop && styles.containerOverlay]}>
+            <View style={[styles.stage, fillParent && styles.stageFill]}>
+                {!hideBackdrop && <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />}
 
                 {/* Atmospheric time-of-day lighting tint */}
                 <LinearGradient
@@ -528,10 +534,23 @@ const styles = StyleSheet.create({
         borderColor: "rgba(148, 163, 184, 0.24)",
         backgroundColor: "#0D132B",
     },
+    containerFill: {
+        flex: 1,
+        height: "100%",
+    },
+    containerOverlay: {
+        backgroundColor: "transparent",
+        borderWidth: 0,
+    },
     stage: {
         minHeight: 276,
         position: "relative",
         justifyContent: "space-between",
+    },
+    stageFill: {
+        flex: 1,
+        minHeight: 276,
+        height: "100%",
     },
     plateImage: {
         ...StyleSheet.absoluteFillObject,

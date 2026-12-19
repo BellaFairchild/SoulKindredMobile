@@ -1,12 +1,12 @@
 /**
  * Versioned SceneManifest contract for SoulKindred's Living Sanctuary engine.
  *
- * Built for 2.5D stylized living art first (60 FPS on midrange Android,
- * zero heavy WebGL/GLB dependency) while keeping the manifest schema clean
- * for future Creator World Packs (Horizon 3) and optional 3D/spatial renderers (Horizon 4).
+ * Spatial 3D is the primary renderer for bundled sanctuaries. Every scene still
+ * requires a static 2D / living-2.5d fallback for reduced motion, low-power mode,
+ * WebGL loss, web, and devices that cannot host the live viewport.
  */
 
-export const SCENE_MANIFEST_VERSION = 1;
+export const SCENE_MANIFEST_VERSION = 2;
 
 export type SceneRendererType = "living-2.5d" | "spatial-3d";
 
@@ -21,6 +21,9 @@ export type CompanionVisualState =
     | "rest"
     | "release_worry"
     | "toss_pebble";
+
+export type Vec3 = readonly [number, number, number];
+export type Quat = readonly [number, number, number, number];
 
 export type NormalizedAnchor = {
     /** Horizontal percentage (0..1) from left edge */
@@ -51,6 +54,46 @@ export type SceneBackdropKind =
     | "serenity_garden"
     | "resting_room";
 
+export type CameraOrbitBounds = {
+    minYawDeg: number;
+    maxYawDeg: number;
+    minPitchDeg: number;
+    maxPitchDeg: number;
+};
+
+export type CameraRig = {
+    position: Vec3;
+    quaternion?: Quat;
+    rotation?: Vec3;
+    target?: Vec3;
+    /** Vertical field of view in degrees */
+    fov: number;
+    /** Optional locked aspect (portrait 9:16 = 0.5625) */
+    aspect?: number;
+    near?: number;
+    far?: number;
+    swayDegreesMax: number;
+    orbitBounds: CameraOrbitBounds;
+};
+
+export type WorldAnchors = {
+    companion: Vec3;
+    boutiqueProps: Record<string, Vec3>;
+    ritualHotspots: Record<string, Vec3>;
+};
+
+export type AssetBudget = {
+    maxFileSizeMb: number;
+    maxTriangles: number;
+    maxDrawCalls: number;
+};
+
+export type BundledAssetStats = {
+    fileSizeMb: number;
+    triangles: number;
+    drawCalls: number;
+};
+
 export type SceneManifest = {
     sceneId: string;
     manifestVersion: number;
@@ -62,6 +105,8 @@ export type SceneManifest = {
     glowColor?: string;
     participantCapacity: number;
     hasStaticFallback: boolean;
+    /** Poster or 2D canvas used when live 3D cannot run */
+    staticFallbackPoster: string;
     allowedStates: readonly CompanionVisualState[];
     anchors: {
         companion: NormalizedAnchor;
@@ -70,7 +115,22 @@ export type SceneManifest = {
     };
     lighting: Record<TimeOfDayLighting, LightingPalette>;
     hotspots: readonly SceneHotspot[];
+    cameraRig?: CameraRig;
+    worldAnchors?: WorldAnchors;
+    assetBudget?: AssetBudget;
+    /** Bundled GLB path relative to the repo root. Optional until a sanctuary ships its mesh. */
+    glbAssetRef?: string;
+    bundledAssetStats?: BundledAssetStats;
 };
+
+export const SANCTUARY_ASSET_BUDGET: AssetBudget = {
+    maxFileSizeMb: 8,
+    maxTriangles: 50_000,
+    maxDrawCalls: 60,
+};
+
+export const COZY_CABIN_GLB_REF = "assets/models/sanctuaries/cozy_cabin_baked_jpeg_v2.glb";
+export const CABIN_STATIC_FALLBACK_POSTER = "assets/images/cabin_final.png";
 
 const SHARED_LIGHTING: Record<TimeOfDayLighting, LightingPalette> = {
     dawn: {
@@ -95,17 +155,47 @@ const SHARED_LIGHTING: Record<TimeOfDayLighting, LightingPalette> = {
     },
 };
 
+const DEFAULT_ORBIT: CameraOrbitBounds = {
+    minYawDeg: -8,
+    maxYawDeg: 8,
+    minPitchDeg: -4,
+    maxPitchDeg: 4,
+};
+
+const CABIN_BOUTIQUE_ANCHORS: Record<string, Vec3> = {
+    lantern_amber: [-1.55, 0.35, -2.1],
+    tea_kettle_clay: [0.55, 0.42, -0.15],
+    knit_throw_sage: [1.85, 0.72, -0.55],
+    firefly_jar: [1.7, 0.85, -3.85],
+    rain_chime_copper: [2.4, 2.1, -3.6],
+    stargazer_scarf: [-0.2, 0.55, 0.7],
+};
+
+function journeyCamera(position: Vec3, target: Vec3, fov = 60): CameraRig {
+    return {
+        position,
+        target,
+        fov,
+        aspect: 0.5625,
+        near: 0.05,
+        far: 60,
+        swayDegreesMax: 1.5,
+        orbitBounds: DEFAULT_ORBIT,
+    };
+}
+
 export const COMPANION_CABIN_MANIFEST: SceneManifest = {
     sceneId: "companion_cabin",
     manifestVersion: SCENE_MANIFEST_VERSION,
     title: "Companion Cabin",
     subtitle: "Warm firelight and quiet company",
     author: "Geekett Studio",
-    rendererType: "living-2.5d",
+    rendererType: "spatial-3d",
     backdropKind: "cabin_plate",
     glowColor: "#F59E0B",
     participantCapacity: 1,
     hasStaticFallback: true,
+    staticFallbackPoster: CABIN_STATIC_FALLBACK_POSTER,
     allowedStates: ["greet", "idle", "listen", "speak", "sit", "rest"],
     anchors: {
         companion: { x: 0.74, y: 0.56 },
@@ -131,6 +221,31 @@ export const COMPANION_CABIN_MANIFEST: SceneManifest = {
             feedbackCopy: "waves warmly from the armchair.",
         },
     ],
+    cameraRig: {
+        position: [-1.5, 1.55, 2.3],
+        quaternion: [-0.06, -0.1819, -0.0111, 0.9814],
+        fov: 68,
+        aspect: 0.5625,
+        near: 0.05,
+        far: 60,
+        swayDegreesMax: 1.5,
+        orbitBounds: DEFAULT_ORBIT,
+    },
+    worldAnchors: {
+        companion: [-0.35, 0.05, 0.85],
+        boutiqueProps: CABIN_BOUTIQUE_ANCHORS,
+        ritualHotspots: {
+            hearth: [-0.86, 0.75, -2.74],
+            companion_wave: [-0.35, 0.45, 0.85],
+        },
+    },
+    assetBudget: SANCTUARY_ASSET_BUDGET,
+    glbAssetRef: COZY_CABIN_GLB_REF,
+    bundledAssetStats: {
+        fileSizeMb: 1.97,
+        triangles: 17_497,
+        drawCalls: 9,
+    },
 };
 
 export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
@@ -144,6 +259,7 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
     glowColor: "#38BDF8",
     participantCapacity: 1,
     hasStaticFallback: true,
+    staticFallbackPoster: "living-2.5d:reflection_lake",
     allowedStates: ["greet", "idle", "listen", "sit", "rest", "toss_pebble"],
     anchors: {
         companion: { x: 0.76, y: 0.55 },
@@ -160,6 +276,22 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
             feedbackCopy: "Soft concentric ripples drift out across the still water.",
         },
     ],
+    cameraRig: journeyCamera([0, 1.6, 4.2], [0, 0.8, 0], 58),
+    worldAnchors: {
+        companion: [0.9, 0, 1.1],
+        boutiqueProps: {
+            lantern_amber: [-1.2, 0.3, 0.4],
+            tea_kettle_clay: [0.2, 0.35, 0.6],
+            knit_throw_sage: [0.9, 0.55, 1.1],
+            firefly_jar: [-0.4, 0.7, -0.8],
+            rain_chime_copper: [1.6, 1.8, -0.2],
+            stargazer_scarf: [0.9, 0.7, 1.1],
+        },
+        ritualHotspots: {
+            lake_shore: [0, 0.05, -0.4],
+        },
+    },
+    assetBudget: SANCTUARY_ASSET_BUDGET,
 };
 
 export const WORRY_FIRE_MANIFEST: SceneManifest = {
@@ -173,6 +305,7 @@ export const WORRY_FIRE_MANIFEST: SceneManifest = {
     glowColor: "#FB923C",
     participantCapacity: 1,
     hasStaticFallback: true,
+    staticFallbackPoster: "living-2.5d:worry_fire",
     allowedStates: ["greet", "idle", "listen", "rest", "release_worry"],
     anchors: {
         companion: { x: 0.76, y: 0.56 },
@@ -189,6 +322,22 @@ export const WORRY_FIRE_MANIFEST: SceneManifest = {
             feedbackCopy: "Warm embers drift upward and fade into cool night air.",
         },
     ],
+    cameraRig: journeyCamera([0.2, 1.45, 3.8], [0, 0.6, 0], 60),
+    worldAnchors: {
+        companion: [0.85, 0, 1.0],
+        boutiqueProps: {
+            lantern_amber: [-0.9, 0.25, 0.3],
+            tea_kettle_clay: [0.15, 0.3, 0.5],
+            knit_throw_sage: [0.85, 0.5, 1.0],
+            firefly_jar: [-0.3, 0.55, -0.6],
+            rain_chime_copper: [1.4, 1.7, -0.1],
+            stargazer_scarf: [0.85, 0.65, 1.0],
+        },
+        ritualHotspots: {
+            fire_pit: [0, 0.2, -0.2],
+        },
+    },
+    assetBudget: SANCTUARY_ASSET_BUDGET,
 };
 
 export const SERENITY_GARDEN_MANIFEST: SceneManifest = {
@@ -202,6 +351,7 @@ export const SERENITY_GARDEN_MANIFEST: SceneManifest = {
     glowColor: "#34D399",
     participantCapacity: 1,
     hasStaticFallback: true,
+    staticFallbackPoster: "living-2.5d:serenity_garden",
     allowedStates: ["greet", "idle", "listen", "sit", "rest"],
     anchors: {
         companion: { x: 0.75, y: 0.55 },
@@ -218,6 +368,22 @@ export const SERENITY_GARDEN_MANIFEST: SceneManifest = {
             feedbackCopy: "Dew shimmers on the leaves. Notice one gentle thing today.",
         },
     ],
+    cameraRig: journeyCamera([-0.2, 1.5, 4.0], [0, 0.7, 0], 56),
+    worldAnchors: {
+        companion: [0.8, 0, 1.05],
+        boutiqueProps: {
+            lantern_amber: [-1.1, 0.28, 0.35],
+            tea_kettle_clay: [0.1, 0.32, 0.55],
+            knit_throw_sage: [0.8, 0.5, 1.05],
+            firefly_jar: [-0.35, 0.6, -0.7],
+            rain_chime_copper: [1.5, 1.85, -0.15],
+            stargazer_scarf: [0.8, 0.65, 1.05],
+        },
+        ritualHotspots: {
+            fern_bed: [-0.4, 0.15, -0.3],
+        },
+    },
+    assetBudget: SANCTUARY_ASSET_BUDGET,
 };
 
 export const RESTING_ROOM_MANIFEST: SceneManifest = {
@@ -231,6 +397,7 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
     glowColor: "#A78BFA",
     participantCapacity: 1,
     hasStaticFallback: true,
+    staticFallbackPoster: "living-2.5d:resting_room",
     allowedStates: ["greet", "idle", "sit", "rest"],
     anchors: {
         companion: { x: 0.75, y: 0.56 },
@@ -247,6 +414,22 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
             feedbackCopy: "No notifications, no expectations. Just quiet presence.",
         },
     ],
+    cameraRig: journeyCamera([0, 1.4, 3.6], [0, 0.9, -0.4], 54),
+    worldAnchors: {
+        companion: [0.75, 0, 0.95],
+        boutiqueProps: {
+            lantern_amber: [-1.0, 0.3, 0.2],
+            tea_kettle_clay: [0.05, 0.34, 0.45],
+            knit_throw_sage: [0.75, 0.5, 0.95],
+            firefly_jar: [-0.25, 0.75, -1.4],
+            rain_chime_copper: [1.3, 1.7, -0.3],
+            stargazer_scarf: [0.75, 0.65, 0.95],
+        },
+        ritualHotspots: {
+            window_nook: [-0.2, 0.9, -1.6],
+        },
+    },
+    assetBudget: SANCTUARY_ASSET_BUDGET,
 };
 
 export const SANCTUARY_MANIFESTS: Record<string, SceneManifest> = {
@@ -279,6 +462,47 @@ export function isAllowedSceneState(
     return manifest.allowedStates.includes(state);
 }
 
+function isFiniteVec3(value: Vec3 | undefined): boolean {
+    return Boolean(
+        value &&
+            value.length === 3 &&
+            value.every((component) => Number.isFinite(component))
+    );
+}
+
+function isFiniteQuat(value: Quat | undefined): boolean {
+    return Boolean(
+        value &&
+            value.length === 4 &&
+            value.every((component) => Number.isFinite(component))
+    );
+}
+
+export function checkAssetBudget(
+    stats: BundledAssetStats,
+    budget: AssetBudget = SANCTUARY_ASSET_BUDGET
+): { ok: true } | { ok: false; error: string } {
+    if (stats.fileSizeMb > budget.maxFileSizeMb) {
+        return { ok: false, error: "Sanctuary GLB exceeds file-size budget" };
+    }
+    if (stats.triangles > budget.maxTriangles) {
+        return { ok: false, error: "Sanctuary GLB exceeds triangle budget" };
+    }
+    if (stats.drawCalls > budget.maxDrawCalls) {
+        return { ok: false, error: "Sanctuary GLB exceeds draw-call budget" };
+    }
+    if (budget.maxFileSizeMb > SANCTUARY_ASSET_BUDGET.maxFileSizeMb) {
+        return { ok: false, error: "Manifest file-size budget exceeds platform cap" };
+    }
+    if (budget.maxTriangles > SANCTUARY_ASSET_BUDGET.maxTriangles) {
+        return { ok: false, error: "Manifest triangle budget exceeds platform cap" };
+    }
+    if (budget.maxDrawCalls > SANCTUARY_ASSET_BUDGET.maxDrawCalls) {
+        return { ok: false, error: "Manifest draw-call budget exceeds platform cap" };
+    }
+    return { ok: true };
+}
+
 export function validateSceneManifest(manifest: SceneManifest): { ok: true } | { ok: false; error: string } {
     if (!manifest.sceneId || !/^[a-z0-9_-]{3,50}$/.test(manifest.sceneId)) {
         return { ok: false, error: "Invalid sceneId" };
@@ -288,6 +512,9 @@ export function validateSceneManifest(manifest: SceneManifest): { ok: true } | {
     }
     if (!manifest.hasStaticFallback) {
         return { ok: false, error: "Every scene must provide a static reduced-motion fallback" };
+    }
+    if (!manifest.staticFallbackPoster) {
+        return { ok: false, error: "Every scene must declare a static fallback poster or 2D canvas" };
     }
     if (manifest.participantCapacity < 1 || manifest.participantCapacity > 4) {
         return { ok: false, error: "Unsupported participantCapacity" };
@@ -303,5 +530,58 @@ export function validateSceneManifest(manifest: SceneManifest): { ok: true } | {
             return { ok: false, error: `Hotspot ${spot.id} anchor out of normalized bounds` };
         }
     }
+
+    if (manifest.cameraRig) {
+        const rig = manifest.cameraRig;
+        if (!isFiniteVec3(rig.position)) {
+            return { ok: false, error: "cameraRig.position must be a finite [x, y, z] tuple" };
+        }
+        if (rig.quaternion && !isFiniteQuat(rig.quaternion)) {
+            return { ok: false, error: "cameraRig.quaternion must be a finite [x, y, z, w] tuple" };
+        }
+        if (!rig.quaternion && !rig.target && !rig.rotation) {
+            return { ok: false, error: "cameraRig needs a quaternion, rotation, or look-at target" };
+        }
+        if (!(rig.fov > 20 && rig.fov < 110)) {
+            return { ok: false, error: "cameraRig.fov is outside a safe vertical range" };
+        }
+        if (rig.swayDegreesMax < 0 || rig.swayDegreesMax > 2) {
+            return { ok: false, error: "cameraRig.swayDegreesMax must stay within 0..2 degrees" };
+        }
+    }
+
+    if (manifest.worldAnchors) {
+        if (!isFiniteVec3(manifest.worldAnchors.companion)) {
+            return { ok: false, error: "worldAnchors.companion must be a finite [x, y, z] tuple" };
+        }
+        for (const [id, position] of Object.entries(manifest.worldAnchors.boutiqueProps)) {
+            if (!isFiniteVec3(position)) {
+                return { ok: false, error: `Boutique anchor ${id} is invalid` };
+            }
+        }
+        for (const [id, position] of Object.entries(manifest.worldAnchors.ritualHotspots)) {
+            if (!isFiniteVec3(position)) {
+                return { ok: false, error: `Ritual hotspot ${id} is invalid` };
+            }
+        }
+    }
+
+    if (manifest.assetBudget) {
+        const budgetCheck = checkAssetBudget(
+            manifest.bundledAssetStats ?? { fileSizeMb: 0, triangles: 0, drawCalls: 0 },
+            manifest.assetBudget
+        );
+        if (!budgetCheck.ok) return budgetCheck;
+    }
+
+    if (manifest.rendererType === "spatial-3d") {
+        if (!manifest.cameraRig || !manifest.worldAnchors || !manifest.assetBudget) {
+            return { ok: false, error: "spatial-3d scenes require cameraRig, worldAnchors, and assetBudget" };
+        }
+        if (manifest.glbAssetRef && !manifest.glbAssetRef.endsWith(".glb")) {
+            return { ok: false, error: "glbAssetRef must point at a bundled .glb asset" };
+        }
+    }
+
     return { ok: true };
 }
