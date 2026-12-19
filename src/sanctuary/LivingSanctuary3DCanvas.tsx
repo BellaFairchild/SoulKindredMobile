@@ -185,7 +185,26 @@ function ManifestCamera({
     return null;
 }
 
-function CabinModel({
+function pulseFlameMaterial(root: THREE.Object3D, reducedMotion: boolean, elapsed: number) {
+    const flame =
+        root.getObjectByName("SK_flame") ??
+        root.getObjectByName("Fire") ??
+        root.getObjectByName("fire");
+    if (!flame) return;
+    const mesh = flame as THREE.Mesh;
+    const material = mesh.material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined;
+    if (!material) return;
+    const opacity = reducedMotion ? 0.92 : 0.78 + Math.sin(elapsed * 2.1) * 0.14;
+    if ("opacity" in material) {
+        material.transparent = true;
+        material.opacity = opacity;
+    }
+    if ("emissiveIntensity" in material && typeof material.emissiveIntensity === "number") {
+        material.emissiveIntensity = reducedMotion ? 1.1 : 0.95 + Math.sin(elapsed * 2.1) * 0.25;
+    }
+}
+
+function SanctuaryModel({
     moduleId,
     reducedMotion,
 }: {
@@ -202,13 +221,7 @@ function CabinModel({
     }, [runtimeScene]);
 
     useFrame(({ clock }) => {
-        const flame = runtimeScene.getObjectByName("SK_flame");
-        if (!flame) return;
-        const mesh = flame as THREE.Mesh;
-        const material = mesh.material as THREE.MeshBasicMaterial | undefined;
-        if (!material) return;
-        material.transparent = true;
-        material.opacity = reducedMotion ? 0.92 : 0.78 + Math.sin(clock.elapsedTime * 2.1) * 0.14;
+        pulseFlameMaterial(runtimeScene, reducedMotion, clock.elapsedTime);
     });
 
     return <primitive object={runtimeScene} />;
@@ -311,9 +324,9 @@ function SanctuaryScene({
         <>
             <FrameRateCap fps={fps} paused={paused} />
             <ContextLossGuard onLost={onLost} />
-            <ManifestCamera rig={rig} reducedMotion={reducedMotion} />
+            <ManifestCamera key={manifest.sceneId} rig={rig} reducedMotion={reducedMotion} />
             <SceneLights lighting={lighting} />
-            <CabinModel moduleId={moduleId} reducedMotion={reducedMotion} />
+            <SanctuaryModel key={moduleId} moduleId={moduleId} reducedMotion={reducedMotion} />
             <CompanionAnchor position={anchors.companion} />
             <BoutiquePropAnchors anchors={anchors.boutiqueProps} equippedPropIds={equippedPropIds} />
             <RitualHotspotAnchors anchors={anchors.ritualHotspots} />
@@ -395,10 +408,15 @@ export function LivingSanctuary3DCanvas({
 
     return (
         <View style={styles.shell}>
-            <Sanctuary3DErrorBoundary fallback={fallback} onError={triggerFallback}>
+            <Sanctuary3DErrorBoundary
+                key={manifest.sceneId}
+                fallback={fallback}
+                onError={triggerFallback}
+            >
                 <Suspense fallback={fallback}>
                     <View style={styles.stage}>
                         <Canvas
+                            key={manifest.sceneId}
                             style={styles.canvas}
                             frameloop={paused ? "never" : "always"}
                             gl={{ antialias: false, powerPreference: "low-power" }}
@@ -422,10 +440,17 @@ export function LivingSanctuary3DCanvas({
                                         manifest.cameraRig.quaternion[2],
                                         manifest.cameraRig.quaternion[3]
                                     );
+                                } else if (manifest.cameraRig?.target) {
+                                    camera.lookAt(
+                                        manifest.cameraRig.target[0],
+                                        manifest.cameraRig.target[1],
+                                        manifest.cameraRig.target[2]
+                                    );
                                 }
                             }}
                         >
                             <SanctuaryScene
+                                key={manifest.sceneId}
                                 manifest={manifest}
                                 moduleId={moduleId}
                                 lighting={lighting}
