@@ -1,47 +1,211 @@
 # Soul Kindred Android beta test checklist
 
-**Status: Not run.** This is the handoff for a future AI testing agent. Run it only when assigned. Use the latest approved main (or the explicitly assigned candidate branch) and record the exact commit you test. Do not treat a bundle export or mocked test as evidence that a flow works on a device.
+**Status: Not run.** This is the SK-003 handoff for a future tester. Run it only when assigned. Use the latest approved `main` (or the explicitly assigned candidate branch) and record the exact commit you test. A bundle export, emulator-only pass, or mocked unit test is not evidence that a flow works on a phone.
+
+Do not mark any case **Pass** until you have real evidence from that run. Every device or manual check below starts as **Not run**. Leave the evidence fields blank until you have a screenshot, sanitized log, date, and tester name.
+
+## Record these fields before you start
+
+Fill the blank fields only after a real phone or approved emulator session. Do not invent values.
+
+| Field | Value |
+| --- | --- |
+| Checklist baseline `main` SHA (this handoff was written against) | `d07090a127c9579d6b81277f261bc2280cd36e22` |
+| Tested commit SHA | ______________________________ |
+| Build ID | ______________________________ |
+| Device model | ______________________________ |
+| Android version | ______________________________ |
+| Physical phone or emulator | ______________________________ |
+| Test date | ______________________________ |
+| Tester | ______________________________ |
+| Development Clerk instance confirmed (yes / no) | ______________________________ |
+| Development Convex deployment confirmed (yes / no) | ______________________________ |
+| Updated `convex/progress.ts` with `expectedAccount` deployed (yes / no / unknown) | ______________________________ |
+
+If any required field is still blank after a claimed run, treat that run as **Not run**.
 
 ## Set up a safe test session
 
 - Use a **development-only** Clerk instance and Convex deployment, with the matching development issuer and JWT configuration. Use approved test mailboxes and two disposable adult accounts: **A** (to delete at the end) and **B** (the control account). Use synthetic journal, mood, and chat content. Do not use anyone's real account or wellness records.
 - Follow [Services and keys](SERVICES_AND_KEYS.md). For deletion, confirm that the **server-only** Clerk secret belongs to the same development instance. Never print or commit secrets, session tokens, or verification codes. If you cannot confirm these safeguards, mark the affected cases **Blocked**.
-- Start with a clean install on an Android emulator or approved test phone. Record the commit, Android version, device model, build type, and whether it was an emulator. Where possible, repeat the core flow on a real smaller Android phone; keep emulator-only results labeled as such.
-- In a clean checkout run `npm ci --legacy-peer-deps`, `npm run test:safety`, `npm run test:beta`, and `npx tsc --noEmit`. For a local bundle check, run `npx expo export --platform android`. For a device test, use an approved development/internal Android build, not a production build or Play submission. Ask before starting a paid cloud build, altering a shared device, or changing a deployment outside the assigned test environment.
+- Start with a clean install on an approved test phone. Record the commit, Android version, device model, build ID, and whether it was an emulator. Where possible, use a real smaller Android phone. Keep emulator-only results labeled as such.
+- Voice and billing must stay off for this beta (`VOICE_ENABLED = false`, `BETA_PAYMENTS_ENABLED = false`). If a voice session, microphone prompt for live voice, paywall, or purchase sheet appears, record **Fail**.
+- Ask the owner before starting a paid cloud build, altering a shared device, deploying Convex, or changing a deployment outside the assigned test environment.
+
+### Local checks on Windows
+
+Open PowerShell or Command Prompt in the repo folder. Run each command on its own line. Wait for one command to finish before starting the next.
+
+```bat
+npm ci --legacy-peer-deps
+npm run test:safety
+npm run test:beta
+npx tsc --noEmit
+npx expo export --platform android
+```
+
+These local checks only show that the code installs, tests, type-checks, and bundles. They do not replace the phone cases below.
+
+For a device test, use an approved development or internal Android build, not a production build or Play submission.
+
+### Convex prerequisite for live offline sync (SK-002)
+
+Live Days Together offline sync calls `syncOfflineCheckins` in `convex/progress.ts`. That mutation now requires `expectedAccount` and rejects the call unless it matches the signed-in Clerk account.
+
+Before testing live offline sync on a phone:
+
+1. Confirm the assigned **development** Convex deployment includes this updated `convex/progress.ts`.
+2. If it does not, ask the owner to deploy that development backend. Do not deploy production. Do not deploy anything yourself unless the owner assigned that step.
+3. If the updated backend is not deployed, mark live A12 sync cases **Blocked**. Local queue checks that never reach the server can still be recorded separately, and must stay labeled as local-only.
+
+## Suggested order
+
+Run cases in this order so account A stays available until the end:
+
+1. Local checks (optional for a phone-only tester, required if you were asked to verify the build).
+2. A01 age, A02 real email sign-up, A03 recovery, A15 Kindred Creator.
+3. A14 Companion Cabin, A04 first reply, A06 crisis and Get Help.
+4. A11 Home and Wellness account data, A16 B.C. time zone, A12 offline queue if the fixture and deployed backend are available.
+5. Remaining UI cases A05, A07, A08, A09, A13 voice and billing off.
+6. **A10 account deletion last**, after you have saved the evidence you need.
+
+A11, A12, A14, A15, and A16 must be exercised before A10 deletion, or with a separate disposable account.
 
 ## Device cases
 
-Leave each box unchecked until its expected result is observed. If a prerequisite is missing, record **Blocked** instead of passing or skipping silently.
+Leave each box unchecked until its expected result is observed. Status must stay **Not run** until then. If a prerequisite is missing, record **Blocked** instead of passing or skipping silently.
 
-| Done | ID | Do this | Expected result |
-| --- | --- | --- | --- |
-| [ ] | A01 · Age | Choose Sign Up. Try a malformed date, a date that puts the tester under 18, then the 18th-birthday boundary with synthetic dates. | Malformed and under-18 dates cannot reach the email form. An eligible date can. Inspect permitted dev records or request metadata without capturing secrets: the raw birth date is neither sent nor saved, only eligibility. |
-| [ ] | A02 · Sign-up | Create A with test email/password. Try a wrong or expired code, resend, verify the current code, and choose a companion. Kill and reopen the app. | Bad code is rejected, resend works, and the verified account opens Home with the same companion after relaunch. |
-| [ ] | A03 · Recovery | Sign out and back in. Use Forgot Password and the test mailbox to reset a disposable password. | The old password fails; the new one signs in. No surprise social sign-in or payment prompts. |
-| [ ] | A04 · First reply | On Home, tap **Talk to**. Send a harmless synthetic message. Close the app fully, then reopen Chat. | A reply arrives, both turns appear once and remain on relaunch, and the companion is identified as AI. |
-| [ ] | A05 · Retry | On the test device, interrupt a normal send or use an approved dev failure fixture. Restore the connection and retry. Check the view again after relaunch. | The app keeps unsent text and offers Retry. A retry after a committed response never shows two saved copies of the same exchange. |
-| [ ] | A06 · Help | Open **Get Help** from the signed-out screen and from Chat, including while offline. Use approved crisis-card test fixtures only. Do not place actual calls or send crisis texts. | Help information is readable offline; the expected card provides a Get Help entry without sending the tester's raw crisis fixture to the normal model path. |
-| [ ] | A07 · Journal and moods | In A, create, edit, reopen and delete a synthetic journal entry. Log a mood. Open Insights from Mood Check-In and Settings. Sign into fresh account B. | Edits and logged moods survive relaunch. B never sees A's content, and fresh Insights shows an empty state, not invented readings. |
-| [ ] | A08 · Wellness | Check tab labels and open all five Wellness tools. Try ending a session and toggle Android reduced motion on the test device. | Bottom tabs read Home, Journal, Chat, Wellness. Tools start and end without a paywall or microphone prompt. Reduced motion has a usable text alternative. |
-| [ ] | A09 · Android UI | Try System, Dark and Light; relaunch between checks. On a small screen and larger text setting, check the sign-in form, Chat keyboard, tab labels and the painted cabin. Check key controls with TalkBack where available. | Theme selection persists and System follows Android. The cabin has a visible fallback, labels are understandable, focus is usable, and the keyboard does not cover the Send button. |
-| [ ] | A10 · Delete last | Confirm the device is signed into A and both dashboards are development-only. Delete **disposable A** in Settings after saving the needed test evidence. Leave B intact. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk; A's app-owned records disappear from development Convex. B can still sign in and retain its own data. If pending stays unresolved, note the job status in development Convex; never retry against production. |
-| [ ] | A11 · Aurora data | In A, open Home/Wellness from a fresh account, save a synthetic mood from Home, relaunch, and compare account-backed mood, Days Together and Sparks across Home, Wellness and Journeys. Save a second mood the same day and retry a dev request with the same event ID. Disconnect before saving and reconnect; switch to B. Disable gamification and log another mood. | No seeded 7 days/120 Sparks or invented graph; loading is distinct from zero. The mood is durable, the day counts once, and the quick check-in itself does not grant Sparks. Offline is explicitly unsaved until server confirmation. A retry after committed response is idempotent; B never sees A’s data. A mood still saves when gamification is off. |
-| [ ] | A12 · Offline Days Together queue (dev fixture) | The older DaysTogetherCard is not mounted in Aurora; use an approved development-only fixture exposing that card, not a new production route. In A, disconnect, tap Say Hello, inject a rejected local read/write, retry, relaunch, then reconnect. Inject a local cleanup failure after a successful sync and retry. Switch to B. | Failure never claims a save; a successful local write survives relaunch. Existing pending events are preserved and retried with the same IDs; no double count or cross-account queue. Full or corrupt storage does not silently drop records. Check-ins older than the server limit (48h) are explicitly not counted. Aurora quick moods remain online-only (A11). |
+For every case, fill evidence only after the run: screenshot or sanitized log path, date, and tester.
 
-A12 is a separate fixture check, not evidence of an active Aurora offline mood flow. If the fixture is unavailable, record **Blocked**; do not add a production route to make the test pass.
+| Done | ID | Status | Do this | Expected result | Evidence (screenshot, log, date, tester) |
+| --- | --- | --- | --- | --- | --- |
+| [ ] | A01 · Age | Not run | Choose Sign Up. Try a malformed date, a date that puts the tester under 18, then the 18th-birthday boundary with synthetic dates. | Malformed and under-18 dates cannot reach the email form. An eligible date can. The raw birth date is neither sent nor saved, only the adult eligibility flag. | |
+| [ ] | A02 · Real email sign-up | Not run | Create A with a real approved disposable inbox and password. Try a wrong or expired code, resend, then verify the current Clerk email code. Do not print the code. | A simulated Clerk test code is not enough. The real inbox receives the code, a bad code is rejected, resend works, and the verified account continues. No surprise social sign-in or payment prompts. | |
+| [ ] | A03 · Recovery | Not run | Sign out and back in with the real email account. Use Forgot Password and the test mailbox to reset a disposable password. | The old password fails. The new one signs in. Recovery mail arrives in the real inbox. | |
+| [ ] | A15 · Kindred Creator | Not run | After A is verified, complete the four Kindred Creator steps: look, voice preview, personality, and name. Choose Yes or Skip for memory. Kill and reopen the app. | Creator finishes with defaults if needed. Home opens with the same companion after relaunch. Voice preview does not start a live voice session while voice is off. | |
+| [ ] | A14 · Companion Cabin | Not run | On Home, confirm the cabin card loads. Open Calm Journeys and select Companion Cabin. Toggle Android reduced motion if available. | The cabin appears without a crash or blank screen. If 3D cannot run, a static fallback is visible. Chat and Get Help still open. | |
+| [ ] | A04 · First reply | Not run | From Home, open Chat (the cabin caption opens chat). Send a harmless synthetic message. Close the app fully, then reopen Chat. | A reply arrives from the server, both turns appear once and remain on relaunch, and the companion is identified as AI. | |
+| [ ] | A05 · Retry | Not run | On the test device, interrupt a normal send or use an approved dev failure fixture. Restore the connection and retry. Check the view again after relaunch. | The app keeps unsent text and offers Retry. A retry after a committed response never shows two saved copies of the same exchange. | |
+| [ ] | A06 · Help and crisis | Not run | Open **Get Help** from the signed-out screen and from Chat, including while offline. Use approved crisis-card test fixtures only. Do not place actual calls or send crisis texts. | Help information is readable offline. The expected card provides a Get Help entry. The raw crisis fixture is not sent to the normal model path and is not stored as ordinary chat text. | |
+| [ ] | A07 · Journal and moods | Not run | In A, create, edit, reopen and delete a synthetic journal entry. Log a mood. Open Insights from Mood Check-In and Settings. Sign into fresh account B. | Edits and logged moods survive relaunch. B never sees A's content. Fresh Insights shows an empty state, not invented readings. | |
+| [ ] | A08 · Wellness tools | Not run | Check tab labels and open the Wellness tools. Try ending a session and toggle Android reduced motion on the test device. | Bottom tabs read Home, Journal, Chat, Wellness. Tools start and end without a paywall or live-voice microphone prompt. Reduced motion has a usable text alternative. | |
+| [ ] | A09 · Android UI | Not run | Try System, Dark and Light; relaunch between checks. On a small screen and larger text setting, check the sign-in form, Chat keyboard, tab labels and the cabin. Check key controls with TalkBack where available. | Theme selection persists and System follows Android. The cabin has a visible fallback, labels are understandable, focus is usable, and the keyboard does not cover the Send button. | |
+| [ ] | A11 · Home and Wellness account data | Not run | See the A11 steps below. Use a fresh account A, then switch to B. | See the A11 expected results below. A new account must not show demo 7 Days or 120 Sparks. | |
+| [ ] | A12 · Offline Days Together queue | Not run | See the A12 steps below. This is a development fixture check. | See the A12 expected results below. If the fixture or updated Convex deploy is missing, mark **Blocked**. | |
+| [ ] | A16 · B.C. time zone | Not run | See the A16 steps below. Use `America/Vancouver` (UTC-8 in winter, UTC-7 in summer). | Daily check-ins, local date rollover, and the 48-hour offline window follow B.C. local time. | |
+| [ ] | A13 · Voice and billing off | Not run | Open Voice Studio, the Home voice control, Plan, and any purchase entry you can find. | Voice stays "coming soon" or equivalent. Billing stays off. No live voice room, no paywall, and no purchase sheet. | |
+| [ ] | A10 · Delete last | Not run | After earlier cases and after saving evidence, confirm the device is signed into disposable A and both dashboards are development-only. Delete A in Settings. Leave B intact. Relaunch and try to open A's old data. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk. A's app-owned records disappear from development Convex and do not return. B can still sign in and keep its own data. If pending stays unresolved, note the job status in development Convex. Never retry against production. | |
 
-A11 and A12 must be exercised before A10 deletion, or with a separate disposable account. In A02/A03, a simulated Clerk test code is not real delivery evidence: use an approved ordinary disposable inbox for signup/resend/recovery. Do not print codes. For development progress testing, verify the runtime maps 2026-12-15T07:01:00Z to December 15 in America/Vancouver (B.C. UTC−07 year-round) and December 14 in America/Los_Angeles. Use controlled test fixtures; never change a production clock or deployment.
+### A11 · Honest Home and Wellness account data (SK-001)
+
+Status: **Not run**
+
+Do this on account A, then B:
+
+1. Sign in to a **new** account A that has never checked in. Open Home and Wellness. Wait until loading finishes.
+2. Confirm Days Together and Sparks. Loading may show a dash. After load, a new account must show real zeros, not demo values.
+3. On Home, save a synthetic quick mood. Watch for **Check-in saved**.
+4. If the save fails or the phone is offline, confirm the calm retry copy and that the mood is still selected.
+5. After a confirmed save, fully close and reopen the app. Check Home and Wellness again.
+6. Save a second mood the same local day, and retry a development request with the same event ID if you have an approved fixture.
+7. Sign out of A, sign in to B, and open Home and Wellness.
+
+Expected result:
+
+- No seeded **7 Days** or **120 Sparks**, and no invented mood graph.
+- Loading is distinct from zero.
+- **Check-in saved** appears only after the server acknowledges the save.
+- A failed save keeps the selection and shows calm retry copy. Offline Aurora check-in says it is not saved offline.
+- After restart, A's saved mood and Days Together are still there.
+- A repeated same-day check-in or same event ID credits Days Together once. The quick check-in itself does not grant Sparks.
+- Account B never sees A's moods, Days Together, or Sparks.
+
+Evidence: ______________________________
+
+### A12 · Offline check-in truthfulness (SK-002)
+
+Status: **Not run**
+
+Important facts for this case:
+
+- The older `DaysTogetherCard` stays **unmounted** in Aurora. Do not look for it on the current Home or Wellness screens.
+- Test that card only with the separate **A12 development fixture**, when that fixture is available.
+- Aurora quick moods stay online-only. No private mood text is queued on the phone.
+- Live sync needs the updated `convex/progress.ts` (`syncOfflineCheckins` requiring `expectedAccount`) deployed to the **development** Convex backend first.
+
+If the A12 fixture is unavailable, record **Blocked**. Do not add a production route to make the test pass.
+
+If the fixture is available, in account A:
+
+1. Disconnect, tap Say Hello on the fixture card, inject a rejected local read or write, retry, relaunch, then reconnect.
+2. Inject a local cleanup failure after a successful sync and retry.
+3. Confirm a queued event older than 48 hours is not counted.
+4. Switch to account B and confirm B cannot sync or see A's queue.
+
+Expected result:
+
+- Failure never claims a save.
+- A successful local write survives relaunch only after the phone storage read-back confirms it.
+- Existing pending events are preserved and retried with the same IDs.
+- Incomplete server acknowledgements stay queued.
+- Sync fails closed if the signed-in account does not match the queue owner (`expectedAccount`).
+- No double day count and no cross-account queue.
+- Full or corrupt storage does not silently drop records.
+- Check-ins older than 48 hours are explicitly not counted.
+
+Evidence: ______________________________
+
+### A16 · B.C. time zone (`America/Vancouver`)
+
+Status: **Not run**
+
+British Columbia uses `America/Vancouver`. That zone is **UTC-8** in winter (Pacific Standard Time) and **UTC-7** in summer (Pacific Daylight Time). It is not UTC-7 all year.
+
+Use controlled development fixtures or the phone's real local clock. Never change a production clock or deployment.
+
+Do this:
+
+1. Set the test phone time zone to Pacific Time / Vancouver if the device allows it. Record the zone and whether daylight saving is in effect on the test date.
+2. Save a Home check-in and note the local date shown for Days Together.
+3. Local date rollover, winter example: `2026-12-15T07:01:00Z` is still **December 14** in Vancouver (UTC-8). `2026-12-15T08:01:00Z` is **December 15** in Vancouver.
+4. Local date rollover, summer example: `2026-07-15T06:01:00Z` is still **July 14** in Vancouver (UTC-7). `2026-07-15T07:01:00Z` is **July 15** in Vancouver.
+5. For comparison, `2026-12-15T07:01:00Z` is already December 15 in a UTC-7 winter zone such as a mistaken "Vancouver is always UTC-7" reading. The app must follow real Vancouver rules, not that shortcut.
+6. 48-hour offline window: using the A12 fixture only when available, queue one event just inside 48 hours and one event older than 48 hours, then sync after the development backend with `expectedAccount` is deployed.
+
+Expected result:
+
+- A check-in counts on the Vancouver local date, not the UTC date, when those dates differ.
+- After local midnight in Vancouver, a new eligible check-in can count as a new Days Together day.
+- An offline event inside the 48-hour window can sync. An event older than 48 hours is rejected and is not counted.
+- These checks stay **Not run** until observed. Automated tests alone do not pass this phone case.
+
+Evidence: ______________________________
+
+## Notes that still apply
+
+- A12 is a separate fixture check, not evidence of an active Aurora offline mood flow.
+- In A02 and A03, a simulated Clerk test code is not real delivery evidence. Use an approved ordinary disposable inbox for signup, resend, and recovery. Do not print codes.
+- Private data isolation means account B never sees account A's journal, moods, chat, memories, Days Together, Sparks, or offline queue.
+- Account deletion is last so earlier tests can use the same disposable account A.
 
 ## Report back
 
-Use **Pass / Fail / Blocked / Not run** per case. A01–A07, A10 and A11 are release gates; do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08/A09 separately.
+Use **Pass / Fail / Blocked / Not run** per case. A01-A07, A10, A11, A14, and A15 are release gates. Do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08 or A09 separately. A12 may be **Blocked** if the development fixture or updated Convex deploy is missing; that is not a silent pass.
 
 ```text
-Branch / tested commit:
-Android device and OS (physical or emulator):
-Build type / environment (no secrets):
+Checklist baseline main SHA: d07090a127c9579d6b81277f261bc2280cd36e22
+Tested commit SHA:
+Build ID:
+Android device model:
+Android version:
+Physical phone or emulator:
+Test date:
+Tester:
+Development Clerk confirmed:
+Development Convex confirmed:
+Updated convex/progress.ts with expectedAccount deployed:
 Local checks and results:
-A01–A12: status + one-line evidence for each
+A01-A16: status + one-line evidence for each
 What failed: steps, expected result, observed result, and sanitized evidence
 Unverified work and recommendation:
 ```
