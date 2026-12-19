@@ -470,6 +470,7 @@ export function LivingSanctuary3DCanvas({
                         </Canvas>
                         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
                             <LivingSanctuaryCanvas
+                                key={manifest.sceneId}
                                 companionName={companionName}
                                 appearancePresetId={appearancePresetId}
                                 personaPreset={personaPreset}

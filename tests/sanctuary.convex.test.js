@@ -286,10 +286,28 @@ test("baked Journey materials convert to unlit maps so lake water and emissive b
         emissive: new THREE.Color(1, 1, 1),
         metalness: 1,
     });
+    const dimRoofMap = new THREE.Texture();
+    const dimRoof = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0, 0, 0),
+        emissiveMap: dimRoofMap,
+        emissive: new THREE.Color(0.35, 0.35, 0.35),
+        metalness: 1,
+    });
+    const fireAlpha = new THREE.Texture();
+    const fireBake = new THREE.Texture();
+    const fireCard = new THREE.MeshStandardMaterial({
+        map: fireAlpha,
+        emissiveMap: fireBake,
+        emissive: new THREE.Color(1, 1, 1),
+        emissiveIntensity: 2.5,
+        transparent: true,
+    });
     const cabinUnlit = new THREE.MeshBasicMaterial({ map: new THREE.Texture() });
     const root = new THREE.Group();
     root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), lakeWater));
     root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bakedPorch));
+    root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), dimRoof));
+    root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fireCard));
     root.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cabinUnlit));
 
     convertSanctuaryMaterialsToUnlit(root);
@@ -298,12 +316,16 @@ test("baked Journey materials convert to unlit maps so lake water and emissive b
     root.traverse((obj) => {
         if (obj.isMesh) converted.push(obj.material);
     });
-    expect(converted).toHaveLength(3);
+    expect(converted).toHaveLength(5);
     for (const material of converted) {
         expect(material.isMeshBasicMaterial).toBe(true);
         expect(material.toneMapped).toBe(false);
         expect(material.map).toBeTruthy();
     }
+    expect(converted[2].map).toBe(dimRoofMap);
+    expect(converted[2].color.r).toBeCloseTo(0.35);
+    expect(converted[3].map).toBe(fireAlpha);
+    expect(converted[3].color.r).toBeCloseTo(2.5);
 });
 
 test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside mobile limits", () => {
