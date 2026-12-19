@@ -24,6 +24,7 @@ import {
     type TimeOfDayLighting,
     type Vec3,
 } from "./sceneManifest";
+import { resolveSanctuaryCameraRig } from "./focusHearthAssets";
 import {
     clampCameraSwayDegrees,
     clampSanctuaryDpr,
@@ -287,6 +288,7 @@ function ContextLossGuard({ onLost }: { onLost: () => void }) {
 
 function SanctuaryScene({
     manifest,
+    cameraRig,
     moduleId,
     lighting,
     reducedMotion,
@@ -296,6 +298,7 @@ function SanctuaryScene({
     onLost,
 }: {
     manifest: SceneManifest;
+    cameraRig: CameraRig;
     moduleId: number;
     lighting: TimeOfDayLighting;
     reducedMotion: boolean;
@@ -304,7 +307,7 @@ function SanctuaryScene({
     fps: number;
     onLost: () => void;
 }) {
-    const rig = manifest.cameraRig!;
+    const rig = cameraRig;
     const anchors = manifest.worldAnchors!;
 
     return (
@@ -339,11 +342,13 @@ export function LivingSanctuary3DCanvas({
     const [webglFailed, setWebglFailed] = useState(false);
     const fallbackOnce = useRef(false);
 
-    const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
+    const reducedMotion = forceReducedMotion || systemReducedMotion;
+    const calmMotion = reducedMotion || lowPowerMode;
     const moduleId = resolveSanctuaryGlbModule(manifest.glbAssetRef);
     const lighting = resolveTimeOfDay(new Date().getHours());
     const paused = !isFocused || appState !== "active";
     const fps = resolveSanctuaryFrameRate({ quietTogether, batterySaver: lowPowerMode });
+    const cameraRig = resolveSanctuaryCameraRig(manifest, quietTogether);
 
     const fallback = (
         <LivingSanctuaryCanvas
@@ -386,7 +391,7 @@ export function LivingSanctuary3DCanvas({
         reducedMotion ||
         webglFailed ||
         !moduleId ||
-        !manifest.cameraRig ||
+        !cameraRig ||
         !manifest.worldAnchors ||
         manifest.rendererType !== "spatial-3d"
     ) {
@@ -404,32 +409,33 @@ export function LivingSanctuary3DCanvas({
                             gl={{ antialias: false, powerPreference: "low-power" }}
                             camera={{
                                 position: [
-                                    manifest.cameraRig.position[0],
-                                    manifest.cameraRig.position[1],
-                                    manifest.cameraRig.position[2],
+                                    cameraRig.position[0],
+                                    cameraRig.position[1],
+                                    cameraRig.position[2],
                                 ],
-                                fov: manifest.cameraRig.fov,
-                                near: manifest.cameraRig.near ?? 0.05,
-                                far: manifest.cameraRig.far ?? 60,
+                                fov: cameraRig.fov,
+                                near: cameraRig.near ?? 0.05,
+                                far: cameraRig.far ?? 60,
                             }}
                             onCreated={({ gl, camera }) => {
                                 gl.setPixelRatio(clampSanctuaryDpr(PixelRatio.get()));
                                 gl.shadowMap.enabled = false;
-                                if (manifest.cameraRig?.quaternion) {
+                                if (cameraRig.quaternion) {
                                     camera.quaternion.set(
-                                        manifest.cameraRig.quaternion[0],
-                                        manifest.cameraRig.quaternion[1],
-                                        manifest.cameraRig.quaternion[2],
-                                        manifest.cameraRig.quaternion[3]
+                                        cameraRig.quaternion[0],
+                                        cameraRig.quaternion[1],
+                                        cameraRig.quaternion[2],
+                                        cameraRig.quaternion[3]
                                     );
                                 }
                             }}
                         >
                             <SanctuaryScene
                                 manifest={manifest}
+                                cameraRig={cameraRig}
                                 moduleId={moduleId}
                                 lighting={lighting}
-                                reducedMotion={reducedMotion}
+                                reducedMotion={calmMotion}
                                 equippedPropIds={equippedPropIds}
                                 paused={paused}
                                 fps={fps}
