@@ -28,7 +28,7 @@ If any required field is still blank after a claimed run, treat that run as **No
 
 - Use a **development-only** Clerk instance and Convex deployment, with the matching development issuer and JWT configuration. Use approved test mailboxes and two disposable adult accounts: **A** (to delete at the end) and **B** (the control account). Use synthetic journal, mood, and chat content. Do not use anyone's real account or wellness records.
 - Follow [Services and keys](SERVICES_AND_KEYS.md). For deletion, confirm that the **server-only** Clerk secret belongs to the same development instance. Never print or commit secrets, session tokens, or verification codes. If you cannot confirm these safeguards, mark the affected cases **Blocked**.
-- Start with a clean install on an approved test phone. Record the commit, Android version, device model, build ID, and whether it was an emulator. Where possible, use a real smaller Android phone. Keep emulator-only results labeled as such.
+- Start with a clean install on an approved test phone. Record the commit, Android version, device model, build ID, and whether it was an emulator. Release-gate cases need evidence from a real Android phone. Emulator-only results stay labeled as such and cannot mark a release gate **Pass**.
 - Voice and billing must stay off for this beta (`VOICE_ENABLED = false`, `BETA_PAYMENTS_ENABLED = false`). If a voice session, microphone prompt for live voice, paywall, or purchase sheet appears, record **Fail**.
 - Ask the owner before starting a paid cloud build, altering a shared device, deploying Convex, or changing a deployment outside the assigned test environment.
 
@@ -88,7 +88,7 @@ For every case, fill evidence only after the run: screenshot or sanitized log pa
 | [ ] | A05 · Retry | Not run | On the test device, interrupt a normal send or use an approved dev failure fixture. Restore the connection and retry. Check the view again after relaunch. | The app keeps unsent text and offers Retry. A retry after a committed response never shows two saved copies of the same exchange. | |
 | [ ] | A06 · Help and crisis | Not run | Open **Get Help** from the signed-out screen and from Chat, including while offline. Use approved crisis-card test fixtures only. Do not place actual calls or send crisis texts. | Help information is readable offline. The expected card provides a Get Help entry. The raw crisis fixture is not sent to the normal model path and is not stored as ordinary chat text. | |
 | [ ] | A07 · Journal and moods | Not run | In A, create, edit, reopen and delete a synthetic journal entry. Log a mood. Open Insights from Mood Check-In and Settings. Sign into fresh account B. | Edits and logged moods survive relaunch. B never sees A's content. Fresh Insights shows an empty state, not invented readings. | |
-| [ ] | A08 · Wellness tools | Not run | Check tab labels and open the Wellness tools. Try ending a session and toggle Android reduced motion on the test device. | Bottom tabs read Home, Journal, Chat, Wellness. Tools start and end without a paywall or live-voice microphone prompt. Reduced motion has a usable text alternative. | |
+| [ ] | A08 · Wellness tools | Not run | Check tab labels. Open Log Mood and each current Wellness toolbox tool: Internal Peace, Worry Fire, Anchor Point, and Body Connection. Try ending a session and toggle Android reduced motion on the test device. | Bottom tabs read Home, Journal, Chat, Wellness. Each listed tool starts and ends without a paywall or live-voice microphone prompt. Reduced motion has a usable text alternative. | |
 | [ ] | A09 · Android UI | Not run | Try System, Dark and Light; relaunch between checks. On a small screen and larger text setting, check the sign-in form, Chat keyboard, tab labels and the cabin. Check key controls with TalkBack where available. | Theme selection persists and System follows Android. The cabin has a visible fallback, labels are understandable, focus is usable, and the keyboard does not cover the Send button. | |
 | [ ] | A11 · Home and Wellness account data | Not run | See the A11 steps below. Use a fresh account A, then switch to B. | See the A11 expected results below. A new account must not show demo 7 Days or 120 Sparks. | |
 | [ ] | A12 · Offline Days Together queue | Not run | See the A12 steps below. This is a development fixture check. | See the A12 expected results below. If the fixture or updated Convex deploy is missing, mark **Blocked**. | |
@@ -161,16 +161,16 @@ Status: **Not run**
 
 British Columbia uses `America/Vancouver`. In 2026 that zone is **UTC-7 year-round**. It no longer falls back to UTC-8 in winter. `America/Los_Angeles` still uses UTC-8 in winter, so the same UTC instant can land on different local dates.
 
-Use controlled development fixtures or the phone's real local clock. Never change a production clock or deployment.
+Use controlled development fixtures for the December 15 mapping checks. Use the phone's real local clock for a live Home check-in. Never change a production clock or deployment. Do not submit the December 15 timestamps as live offline events on a later test date: the server records its own clock, and those instants will fail the 48-hour offline window.
 
 Do this:
 
 1. Set the test phone time zone to Pacific Time / Vancouver if the device allows it. Record the zone on the test date.
-2. Save a Home check-in and note the local date shown for Days Together.
-3. Local date rollover: `2026-12-15T06:59:00Z` is **December 14** in `America/Vancouver`. `2026-12-15T07:01:00Z` is **December 15** (`00:01:00`) in `America/Vancouver` (UTC-7).
-4. Comparison with Los Angeles: the same instant `2026-12-15T07:01:00Z` is **December 14** (`23:01:00`) in `America/Los_Angeles` (UTC-8 in winter).
+2. Save a Home check-in on the real phone clock and note the local date shown for Days Together.
+3. Development fixture mapping only: `2026-12-15T06:59:00Z` is **December 14** in `America/Vancouver`. `2026-12-15T07:01:00Z` is **December 15** (`00:01:00`) in `America/Vancouver` (UTC-7).
+4. Comparison with Los Angeles, same fixture mapping: `2026-12-15T07:01:00Z` is **December 14** (`23:01:00`) in `America/Los_Angeles` (UTC-8 in winter).
 5. After local midnight in Vancouver, a new eligible check-in can count as a new Days Together day.
-6. 48-hour offline window: using the A12 fixture only when available, queue one event just inside 48 hours and one event older than 48 hours, then sync after the development backend with `expectedAccount` is deployed.
+6. 48-hour offline window: using the A12 fixture only when available, queue one event just inside 48 hours of the current server time and one event older than 48 hours, then sync after the development backend with `expectedAccount` is deployed.
 
 Expected result:
 
@@ -192,7 +192,7 @@ Evidence: ______________________________
 
 ## Report back
 
-Use **Pass / Fail / Blocked / Not run** per case. A01-A07, A10, A11, A14, and A15 are release gates. Do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08 or A09 separately. A12 may be **Blocked** if the development fixture or updated Convex deploy is missing; that is not a silent pass.
+Use **Pass / Fail / Blocked / Not run** per case. A01-A07, A10, A11, A13, A14, A15, and A16 are release gates. A release-gate **Pass** needs real-phone evidence. Do not recommend merging for beta while one is failing, blocked, or unverified. Flag any practical accessibility issue from A08 or A09 separately. A12 may be **Blocked** if the development fixture or updated Convex deploy is missing; that is not a silent pass.
 
 ```text
 Checklist baseline main SHA: d07090a127c9579d6b81277f261bc2280cd36e22
