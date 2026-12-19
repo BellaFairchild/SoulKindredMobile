@@ -234,7 +234,7 @@ test("offline sync accepts bounded 48h history, rejects future/stale events, and
         { eventId: "evt_off_future1", clientTimestamp: now + 15 * 60 * 1000, timeZone: tz },      // future
     ];
 
-    const synced = await user.mutation(api.progress.syncOfflineCheckins, { events });
+    const synced = await user.mutation(api.progress.syncOfflineCheckins, { events, expectedAccount: "user_offline" });
     expect(synced.results).toEqual([
         { eventId: "evt_off_stale_1", status: "rejected_stale" },
         { eventId: "evt_off_valid_1", status: "recorded", localDate: "2026-03-14" },
@@ -246,7 +246,7 @@ test("offline sync accepts bounded 48h history, rejects future/stale events, and
     expect(synced.newlyUnlocked.map((m) => m.milestoneId)).toEqual(["days_1"]);
 
     // Replay same offline batch: no double counts
-    const replay = await user.mutation(api.progress.syncOfflineCheckins, { events });
+    const replay = await user.mutation(api.progress.syncOfflineCheckins, { events, expectedAccount: "user_offline" });
     expect(replay.results.find((r) => r.eventId === "evt_off_valid_1")?.status).toBe("duplicate_event");
     expect(replay.summary.lifetimeDays).toBe(2);
 });
@@ -300,7 +300,7 @@ test("offline sync and new direct check-ins respect a server-side gamification o
     await user.mutation(api.progress.updatePreferences, { gamificationEnabled: false });
     await expect(user.mutation(api.progress.syncOfflineCheckins, { events: [
         { eventId: "evt_disabled_offline", clientTimestamp: Date.now(), timeZone: "UTC" }
-    ] })).rejects.toThrow();
+    ], expectedAccount: "user_offline_disabled" })).rejects.toThrow();
     await expect(user.mutation(api.progress.recordCheckin, {
         eventId: "evt_disabled_online", timeZone: "UTC"
     })).rejects.toThrow();

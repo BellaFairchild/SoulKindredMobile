@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import { useTheme } from "@/context/AppTheme";
 import { Action } from "@/components/beta/Parts";
 import {
+    CheckinQueueError,
     enqueueOfflineCheckin,
     getDeviceTimeZone,
     loadQueuedCheckins,
@@ -66,7 +67,10 @@ function AccountDaysTogetherCard({ userId }: { userId: string }) {
             });
             if (!mounted.current) return;
             setPendingOfflineCount(result.remaining.length);
-            if (result.rejectedCount) {
+            if (result.unacknowledgedCount) {
+                setNotice("Some saved check-ins are still waiting to sync.");
+                setSyncFailed(true);
+            } else if (result.rejectedCount) {
                 setNotice("Some offline check-ins could not be counted (for example, after 48 hours).");
             } else if (result.response?.newlyUnlocked.length) {
                 const latest = result.response.newlyUnlocked[result.response.newlyUnlocked.length - 1];
@@ -128,9 +132,14 @@ function AccountDaysTogetherCard({ userId }: { userId: string }) {
             setPendingOfflineCount(queued.length);
             setNotice("Saved on this device. Your check-in will sync when connected.");
             if (canSync.current) await flushQueue();
-        } catch {
+        } catch (error) {
             if (mounted.current) {
-                setNotice("Couldn’t save this check-in on your device. Reconnect or free storage, then retry.");
+                const queueFull = error instanceof CheckinQueueError && error.code === "full";
+                setNotice(
+                    queueFull
+                        ? "This device already has the maximum saved check-ins. Reconnect to sync, then retry. Existing saved check-ins were kept."
+                        : "Couldn’t save this check-in on your device. Reconnect or free storage, then retry."
+                );
                 // If a full queue caused the failure, offer a sync independently
                 // of the unsaved attempt. The attempted ID stays stable.
                 setSyncFailed(true);
@@ -266,7 +275,7 @@ function AccountDaysTogetherCard({ userId }: { userId: string }) {
 
             {summary.restModeActive && (
                 <Text style={{ color: theme.primaryText, fontSize: 14 }}>
-                    Rest Mode is on — your streak is paused with no penalty.
+                    Rest Mode is on. Your streak is paused with no penalty.
                 </Text>
             )}
 

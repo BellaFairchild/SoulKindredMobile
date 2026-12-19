@@ -376,9 +376,9 @@ export const recordAuroraCheckin = mutation({
 
 export const syncOfflineCheckins = mutation({
     args: {
-        // Assertion only: ownership always comes from authenticated Clerk identity.
+        // Required assertion: ownership always comes from authenticated Clerk identity.
         // A queued mutation replayed after an account switch must fail closed.
-        expectedAccount: v.optional(v.string()),
+        expectedAccount: v.string(),
         events: v.array(
             v.object({
                 eventId: v.string(),
@@ -391,7 +391,7 @@ export const syncOfflineCheckins = mutation({
         const user = await requireBetaUser(ctx);
         const userId = user.clerkId;
 
-        if (args.expectedAccount !== undefined && args.expectedAccount !== userId) {
+        if (args.expectedAccount !== userId) {
             throw new ConvexError("The check-in queue belongs to a different account.");
         }
 
