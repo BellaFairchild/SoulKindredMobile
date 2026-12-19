@@ -217,9 +217,17 @@ test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and expo
         "assets/images/sanctuaries/focus-hearth/focus_hearth_night.jpg"
     );
     expect(pickFocusHearthStill("dawn").timeOfDay).toBe("dawn");
-    expect(pickFocusHearthStill("day").assetRef).toContain("focus_hearth_day.jpg");
-    expect(pickFocusHearthStill("dusk").width).toBe(1080);
-    expect(pickFocusHearthStill("night").height).toBe(1920);
+    expect(pickFocusHearthStill("day").assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_day.jpg"
+    );
+    expect(pickFocusHearthStill("dusk")).toMatchObject({
+        timeOfDay: "dusk",
+        assetRef: "assets/images/sanctuaries/focus-hearth/focus_hearth_dusk.jpg",
+    });
+    expect(pickFocusHearthStill("night")).toMatchObject({
+        timeOfDay: "night",
+        assetRef: "assets/images/sanctuaries/focus-hearth/focus_hearth_night.jpg",
+    });
     expect(pickFocusHearthStill(6).timeOfDay).toBe("dawn");
     expect(pickFocusHearthStill(12).timeOfDay).toBe("day");
     expect(pickFocusHearthStill(18).timeOfDay).toBe("dusk");

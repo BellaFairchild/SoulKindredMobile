@@ -343,6 +343,7 @@ export function LivingSanctuary3DCanvas({
     const fallbackOnce = useRef(false);
 
     const reducedMotion = forceReducedMotion || systemReducedMotion;
+    const calmMotion = reducedMotion || lowPowerMode;
     const moduleId = resolveSanctuaryGlbModule(manifest.glbAssetRef);
     const lighting = resolveTimeOfDay(new Date().getHours());
     const paused = !isFocused || appState !== "active";
@@ -434,7 +435,7 @@ export function LivingSanctuary3DCanvas({
                                 cameraRig={cameraRig}
                                 moduleId={moduleId}
                                 lighting={lighting}
-                                reducedMotion={reducedMotion}
+                                reducedMotion={calmMotion}
                                 equippedPropIds={equippedPropIds}
                                 paused={paused}
                                 fps={fps}
