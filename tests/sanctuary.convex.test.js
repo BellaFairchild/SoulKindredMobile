@@ -325,7 +325,7 @@ test("baked Journey materials convert to unlit maps so lake water and emissive b
     expect(converted[2].map).toBe(dimRoofMap);
     expect(converted[2].color.r).toBeCloseTo(0.35);
     expect(converted[3].map).toBe(fireAlpha);
-    expect(converted[3].color.r).toBeCloseTo(2.5);
+    expect(converted[3].color.r).toBeCloseTo(1);
 });
 
 test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside mobile limits", () => {

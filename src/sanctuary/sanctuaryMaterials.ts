@@ -31,7 +31,8 @@ export function toUnlitSanctuaryMaterial(material: THREE.Material): THREE.Materi
         baseMap && material.transparent && emissiveMap && baseMap !== emissiveMap
     );
     const map = keepBaseAlpha ? baseMap : emissiveMap ?? baseMap;
-    const color = emissiveMap
+    const emissiveOnlyBake = Boolean(emissiveMap && !baseMap);
+    const color = emissiveOnlyBake
         ? emissiveTint(lit)
         : map
           ? lit.color?.clone() ?? new THREE.Color(1, 1, 1)
