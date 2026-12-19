@@ -1,12 +1,12 @@
 # SoulKindred — Agent & Engineering Handbook
 
 > **Calm. Caring. Connections.**
-> Read this file and [ROADMAP.md](ROADMAP.md) before making changes. Keep both files lean and accurate; update them in place rather than spawning duplicate spec documents.
+> Read this file and [ROADMAP.md](ROADMAP.md) before making changes. The roadmap is the source of truth for sequencing and growth; operational docs describe current contracts and labeled future work. Never infer launch approval from a draft.
 
 ## 1. Product Identity & Non-Negotiables
 
 - **Audience**: Adults **18+ only** (initially English-speaking users in Canada and the US). Age eligibility is checked before sign-up; store only the adult eligibility flag, never raw birth dates.
-- **Explicit AI boundaries**: Companions are explicitly AI—never human, sentient, therapists, or crisis services. Never claim the AI needs the user, misses them, or suffers when they leave. Never use guilt, jealousy, exclusivity, countdown pressure, or fake scarcity.
+- **Explicit AI boundaries**: Companions are explicitly AI—never human, sentient, romantic partners, therapists, or crisis services. Never claim the AI needs the user, misses them, or suffers when they leave. Never use guilt, jealousy, exclusivity, countdown pressure, or fake scarcity.
 - **Anti-manipulation retention**: `Days Together` lifetime progress never resets. Streaks are optional; `Rest Mode` is free and pauses streaks without penalty. No paid streak repairs, no leaderboards, no relationship rankings, and no loot boxes.
 - **Never paywall safety or ownership**: Crisis support (`Get Help`), privacy controls, memory editing/erasure, data export, account deletion, and core wellness tools are always free and accessible—even during provider outages or after cancellation.
 - **Navigation baseline**: Preserve the four bottom tabs (`Home`, `Journal`, `Chat`, `Wellness` in `app/(drawer)/(tabs)/_layout.tsx`). Keep `Insights` secondary inside Wellness/Mood/Settings (real data only—never show fabricated metrics). Keep `Get Help` reachable before login and from Home, Chat, and Settings. Do not add a fifth bottom tab for Journeys (launch Journeys from Home).
@@ -33,8 +33,8 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 ## 3. Hard Engineering, Security & Privacy Rules
 
-1. **Server-derived ownership only**: Every public Convex query, mutation, and action must resolve the signed-in user via Clerk auth helpers in [convex/lib/auth.ts](convex/lib/auth.ts) (`requireUser`, `requireBetaUser`, `getOwnedConversation`). Never accept or trust client-supplied `userId`, `ownerId`, balances, entitlements, or reward amounts.
-2. **Internal-only sensitive mutations**: Writing chat turns, memories, rate limits, ledgers, usage reservations, and deletion purges must stay in Convex `internal` functions so clients cannot invoke them directly.
+1. **Server-derived ownership only**: Every public Convex query and mutation must resolve the signed-in user via Clerk auth helpers in [convex/lib/auth.ts](convex/lib/auth.ts) (`requireUser`, `requireBetaUser`, `getOwnedConversation`). Actions must authenticate and delegate DB ownership checks to an internal query/mutation (actions cannot directly access the DB). Never accept or trust client-supplied `userId`, `ownerId`, balances, entitlements, or reward amounts.
+2. **Internal-only sensitive mutations**: Keep arbitrary chat-turn/memory writes, raw ledger credit/debit, usage reservations and deletion purges inaccessible to clients. Authenticated public domain mutations (e.g. completing a Journey) may atomically compute and write server-owned ledger entries, never accept arbitrary rewards.
 3. **Zero secrets in the mobile bundle**: Never put Anthropic, OpenAI, Inworld, LiveKit API secret, Meshy, RevenueCat secret, or Clerk secret keys in `EXPO_PUBLIC_*` or client code. Mobile voice sessions must connect only with short-lived, room-scoped LiveKit tokens minted server-side after ownership and quota checks. Follow [docs/SERVICES_AND_KEYS.md](docs/SERVICES_AND_KEYS.md).
 4. **Crisis & sensitive data boundaries**:
    - Crisis detection ([convex/lib/safety.ts](convex/lib/safety.ts)) must never save or embed raw user crisis text—only category flags and the safe placeholder turn.
@@ -71,4 +71,13 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 ## 6. Documentation Discipline
 
-This repo intentionally uses a **2-file root context pack** (`AGENTS.md` + [ROADMAP.md](ROADMAP.md)) plus the three operational docs in `docs/`. When an architecture decision, schema contract, or release gate changes, update the relevant section here or in `ROADMAP.md` in the same PR rather than adding new overlapping Markdown files.
+This repo uses a **2-file root context pack** (`AGENTS.md` + [ROADMAP.md](ROADMAP.md)) plus specialized technical, QA, and commercial docs in `docs/`. Roadmap sections 6–7 govern release sequencing and growth; check actual code before implementing a spec. Older names and numerical proposals are not migration instructions. The replaced prototype specifications remain in Git history for reference, not as current requirements. When an architecture decision, schema contract, or release gate changes, update the relevant section here or in `ROADMAP.md` in the same PR rather than adding new overlapping Markdown files.
+
+## 7. Growth and launch acceptance
+
+- First Three Minutes: skippable four-step Creator → Cabin → optional Worry Fire → genuine first Keepsake. No simulated rewards, paywall, or live mic; fallback is required.
+- Quiet Together and Cozy Desk: optional timer/audio, quiet stop, preview-only share until explicit user action. Focus Card contains duration, approved art and wordmark only. No private data, shame or review incentives.
+- Keep all core wellness, Cabin/Creator, privacy, memory controls, deletion and Get Help free. Sparks earned only (40 routine/day); no paid currency or streak repairs. Plus prices and trial are proposed CAD numbers, not live products; Circle later.
+- Add a consent gate before external AI/voice sharing, in-app reporting on AI replies, public privacy/deletion links and accurate store disclosures before public submission. Never claim features not present in the exact build. Retain 18+ no romance/clinical claims.
+- App Store, Google Play, marketing, testing invites, paid integrations and production activation require separate owner approvals. Follow Android-first physical device gates; verify current official store requirements at release time.
+- Cozy audio: approved **Soft Ember Glow** reference is gentle fireplace, faint window rain, no sharp pops. Audio off by default, opt-in volume and stop/background/sign-out handling, local/validated licensed loops (not live TTS). See [asset rights](docs/3D_ASSET_LICENSES.md).
