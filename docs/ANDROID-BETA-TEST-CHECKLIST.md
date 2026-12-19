@@ -92,7 +92,7 @@ For every case, fill evidence only after the run: screenshot or sanitized log pa
 | [ ] | A09 · Android UI | Not run | Try System, Dark and Light; relaunch between checks. On a small screen and larger text setting, check the sign-in form, Chat keyboard, tab labels and the cabin. Check key controls with TalkBack where available. | Theme selection persists and System follows Android. The cabin has a visible fallback, labels are understandable, focus is usable, and the keyboard does not cover the Send button. | |
 | [ ] | A11 · Home and Wellness account data | Not run | See the A11 steps below. Use a fresh account A, then switch to B. | See the A11 expected results below. A new account must not show demo 7 Days or 120 Sparks. | |
 | [ ] | A12 · Offline Days Together queue | Not run | See the A12 steps below. This is a development fixture check. | See the A12 expected results below. If the fixture or updated Convex deploy is missing, mark **Blocked**. | |
-| [ ] | A16 · B.C. time zone | Not run | See the A16 steps below. Use `America/Vancouver` (UTC-8 in winter, UTC-7 in summer). | Daily check-ins, local date rollover, and the 48-hour offline window follow B.C. local time. | |
+| [ ] | A16 · B.C. time zone | Not run | See the A16 steps below. Use `America/Vancouver` (UTC-7 year-round in 2026). | Daily check-ins, local date rollover, and the 48-hour offline window follow B.C. local time. `2026-12-15T07:01:00Z` is December 15 in Vancouver and December 14 in Los Angeles. | |
 | [ ] | A13 · Voice and billing off | Not run | Open Voice Studio, the Home voice control, Plan, and any purchase entry you can find. | Voice stays "coming soon" or equivalent. Billing stays off. No live voice room, no paywall, and no purchase sheet. | |
 | [ ] | A10 · Delete last | Not run | After earlier cases and after saving evidence, confirm the device is signed into disposable A and both dashboards are development-only. Delete A in Settings. Leave B intact. Relaunch and try to open A's old data. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk. A's app-owned records disappear from development Convex and do not return. B can still sign in and keep its own data. If pending stays unresolved, note the job status in development Convex. Never retry against production. | |
 
@@ -159,22 +159,24 @@ Evidence: ______________________________
 
 Status: **Not run**
 
-British Columbia uses `America/Vancouver`. That zone is **UTC-8** in winter (Pacific Standard Time) and **UTC-7** in summer (Pacific Daylight Time). It is not UTC-7 all year.
+British Columbia uses `America/Vancouver`. In 2026 that zone is **UTC-7 year-round**. It no longer falls back to UTC-8 in winter. `America/Los_Angeles` still uses UTC-8 in winter, so the same UTC instant can land on different local dates.
 
 Use controlled development fixtures or the phone's real local clock. Never change a production clock or deployment.
 
 Do this:
 
-1. Set the test phone time zone to Pacific Time / Vancouver if the device allows it. Record the zone and whether daylight saving is in effect on the test date.
+1. Set the test phone time zone to Pacific Time / Vancouver if the device allows it. Record the zone on the test date.
 2. Save a Home check-in and note the local date shown for Days Together.
-3. Local date rollover, winter example: `2026-12-15T07:01:00Z` is still **December 14** in Vancouver (UTC-8). `2026-12-15T08:01:00Z` is **December 15** in Vancouver.
-4. Local date rollover, summer example: `2026-07-15T06:01:00Z` is still **July 14** in Vancouver (UTC-7). `2026-07-15T07:01:00Z` is **July 15** in Vancouver.
-5. For comparison, `2026-12-15T07:01:00Z` is already December 15 in a UTC-7 winter zone such as a mistaken "Vancouver is always UTC-7" reading. The app must follow real Vancouver rules, not that shortcut.
+3. Local date rollover: `2026-12-15T06:59:00Z` is **December 14** in `America/Vancouver`. `2026-12-15T07:01:00Z` is **December 15** (`00:01:00`) in `America/Vancouver` (UTC-7).
+4. Comparison with Los Angeles: the same instant `2026-12-15T07:01:00Z` is **December 14** (`23:01:00`) in `America/Los_Angeles` (UTC-8 in winter).
+5. After local midnight in Vancouver, a new eligible check-in can count as a new Days Together day.
 6. 48-hour offline window: using the A12 fixture only when available, queue one event just inside 48 hours and one event older than 48 hours, then sync after the development backend with `expectedAccount` is deployed.
 
 Expected result:
 
 - A check-in counts on the Vancouver local date, not the UTC date, when those dates differ.
+- `2026-12-15T07:01:00Z` maps to December 15 in `America/Vancouver` and December 14 in `America/Los_Angeles`.
+- `2026-12-15T06:59:00Z` maps to December 14 in `America/Vancouver`.
 - After local midnight in Vancouver, a new eligible check-in can count as a new Days Together day.
 - An offline event inside the 48-hour window can sync. An event older than 48 hours is rejected and is not counted.
 - These checks stay **Not run** until observed. Automated tests alone do not pass this phone case.
