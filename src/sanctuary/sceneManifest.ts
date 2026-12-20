@@ -256,7 +256,7 @@ export const COMPANION_CABIN_MANIFEST: SceneManifest = {
     assetBudget: SANCTUARY_ASSET_BUDGET,
     glbAssetRef: COZY_CABIN_GLB_REF,
     bundledAssetStats: {
-        fileSizeMb: 2.11,
+        fileSizeMb: 2.29,
         triangles: 17_693,
         drawCalls: 10,
     },
