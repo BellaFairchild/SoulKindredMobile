@@ -18,6 +18,14 @@ import {
     validateSceneManifest,
 } from "../src/sanctuary/sceneManifest";
 import {
+    FOCUS_HEARTH_CAMERA_RIG,
+    FOCUS_HEARTH_COMPANION_ANCHOR,
+    FOCUS_HEARTH_STILL_ORDER,
+    FOCUS_HEARTH_STILLS,
+    pickFocusHearthStill,
+    resolveSanctuaryCameraRig,
+} from "../src/sanctuary/focusHearthAssets";
+import {
     clampCameraSwayDegrees,
     clampSanctuaryDpr,
     decideSanctuaryRenderer,
@@ -77,12 +85,21 @@ test("Companion Cabin SceneManifest carries typed spatial-3d fields and the appr
     expect(COMPANION_CABIN_MANIFEST.hasStaticFallback).toBe(true);
     expect(COMPANION_CABIN_MANIFEST.staticFallbackPoster).toBe("assets/images/cabin_final.png");
     expect(COMPANION_CABIN_MANIFEST.glbAssetRef).toBe(COZY_CABIN_GLB_REF);
+    expect(COZY_CABIN_GLB_REF).toBe("assets/models/sanctuaries/cozy_cabin_baked_jpeg_v3.glb");
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.position).toEqual([-1.5, 1.55, 2.3]);
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.quaternion).toEqual([-0.06, -0.1819, -0.0111, 0.9814]);
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.fov).toBe(68);
     expect(COMPANION_CABIN_MANIFEST.cameraRig?.aspect).toBe(0.5625);
-    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.companion).toHaveLength(3);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.companion).toEqual(FOCUS_HEARTH_COMPANION_ANCHOR);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.tea_kettle_clay).toEqual([-1.35, 0.52, 0.45]);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.knit_throw_sage).toEqual([0.72, 0.72, -1.4]);
+    expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.stargazer_scarf).toEqual([0.05, 0.62, -1.35]);
     expect(COMPANION_CABIN_MANIFEST.assetBudget).toEqual(SANCTUARY_ASSET_BUDGET);
+    expect(COMPANION_CABIN_MANIFEST.bundledAssetStats).toEqual({
+        fileSizeMb: 2.39,
+        triangles: 18_065,
+        drawCalls: 10,
+    });
     expect(checkAssetBudget(COMPANION_CABIN_MANIFEST.bundledAssetStats)).toEqual({ ok: true });
     expect(manifestHasBundledGlb(COMPANION_CABIN_MANIFEST)).toBe(true);
 });
@@ -192,10 +209,10 @@ test("asset budget checks reject oversized sanctuary stats and unsafe spatial ma
         checkAssetBudget({ fileSizeMb: 8.1, triangles: 1000, drawCalls: 4 }).ok
     ).toBe(false);
     expect(
-        checkAssetBudget({ fileSizeMb: 1.97, triangles: 50_001, drawCalls: 9 }).ok
+        checkAssetBudget({ fileSizeMb: 2.39, triangles: 50_001, drawCalls: 10 }).ok
     ).toBe(false);
     expect(
-        checkAssetBudget({ fileSizeMb: 1.97, triangles: 17_497, drawCalls: 61 }).ok
+        checkAssetBudget({ fileSizeMb: 2.39, triangles: 18_065, drawCalls: 61 }).ok
     ).toBe(false);
 
     expect(
@@ -208,12 +225,12 @@ test("asset budget checks reject oversized sanctuary stats and unsafe spatial ma
     expect(
         validateSceneManifest({
             ...COMPANION_CABIN_MANIFEST,
-            bundledAssetStats: { fileSizeMb: 12, triangles: 17_497, drawCalls: 9 },
+            bundledAssetStats: { fileSizeMb: 12, triangles: 18_065, drawCalls: 10 },
         }).ok
     ).toBe(false);
 });
 
-test("3D-to-2D fallback decision covers web, reduced motion, low power, WebGL loss, and missing GLBs", () => {
+test("3D-to-2D fallback decision covers web, reduced motion, WebGL loss, and missing GLBs", () => {
     const nativeSpatial = {
         rendererType: "spatial-3d",
         platform: "android",
@@ -247,10 +264,6 @@ test("3D-to-2D fallback decision covers web, reduced motion, low power, WebGL lo
     expect(decideSanctuaryRenderer({ ...nativeSpatial, reducedMotion: true })).toEqual({
         useSpatial3D: false,
         reason: "reduced-motion",
-    });
-    expect(decideSanctuaryRenderer({ ...nativeSpatial, lowPowerMode: true })).toEqual({
-        useSpatial3D: false,
-        reason: "low-power",
     });
     expect(decideSanctuaryRenderer({ ...nativeSpatial, webglFailed: true })).toEqual({
         useSpatial3D: false,
@@ -329,6 +342,32 @@ test("baked Journey materials convert to unlit maps so lake water and emissive b
     expect(converted[3].color.r).toBeCloseTo(1);
 });
 
+test("Quiet Together battery-saver stays in 3D at 30 fps instead of dropping to 2D", () => {
+    const quietTogetherBatterySaver = {
+        rendererType: "spatial-3d",
+        platform: "android",
+        reducedMotion: false,
+        lowPowerMode: true,
+        webglFailed: false,
+        hasGlb: true,
+        quietTogether: true,
+    };
+
+    expect(decideSanctuaryRenderer(quietTogetherBatterySaver)).toEqual({
+        useSpatial3D: true,
+        reason: "spatial-3d",
+    });
+    expect(decideSanctuaryRenderer({ ...quietTogetherBatterySaver, quietTogether: false })).toEqual({
+        useSpatial3D: true,
+        reason: "spatial-3d",
+    });
+    expect(
+        resolveSanctuaryFrameRate({ quietTogether: true, batterySaver: true })
+    ).toBe(30);
+    expect(resolveSanctuaryFrameRate({ quietTogether: true })).toBe(30);
+    expect(resolveSanctuaryFrameRate({ batterySaver: true })).toBe(30);
+});
+
 test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside mobile limits", () => {
     expect(clampSanctuaryDpr(3)).toBe(1.5);
     expect(clampSanctuaryDpr(0.5)).toBe(1);
@@ -356,4 +395,56 @@ test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside m
             REFLECTION_LAKE_MANIFEST.worldAnchors.companion
         )
     ).toBeLessThan(0.03);
+});
+
+test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and exposes all four stills", () => {
+    expect(COMPANION_CABIN_MANIFEST.focusHearthCameraRig).toEqual(FOCUS_HEARTH_CAMERA_RIG);
+    expect(resolveSanctuaryCameraRig(COMPANION_CABIN_MANIFEST, false)).toEqual(
+        COMPANION_CABIN_MANIFEST.cameraRig
+    );
+    expect(resolveSanctuaryCameraRig(COMPANION_CABIN_MANIFEST, true)).toEqual({
+        position: [-1.65, 1.5, 2.15],
+        quaternion: [-0.0518, -0.139, -0.0073, 0.9889],
+        target: [-0.8276, 1.1864, -0.718],
+        fov: 68,
+        aspect: 0.5625,
+        near: 0.05,
+        far: 60,
+        swayDegreesMax: 1.5,
+        orbitBounds: COMPANION_CABIN_MANIFEST.cameraRig.orbitBounds,
+    });
+    expect(resolveSanctuaryCameraRig(REFLECTION_LAKE_MANIFEST, true)).toEqual(
+        REFLECTION_LAKE_MANIFEST.cameraRig
+    );
+
+    expect(FOCUS_HEARTH_STILL_ORDER).toEqual(["dawn", "day", "dusk", "night"]);
+    expect(Object.keys(FOCUS_HEARTH_STILLS)).toEqual(["dawn", "day", "dusk", "night"]);
+    expect(FOCUS_HEARTH_STILLS.dawn.assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_dawn.jpg"
+    );
+    expect(FOCUS_HEARTH_STILLS.day.assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_day.jpg"
+    );
+    expect(FOCUS_HEARTH_STILLS.dusk.assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_dusk.jpg"
+    );
+    expect(FOCUS_HEARTH_STILLS.night.assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_night.jpg"
+    );
+    expect(pickFocusHearthStill("dawn").timeOfDay).toBe("dawn");
+    expect(pickFocusHearthStill("day").assetRef).toBe(
+        "assets/images/sanctuaries/focus-hearth/focus_hearth_day.jpg"
+    );
+    expect(pickFocusHearthStill("dusk")).toMatchObject({
+        timeOfDay: "dusk",
+        assetRef: "assets/images/sanctuaries/focus-hearth/focus_hearth_dusk.jpg",
+    });
+    expect(pickFocusHearthStill("night")).toMatchObject({
+        timeOfDay: "night",
+        assetRef: "assets/images/sanctuaries/focus-hearth/focus_hearth_night.jpg",
+    });
+    expect(pickFocusHearthStill(6).timeOfDay).toBe("dawn");
+    expect(pickFocusHearthStill(12).timeOfDay).toBe("day");
+    expect(pickFocusHearthStill(18).timeOfDay).toBe("dusk");
+    expect(pickFocusHearthStill(22).timeOfDay).toBe("night");
 });

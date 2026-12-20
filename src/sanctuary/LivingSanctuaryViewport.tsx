@@ -7,6 +7,7 @@ import {
 import { LivingSanctuary3DCanvas } from "./LivingSanctuary3DCanvas";
 import { COMPANION_CABIN_MANIFEST } from "./sceneManifest";
 import { decideSanctuaryRenderer, manifestHasBundledGlb } from "./sanctuaryRenderer";
+import { FOCUS_HEARTH_STILL_MODULES } from "./focusHearthStillModules";
 
 export type LivingSanctuaryViewportProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -51,7 +52,11 @@ export function LivingSanctuaryViewport({
         lowPowerMode,
         webglFailed,
         hasGlb: manifestHasBundledGlb(manifest),
+        quietTogether,
     });
+
+    // Keep Focus Hearth stills in the Metro graph for 2D fallbacks and share cards.
+    void FOCUS_HEARTH_STILL_MODULES;
 
     if (!decision.useSpatial3D) {
         return (

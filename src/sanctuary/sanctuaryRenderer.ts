@@ -25,6 +25,7 @@ export type SanctuaryRendererInput = {
     webglFailed: boolean;
     hasGlb: boolean;
     lowTierDevice?: boolean;
+    quietTogether?: boolean;
 };
 
 export const SANCTUARY_DPR_MIN = 1;
@@ -80,9 +81,7 @@ export function decideSanctuaryRenderer(input: SanctuaryRendererInput): Sanctuar
     if (input.reducedMotion) {
         return { useSpatial3D: false, reason: "reduced-motion" };
     }
-    if (input.lowPowerMode) {
-        return { useSpatial3D: false, reason: "low-power" };
-    }
+    // Quiet Together / battery-saver stays in spatial 3D; frame rate is capped separately.
     if (input.webglFailed) {
         return { useSpatial3D: false, reason: "webgl-error" };
     }
