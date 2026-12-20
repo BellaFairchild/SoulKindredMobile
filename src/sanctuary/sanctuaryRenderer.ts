@@ -54,6 +54,26 @@ export function resolveSanctuaryFrameRate(options: {
     return SANCTUARY_IDLE_FPS;
 }
 
+export const BOUTIQUE_MARKER_RADIUS_MAX = 0.07;
+export const BOUTIQUE_MARKER_RADIUS_MIN = 0.008;
+
+export function resolveBoutiqueMarkerRadius(
+    cameraPosition: readonly [number, number, number],
+    companionPosition: readonly [number, number, number]
+): number {
+    const dx = cameraPosition[0] - companionPosition[0];
+    const dy = cameraPosition[1] - companionPosition[1];
+    const dz = cameraPosition[2] - companionPosition[2];
+    const distance = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(distance) || distance <= 0) {
+        return BOUTIQUE_MARKER_RADIUS_MIN;
+    }
+    return Math.min(
+        BOUTIQUE_MARKER_RADIUS_MAX,
+        Math.max(BOUTIQUE_MARKER_RADIUS_MIN, distance * 0.025)
+    );
+}
+
 export function decideSanctuaryRenderer(input: SanctuaryRendererInput): SanctuaryRendererDecision {
     if (input.platform === "web") {
         return { useSpatial3D: false, reason: "web" };

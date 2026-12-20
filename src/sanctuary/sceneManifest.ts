@@ -133,7 +133,17 @@ export const SANCTUARY_ASSET_BUDGET: AssetBudget = {
 };
 
 export const COZY_CABIN_GLB_REF = "assets/models/sanctuaries/cozy_cabin_baked_jpeg_v3.glb";
+export const WORRY_FIRE_GLB_REF = "assets/models/sanctuaries/worry_fire_camping_jpeg.glb";
+export const REFLECTION_LAKE_GLB_REF = "assets/models/sanctuaries/reflection_lake_logcabin_jpeg.glb";
+export const RESTING_ROOM_GLB_REF = "assets/models/sanctuaries/resting_room_porch_jpeg.glb";
 export const CABIN_STATIC_FALLBACK_POSTER = "assets/images/cabin_final.png";
+
+export const BUNDLED_SPATIAL_SANCTUARY_GLB_REFS = [
+    COZY_CABIN_GLB_REF,
+    WORRY_FIRE_GLB_REF,
+    REFLECTION_LAKE_GLB_REF,
+    RESTING_ROOM_GLB_REF,
+] as const;
 
 const SHARED_LIGHTING: Record<TimeOfDayLighting, LightingPalette> = {
     dawn: {
@@ -184,6 +194,38 @@ function journeyCamera(position: Vec3, target: Vec3, fov = 60): CameraRig {
         far: 60,
         swayDegreesMax: 1.5,
         orbitBounds: DEFAULT_ORBIT,
+    };
+}
+
+function spatialJourneyCamera(
+    position: Vec3,
+    quaternion: Quat,
+    target: Vec3,
+    fov: number,
+    aspect: number
+): CameraRig {
+    return {
+        position,
+        quaternion,
+        target,
+        fov,
+        aspect,
+        near: 0.01,
+        far: 60,
+        swayDegreesMax: 1.5,
+        orbitBounds: DEFAULT_ORBIT,
+    };
+}
+
+function boutiqueAnchorsNear(companion: Vec3): Record<string, Vec3> {
+    const [x, y, z] = companion;
+    return {
+        lantern_amber: [x - 0.12, y, z - 0.04],
+        tea_kettle_clay: [x + 0.08, y, z + 0.02],
+        knit_throw_sage: [x, y + 0.04, z],
+        firefly_jar: [x - 0.06, y + 0.08, z - 0.1],
+        rain_chime_copper: [x + 0.14, y + 0.16, z - 0.08],
+        stargazer_scarf: [x, y + 0.06, z],
     };
 }
 
@@ -268,7 +310,7 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
     title: "Reflection Lake",
     subtitle: "Still twilight water for quiet intentions",
     author: "Geekett Studio",
-    rendererType: "living-2.5d",
+    rendererType: "spatial-3d",
     backdropKind: "reflection_lake",
     glowColor: "#38BDF8",
     participantCapacity: 1,
@@ -290,22 +332,29 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
             feedbackCopy: "Soft concentric ripples drift out across the still water.",
         },
     ],
-    cameraRig: journeyCamera([0, 1.6, 4.2], [0, 0.8, 0], 58),
+    cameraRig: spatialJourneyCamera(
+        [-0.5614, 0.1367, 0.9091],
+        [0.0082, -0.341, 0.003, 0.94],
+        [-0.0742, 0.15, 0.3259],
+        55,
+        0.5625
+    ),
     worldAnchors: {
-        companion: [0.9, 0, 1.1],
-        boutiqueProps: {
-            lantern_amber: [-1.2, 0.3, 0.4],
-            tea_kettle_clay: [0.2, 0.35, 0.6],
-            knit_throw_sage: [0.9, 0.55, 1.1],
-            firefly_jar: [-0.4, 0.7, -0.8],
-            rain_chime_copper: [1.6, 1.8, -0.2],
-            stargazer_scarf: [0.9, 0.7, 1.1],
-        },
+        companion: [-0.088, 0.058, 0.457],
+        boutiqueProps: boutiqueAnchorsNear([-0.088, 0.058, 0.457]),
         ritualHotspots: {
-            lake_shore: [0, 0.05, -0.4],
+            firepit: [-0.085, 0.08, 0.46],
+            "deck-front-edge": [-0.22, 0.028, 0.72],
+            lake_shore: [-0.22, 0.028, 0.72],
         },
     },
     assetBudget: SANCTUARY_ASSET_BUDGET,
+    glbAssetRef: REFLECTION_LAKE_GLB_REF,
+    bundledAssetStats: {
+        fileSizeMb: 2.54,
+        triangles: 27_447,
+        drawCalls: 11,
+    },
 };
 
 export const WORRY_FIRE_MANIFEST: SceneManifest = {
@@ -314,7 +363,7 @@ export const WORRY_FIRE_MANIFEST: SceneManifest = {
     title: "Worry Fire",
     subtitle: "Ephemeral release under a quiet sky",
     author: "Geekett Studio",
-    rendererType: "living-2.5d",
+    rendererType: "spatial-3d",
     backdropKind: "worry_fire",
     glowColor: "#FB923C",
     participantCapacity: 1,
@@ -336,22 +385,29 @@ export const WORRY_FIRE_MANIFEST: SceneManifest = {
             feedbackCopy: "Warm embers drift upward and fade into cool night air.",
         },
     ],
-    cameraRig: journeyCamera([0.2, 1.45, 3.8], [0, 0.6, 0], 60),
+    cameraRig: spatialJourneyCamera(
+        [0.05, 0.4, 1.4],
+        [-0.0792, -0.0, -0.0, 0.9969],
+        [0.05, 0.24, 0.4],
+        62,
+        0.5625
+    ),
     worldAnchors: {
-        companion: [0.85, 0, 1.0],
-        boutiqueProps: {
-            lantern_amber: [-0.9, 0.25, 0.3],
-            tea_kettle_clay: [0.15, 0.3, 0.5],
-            knit_throw_sage: [0.85, 0.5, 1.0],
-            firefly_jar: [-0.3, 0.55, -0.6],
-            rain_chime_copper: [1.4, 1.7, -0.1],
-            stargazer_scarf: [0.85, 0.65, 1.0],
-        },
+        companion: [-0.15, 0.18, 0.62],
+        boutiqueProps: boutiqueAnchorsNear([-0.15, 0.18, 0.62]),
         ritualHotspots: {
-            fire_pit: [0, 0.2, -0.2],
+            campfire: [0.06, 0.21, 0.41],
+            "fallen-log": [-0.15, 0.25, 0.45],
+            fire_pit: [0.06, 0.21, 0.41],
         },
     },
     assetBudget: SANCTUARY_ASSET_BUDGET,
+    glbAssetRef: WORRY_FIRE_GLB_REF,
+    bundledAssetStats: {
+        fileSizeMb: 1.52,
+        triangles: 22_061,
+        drawCalls: 7,
+    },
 };
 
 export const SERENITY_GARDEN_MANIFEST: SceneManifest = {
@@ -406,7 +462,7 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
     title: "Resting Room",
     subtitle: "Low-stimulation sanctuary for quiet company",
     author: "Geekett Studio",
-    rendererType: "living-2.5d",
+    rendererType: "spatial-3d",
     backdropKind: "resting_room",
     glowColor: "#A78BFA",
     participantCapacity: 1,
@@ -428,22 +484,29 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
             feedbackCopy: "No notifications, no expectations. Just quiet presence.",
         },
     ],
-    cameraRig: journeyCamera([0, 1.4, 3.6], [0, 0.9, -0.4], 54),
+    cameraRig: spatialJourneyCamera(
+        [-0.16, 0.09, 0.29],
+        [-0.0413, -0.3359, -0.0147, 0.9409],
+        [0.2, 0.04, -0.15],
+        70,
+        0.5625
+    ),
     worldAnchors: {
-        companion: [0.75, 0, 0.95],
-        boutiqueProps: {
-            lantern_amber: [-1.0, 0.3, 0.2],
-            tea_kettle_clay: [0.05, 0.34, 0.45],
-            knit_throw_sage: [0.75, 0.5, 0.95],
-            firefly_jar: [-0.25, 0.75, -1.4],
-            rain_chime_copper: [1.3, 1.7, -0.3],
-            stargazer_scarf: [0.75, 0.65, 0.95],
-        },
+        companion: [0.022, 0.035, 0.11],
+        boutiqueProps: boutiqueAnchorsNear([0.022, 0.035, 0.11]),
         ritualHotspots: {
-            window_nook: [-0.2, 0.9, -1.6],
+            "fire-table": [-0.118, 0.035, 0.09],
+            "porch-rail": [0.03, 0.04, -0.08],
+            window_nook: [0.03, 0.04, -0.08],
         },
     },
     assetBudget: SANCTUARY_ASSET_BUDGET,
+    glbAssetRef: RESTING_ROOM_GLB_REF,
+    bundledAssetStats: {
+        fileSizeMb: 2.15,
+        triangles: 8_906,
+        drawCalls: 10,
+    },
 };
 
 export const SANCTUARY_MANIFESTS: Record<string, SceneManifest> = {
