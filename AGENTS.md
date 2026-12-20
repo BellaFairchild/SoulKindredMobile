@@ -52,7 +52,7 @@ The following older prototypes remain in the repo until approved for pruning in 
 
 - **Stylized real-time 3D first**: Build stylized, cozy real-time 3D sanctuaries and rigged companions (`three` / React Three Fiber + `expo-gl` on mobile WebGL, with native renderer options behind the same contract) targeting **60 FPS on midrange Android** (30 FPS battery-saver cap in Quiet Together co-presence).
 - **Strict mobile 3D asset budgets**: Never bundle raw multi-tens-of-MB prototypes (keep the legacy 50 MB `assets/models/CabinScene.glb` quarantined). Ship compressed glTF/GLB assets (Draco/Meshopt geometry + KTX2/WebP textures) within **≤ 8 MB per sanctuary**, **≤ 4 MB per companion rig**, **≤ 50k visible triangles**, and **≤ 60 draw calls**; load non-default worlds via cached versioned asset bundles.
-- **Renderer abstraction & mandatory fallback**: Drive every 3D scene, camera rig, lighting preset, ritual hotspot, ambient audio stem, and companion animation state through the versioned `SceneManifest` contract (`rendererType: "spatial-3d"` primary, with mandatory static 2D fallback for reduced motion, low-power mode, WebGL context loss, or low-tier devices). Chat and `Get Help` must never depend on live 3D to load.
+- **Renderer abstraction & mandatory fallback**: Drive every 3D scene, camera rig, lighting preset, ritual hotspot, ambient audio stem, and companion animation state through the versioned `SceneManifest` contract (`rendererType: "spatial-3d"` primary, with mandatory static 2D fallback for reduced motion, web, missing GLB, WebGL context loss, or low-tier devices). Quiet Together battery-saver stays in 3D at a 30 FPS cap. Chat and `Get Help` must never depend on live 3D to load.
 
 ## 5. Agent Workflow & Verification
 

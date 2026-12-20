@@ -2,8 +2,9 @@
  * Versioned SceneManifest contract for SoulKindred's Living Sanctuary engine.
  *
  * Spatial 3D is the primary renderer for bundled sanctuaries. Every scene still
- * requires a static 2D / living-2.5d fallback for reduced motion, low-power mode,
- * WebGL loss, web, and devices that cannot host the live viewport.
+ * requires a static 2D / living-2.5d fallback for reduced motion, WebGL loss,
+ * web, missing GLBs, and devices that cannot host the live viewport. Quiet
+ * Together battery-saver stays in 3D at a 30 FPS cap.
  */
 
 export const SCENE_MANIFEST_VERSION = 2;
@@ -116,6 +117,8 @@ export type SceneManifest = {
     lighting: Record<TimeOfDayLighting, LightingPalette>;
     hotspots: readonly SceneHotspot[];
     cameraRig?: CameraRig;
+    /** Portrait hearth camera used while Quiet Together is active. */
+    focusHearthCameraRig?: CameraRig;
     worldAnchors?: WorldAnchors;
     assetBudget?: AssetBudget;
     /** Bundled GLB path relative to the repo root. Optional until a sanctuary ships its mesh. */
@@ -129,7 +132,7 @@ export const SANCTUARY_ASSET_BUDGET: AssetBudget = {
     maxDrawCalls: 60,
 };
 
-export const COZY_CABIN_GLB_REF = "assets/models/sanctuaries/cozy_cabin_baked_jpeg_v2.glb";
+export const COZY_CABIN_GLB_REF = "assets/models/sanctuaries/cozy_cabin_baked_jpeg_v3.glb";
 export const CABIN_STATIC_FALLBACK_POSTER = "assets/images/cabin_final.png";
 
 const SHARED_LIGHTING: Record<TimeOfDayLighting, LightingPalette> = {
@@ -164,11 +167,11 @@ const DEFAULT_ORBIT: CameraOrbitBounds = {
 
 const CABIN_BOUTIQUE_ANCHORS: Record<string, Vec3> = {
     lantern_amber: [-1.55, 0.35, -2.1],
-    tea_kettle_clay: [0.55, 0.42, -0.15],
-    knit_throw_sage: [1.85, 0.72, -0.55],
+    tea_kettle_clay: [-1.35, 0.52, 0.45],
+    knit_throw_sage: [0.72, 0.72, -1.4],
     firefly_jar: [1.7, 0.85, -3.85],
     rain_chime_copper: [2.4, 2.1, -3.6],
-    stargazer_scarf: [-0.2, 0.55, 0.7],
+    stargazer_scarf: [0.05, 0.62, -1.35],
 };
 
 function journeyCamera(position: Vec3, target: Vec3, fov = 60): CameraRig {
@@ -231,20 +234,31 @@ export const COMPANION_CABIN_MANIFEST: SceneManifest = {
         swayDegreesMax: 1.5,
         orbitBounds: DEFAULT_ORBIT,
     },
+    focusHearthCameraRig: {
+        position: [-1.65, 1.5, 2.15],
+        quaternion: [-0.0518, -0.139, -0.0073, 0.9889],
+        target: [-0.8276, 1.1864, -0.718],
+        fov: 68,
+        aspect: 0.5625,
+        near: 0.05,
+        far: 60,
+        swayDegreesMax: 1.5,
+        orbitBounds: DEFAULT_ORBIT,
+    },
     worldAnchors: {
-        companion: [-0.35, 0.05, 0.85],
+        companion: [0.159, 0.55, -1.48],
         boutiqueProps: CABIN_BOUTIQUE_ANCHORS,
         ritualHotspots: {
             hearth: [-0.86, 0.75, -2.74],
-            companion_wave: [-0.35, 0.45, 0.85],
+            companion_wave: [0.159, 0.55, -1.48],
         },
     },
     assetBudget: SANCTUARY_ASSET_BUDGET,
     glbAssetRef: COZY_CABIN_GLB_REF,
     bundledAssetStats: {
-        fileSizeMb: 1.97,
-        triangles: 17_497,
-        drawCalls: 9,
+        fileSizeMb: 2.39,
+        triangles: 18_065,
+        drawCalls: 10,
     },
 };
 
@@ -531,8 +545,10 @@ export function validateSceneManifest(manifest: SceneManifest): { ok: true } | {
         }
     }
 
-    if (manifest.cameraRig) {
-        const rig = manifest.cameraRig;
+    const cameraRigs = [manifest.cameraRig, manifest.focusHearthCameraRig].filter(
+        (rig): rig is CameraRig => Boolean(rig)
+    );
+    for (const rig of cameraRigs) {
         if (!isFiniteVec3(rig.position)) {
             return { ok: false, error: "cameraRig.position must be a finite [x, y, z] tuple" };
         }
