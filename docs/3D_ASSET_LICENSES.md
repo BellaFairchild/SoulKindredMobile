@@ -7,8 +7,9 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | Field | Record |
 | :--- | :--- |
 | Owner / public name | Geekett |
-| Source | Custom cozy cabin scene commissioned via Fiverr artist with commercial rights owned by Geekett; baked and optimized in Blender 5.0.1 + gltf-transform (2.29 MB / 2,399,636 bytes, 17,693 tris, 10 draw calls, JPEG/PNG textures). |
+| Source | Custom cozy cabin scene commissioned via Fiverr artist with commercial rights owned by Geekett; baked and optimized in Blender 5.0.1 + gltf-transform (2.39 MiB / 2,507,056 bytes, 18,065 tris, 10 draw calls, JPEG/PNG textures). |
 | Layout notes | Focus Hearth V1: armchair turned to face the camera beside the fireplace, square coffee table removed, round wooden table restored from the same cabin source on the front-left of the rug. Includes `SK_PhoneCam` and `SK_FocusHearthCam`. |
+| Mantel shelf | Custom rustic timber mantel shelf with two round log brackets, modeled for the cabin under Geekett and centered above the fireplace. |
 | Window backdrop | Approved mountain lake view. Outdoor mountain lake scenes for dawn, day, dusk, and night are AI-generated from Geekett's reference image. The dusk mountain lake view is embedded in this GLB as a crisp 1024×1024 JPEG window texture. |
 | Runtime notes | Unlit baked JPEG textures plus a 256×512 PNG flame card. No Draco/meshopt/KTX2/WebP, so the file loads with standard `useGLTF` on `expo-gl`. |
 | Credit review | Some furniture/prop sub-meshes originally included by the Fiverr artist came from Sketchfab/ArtStation with original authors unlisted; flagged for CC-BY credit review if the artist supplies a source list. |
@@ -21,6 +22,7 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | Owner / public name | Geekett |
 | Source | 1080×1920 portrait JPEG stills rendered from `cozy_cabin_baked_jpeg_v3.glb` using the Focus Hearth camera (`SK_FocusHearthCam`). Derived from the same Fiverr-commissioned cabin; commercial rights owned by Geekett. |
 | Window backdrop | Each still shows the approved mountain lake window view for that time of day. Dawn, day, dusk, and night outdoor mountain lake scenes are AI-generated from Geekett's reference image. The dusk view is the same backdrop embedded in `cozy_cabin_baked_jpeg_v3.glb`. |
+| Mantel shelf | Each still includes the approved rustic timber mantel shelf with two round log brackets centered above the fireplace. |
 | Runtime notes | Time-of-day 2D fallbacks and privacy-safe Focus Hearth share-card artwork. No companion, journal, mood, or account data is present in the stills. |
 
 ## Distribution and sound assets (growth plan)

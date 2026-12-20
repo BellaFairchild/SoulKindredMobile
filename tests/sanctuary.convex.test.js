@@ -43,8 +43,8 @@ test("Companion Cabin SceneManifest carries typed spatial-3d fields and the appr
     expect(COMPANION_CABIN_MANIFEST.worldAnchors?.boutiqueProps.stargazer_scarf).toEqual([0.05, 0.62, -1.35]);
     expect(COMPANION_CABIN_MANIFEST.assetBudget).toEqual(SANCTUARY_ASSET_BUDGET);
     expect(COMPANION_CABIN_MANIFEST.bundledAssetStats).toEqual({
-        fileSizeMb: 2.29,
-        triangles: 17_693,
+        fileSizeMb: 2.39,
+        triangles: 18_065,
         drawCalls: 10,
     });
     expect(checkAssetBudget(COMPANION_CABIN_MANIFEST.bundledAssetStats)).toEqual({ ok: true });
@@ -78,10 +78,10 @@ test("asset budget checks reject oversized sanctuary stats and unsafe spatial ma
         checkAssetBudget({ fileSizeMb: 8.1, triangles: 1000, drawCalls: 4 }).ok
     ).toBe(false);
     expect(
-        checkAssetBudget({ fileSizeMb: 2.29, triangles: 50_001, drawCalls: 10 }).ok
+        checkAssetBudget({ fileSizeMb: 2.39, triangles: 50_001, drawCalls: 10 }).ok
     ).toBe(false);
     expect(
-        checkAssetBudget({ fileSizeMb: 2.29, triangles: 17_693, drawCalls: 61 }).ok
+        checkAssetBudget({ fileSizeMb: 2.39, triangles: 18_065, drawCalls: 61 }).ok
     ).toBe(false);
 
     expect(
@@ -94,7 +94,7 @@ test("asset budget checks reject oversized sanctuary stats and unsafe spatial ma
     expect(
         validateSceneManifest({
             ...COMPANION_CABIN_MANIFEST,
-            bundledAssetStats: { fileSizeMb: 12, triangles: 17_693, drawCalls: 10 },
+            bundledAssetStats: { fileSizeMb: 12, triangles: 18_065, drawCalls: 10 },
         }).ok
     ).toBe(false);
 });
