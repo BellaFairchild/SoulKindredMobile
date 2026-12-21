@@ -26,6 +26,7 @@ import { auroraEmotionForQuickMood, QUICK_CHECKIN_INTENSITY } from '@/lib/aurora
 import { api } from '../../../convex/_generated/api';
 
 import { useAppStore } from '@/state/store';
+import { SANCTUARY_ARTWORK } from '@/sanctuary/sanctuaryArtwork';
 import { tabBarScrollPadding } from '@/constants/layout';
 import {
   HOME_IMAGES,
@@ -61,14 +62,14 @@ const KINDRED_WORLDS = [
     id: 'reflection-lake',
     kicker: 'STILL WATER · REFLECTION',
     title: 'Reflection Lake',
-    image: HOME_IMAGES.worldReflectionLake,
+    image: SANCTUARY_ARTWORK['reflection-lake'].desktop,
     route: '/(drawer)/journeys' as const,
   },
   {
     id: 'worry-fire',
     kicker: 'FIRESIDE · LETTING GO',
     title: 'Worry Fire',
-    image: HOME_IMAGES.worldWorryFire,
+    image: SANCTUARY_ARTWORK['worry-fire'].desktop,
     route: '/(drawer)/journeys' as const,
   },
   {
@@ -371,7 +372,7 @@ function AuroraHome() {
               ]}
             >
               <ExpoImage
-                source={HOME_IMAGES.sanctuaryCabin}
+                source={isWide ? SANCTUARY_ARTWORK['companion-cabin'].hero : SANCTUARY_ARTWORK['companion-cabin'].mobile}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
               />
@@ -879,7 +880,7 @@ function AuroraHome() {
       >
         <View style={styles.immersiveRoot}>
           <ExpoImage
-            source={HOME_IMAGES.sanctuaryCabin}
+            source={SANCTUARY_ARTWORK['companion-cabin'].hero}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
           />

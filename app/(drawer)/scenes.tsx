@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { ARTWORK_ONLY_WORLDS, SANCTUARY_ARTWORK, type SanctuaryArtworkId } from '@/sanctuary/sanctuaryArtwork';
 import { useAppStore } from '@/state/store';
 import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
@@ -32,7 +34,7 @@ const WORLD_CATALOG = [
     title: 'Twilight at the Cabin',
     subtitle: 'Warm hearth, lake twilight, and quiet company with Aria.',
     category: 'Sanctuary',
-    image: HOME_IMAGES.sanctuaryCabin,
+    artworkId: 'companion-cabin',
     sparkCost: 0,
     route: '/(drawer)/(tabs)' as const,
   },
@@ -42,7 +44,7 @@ const WORLD_CATALOG = [
     title: 'Reflection Lake',
     subtitle: 'Clear alpine water for unhurried journaling and perspective.',
     category: 'Water',
-    image: HOME_IMAGES.worldReflectionLake,
+    artworkId: 'reflection-lake',
     sparkCost: 0,
     route: '/(drawer)/(tabs)/journal' as const,
   },
@@ -52,7 +54,7 @@ const WORLD_CATALOG = [
     title: 'Worry Fire',
     subtitle: 'Release heavy thoughts into soft embers under a twilight sky.',
     category: 'Fireside',
-    image: HOME_IMAGES.worldWorryFire,
+    artworkId: 'worry-fire',
     sparkCost: 0,
     route: '/burn' as const,
   },
@@ -76,12 +78,17 @@ export default function KindredWorldsScreen() {
 
   const currentSceneId = useAppStore((s) => s.currentSceneId);
   const setCurrentSceneId = useAppStore((s) => s.setCurrentSceneId);
+  const [artworkPreview, setArtworkPreview] = useState<{ id: SanctuaryArtworkId; title: string } | null>(null);
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('All Worlds');
 
   const filteredWorlds =
     activeCategory === 'All Worlds'
       ? WORLD_CATALOG
       : WORLD_CATALOG.filter((w) => w.category === activeCategory);
+
+  const filteredArtwork = ARTWORK_ONLY_WORLDS.filter(
+    (world) => activeCategory === 'All Worlds' || world.category === activeCategory,
+  );
 
   const handleEnterWorld = (world: (typeof WORLD_CATALOG)[number]) => {
     setCurrentSceneId(world.id);
@@ -148,63 +155,116 @@ export default function KindredWorldsScreen() {
           <View style={[styles.grid, isWide ? styles.gridWide : styles.gridMobile]}>
             {filteredWorlds.map((world) => {
               const isEquipped = currentSceneId === world.id;
+              const artworkId = 'artworkId' in world ? world.artworkId : undefined;
+              const artwork = artworkId ? SANCTUARY_ARTWORK[artworkId] : undefined;
               return (
-                <Pressable
-                  key={world.id}
-                  onPress={() => handleEnterWorld(world)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${world.title}. ${world.subtitle}`}
-                  style={({ pressed }) => [
-                    styles.worldCard,
-                    isWide ? styles.worldCardWide : styles.worldCardMobile,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ExpoImage
-                    source={world.image}
-                    style={StyleSheet.absoluteFill}
-                    contentFit="cover"
-                  />
-                  <LinearGradient
-                    colors={['rgba(10, 14, 34, 0.15)', 'rgba(10, 14, 34, 0.45)', 'rgb(12, 13, 30)']}
-                    locations={[0, 0.5, 1]}
-                    style={StyleSheet.absoluteFill}
-                  />
-
-                  <View style={styles.cardTopRow}>
-                    <View style={styles.statusPill}>
-                      <Text style={styles.statusPillText}>
-                        {isEquipped ? 'CURRENT SANCTUARY' : 'OPEN TO VISIT'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.cardBottomRow}>
-                    <View style={styles.cardTextCol}>
-                      <Text style={styles.cardKicker}>{world.kicker}</Text>
-                      <Text style={styles.cardTitle}>{world.title}</Text>
-                      <Text style={styles.cardSub} numberOfLines={2}>
-                        {world.subtitle}
-                      </Text>
-                    </View>
-
+                <View key={world.id} style={isWide ? styles.worldCardWide : styles.fullWidth}>
+                  <Pressable
+                    onPress={() => handleEnterWorld(world)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${world.title}. ${world.subtitle}`}
+                    style={({ pressed }) => [
+                      styles.worldCard,
+                      !isWide && artwork && styles.artCardMobile,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <ExpoImage
+                      source={'image' in world ? world.image : isWide ? artwork?.desktop : artwork?.mobile}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                    />
                     <LinearGradient
-                      colors={['#46D8FF', '#5678FF', '#8C3AFF']}
-                      start={{ x: 0.15, y: 0.1 }}
-                      end={{ x: 0.85, y: 0.9 }}
-                      style={styles.arrowCircle}
+                      colors={['rgba(10, 14, 34, 0.15)', 'rgba(10, 14, 34, 0.45)', 'rgb(12, 13, 30)']}
+                      locations={[0, 0.5, 1]}
+                      style={StyleSheet.absoluteFill}
+                    />
+
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.statusPill}>
+                        <Text style={styles.statusPillText}>
+                          {isEquipped ? 'CURRENT SANCTUARY' : 'OPEN TO VISIT'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.cardBottomRow}>
+                      <View style={styles.cardTextCol}>
+                        <Text style={styles.cardKicker}>{world.kicker}</Text>
+                        <Text style={styles.cardTitle}>{world.title}</Text>
+                        <Text style={styles.cardSub} numberOfLines={2}>
+                          {world.subtitle}
+                        </Text>
+                      </View>
+
+                      <LinearGradient
+                        colors={['#46D8FF', '#5678FF', '#8C3AFF']}
+                        start={{ x: 0.15, y: 0.1 }}
+                        end={{ x: 0.85, y: 0.9 }}
+                        style={styles.arrowCircle}
+                      >
+                        <ExpoImage
+                          source={HOME_SVG_ICONS.arrowCircle.source}
+                          style={{ width: 21, height: 21 }}
+                          contentFit="contain"
+                        />
+                      </LinearGradient>
+                    </View>
+                  </Pressable>
+                  {!!artworkId && (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${world.title} artwork`}
+                      onPress={() => setArtworkPreview({ id: artworkId, title: world.title })}
+                      style={({ pressed }) => [styles.artworkLink, pressed && styles.pressed]}
                     >
-                      <ExpoImage
-                        source={HOME_SVG_ICONS.arrowCircle.source}
-                        style={{ width: 21, height: 21 }}
-                        contentFit="contain"
-                      />
-                    </LinearGradient>
-                  </View>
-                </Pressable>
+                      <Text style={styles.artworkLinkText}>View artwork</Text>
+                    </Pressable>
+                  )}
+                </View>
               );
             })}
           </View>
+
+          {filteredArtwork.length > 0 && (
+            <View style={styles.artworkSection}>
+              <Text accessibilityRole="header" style={[styles.pageTitle, styles.pageTitleMobile]}>Sanctuary artwork</Text>
+              <Text style={styles.pageSub}>Concept previews only. These designs are not available to visit.</Text>
+              <View style={[styles.grid, isWide ? styles.gridWide : styles.gridMobile]}>
+                {filteredArtwork.map((world) => (
+                  <Pressable
+                    key={world.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${world.title} concept artwork. ${world.subtitle}`}
+                    onPress={() => setArtworkPreview({ id: world.id, title: world.title })}
+                    style={({ pressed }) => [
+                      styles.worldCard,
+                      isWide ? styles.worldCardWide : styles.artCardMobile,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <ExpoImage
+                      source={isWide ? SANCTUARY_ARTWORK[world.id].desktop : SANCTUARY_ARTWORK[world.id].mobile}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                    />
+                    <LinearGradient
+                      colors={['rgba(10, 14, 34, 0.15)', 'rgba(10, 14, 34, 0.38)', 'rgb(12, 13, 30)']}
+                      locations={[0, 0.5, 1]}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.statusPill}><Text style={styles.statusPillText}>ARTWORK ONLY</Text></View>
+                    </View>
+                    <View style={styles.cardTextColPreview}>
+                      <Text style={styles.cardTitle}>{world.title}</Text>
+                      <Text style={styles.cardSub}>{world.subtitle}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
 
           {/* Upcoming Boutique Teaser */}
           <LuminousGlass radius={22} style={styles.teaserCard} contentStyle={styles.teaserContent}>
@@ -218,6 +278,27 @@ export default function KindredWorldsScreen() {
           </LuminousGlass>
         </View>
       </ScrollView>
+      {artworkPreview && (
+        <Modal visible animationType="none" onRequestClose={() => setArtworkPreview(null)}>
+          <View accessibilityViewIsModal style={[styles.previewRoot, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
+            <View style={styles.previewHeader}>
+              <Text accessibilityRole="header" style={styles.previewTitle}>{artworkPreview.title}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close artwork" onPress={() => setArtworkPreview(null)} style={styles.artworkLink}>
+                <Text style={styles.artworkLinkText}>Close</Text>
+              </Pressable>
+            </View>
+            <ExpoImage
+              source={SANCTUARY_ARTWORK[artworkPreview.id].hero}
+              accessibilityLabel={SANCTUARY_ARTWORK[artworkPreview.id].description}
+              accessible
+              accessibilityRole="image"
+              style={styles.previewImage}
+              contentFit="contain"
+            />
+            <Text style={styles.pageSub}>Illustrated preview, not an in-app screenshot.</Text>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -333,9 +414,18 @@ const styles = StyleSheet.create({
   worldCardWide: {
     width: '48.8%',
   },
-  worldCardMobile: {
-    width: '100%',
+  fullWidth: { width: '100%' },
+  artCardMobile: { height: undefined, aspectRatio: 4 / 5, maxHeight: 480 },
+  artworkSection: { marginTop: 24, gap: 12 },
+  artworkLink: {
+    alignSelf: 'flex-start', minHeight: 48, paddingHorizontal: 14, justifyContent: 'center',
   },
+  artworkLinkText: { color: SANCTUARY_TOKENS.cyanSoft, fontSize: 14, fontWeight: '700' },
+  cardTextColPreview: { alignSelf: 'stretch' },
+  previewRoot: { flex: 1, paddingHorizontal: 16, gap: 12, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  previewTitle: { flex: 1, color: SANCTUARY_TOKENS.textPrimary, fontSize: 24, fontFamily: SANCTUARY_FONTS.serif },
+  previewImage: { flex: 1, width: '100%' },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
