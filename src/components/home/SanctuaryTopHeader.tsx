@@ -262,16 +262,16 @@ const styles = StyleSheet.create({
   },
   maxContentMobile: {
     width: '100%',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
   },
   headerGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   iconBtn48: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
   },
   centerFill: {
     flex: 1,
@@ -281,12 +281,12 @@ const styles = StyleSheet.create({
   brandBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
     minHeight: 44,
   },
   brandBadge: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(103, 243, 255, 0.53)',
@@ -295,17 +295,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   brandArt: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
   },
   brandWordmark: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 23,
-    letterSpacing: -0.5,
+    fontSize: 20,
+    letterSpacing: -0.4,
     color: SANCTUARY_TOKENS.textPrimary,
   },
   brandWordmarkCompact: {
-    fontSize: 20,
+    fontSize: 18,
   },
   cyanAccent: {
     color: SANCTUARY_TOKENS.cyan,
