@@ -2,14 +2,15 @@ import { v, ConvexError } from "convex/values";
 import { internalQuery, mutation, query } from "./_generated/server";
 import { requireUser } from "./lib/auth";
 import { isAllowedPersonaPreset } from "./lib/persona";
+import {
+    areValidNotificationPrefs,
+    areValidTraitSliders,
+    notificationPrefsValidator,
+    traitSlidersValidator,
+} from "./lib/validators";
 
 const MAX_NAME_CHARS = 40;
 const MAX_SMALL_TEXT_CHARS = 50;
-const MAX_JSON_CHARS = 5000;
-
-function tooBig(value: unknown): boolean {
-    return value !== undefined && JSON.stringify(value).length > MAX_JSON_CHARS;
-}
 
 // The signed-in person's own profile. Returns null if nobody is signed in.
 export const getUser = query({
@@ -110,14 +111,14 @@ export const completeOnboarding = mutation({
                 voiceId: v.optional(v.string()),
                 name: v.optional(v.string()),
                 personaPreset: v.optional(v.string()),
-                traitSliders: v.optional(v.any()),
+                traitSliders: v.optional(traitSlidersValidator),
             })
         ),
         preferences: v.optional(
             v.object({
                 theme: v.optional(v.string()),
                 soundEnabled: v.optional(v.boolean()),
-                notificationPrefs: v.optional(v.any()),
+                notificationPrefs: v.optional(notificationPrefsValidator),
             })
         ),
     },
@@ -137,8 +138,8 @@ export const completeOnboarding = mutation({
             (args.companion?.voiceId !== undefined && args.companion.voiceId.length > MAX_SMALL_TEXT_CHARS) ||
             (preset !== undefined && !isAllowedPersonaPreset(preset)) ||
             (args.preferences?.theme !== undefined && !["day", "night", "dark", "light", "system"].includes(args.preferences.theme)) ||
-            tooBig(args.companion?.traitSliders) ||
-            tooBig(args.preferences?.notificationPrefs)
+            !areValidTraitSliders(args.companion?.traitSliders) ||
+            !areValidNotificationPrefs(args.preferences?.notificationPrefs)
         ) {
             throw new ConvexError("Check your name and companion choices.");
         }
