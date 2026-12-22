@@ -163,13 +163,13 @@ export function SanctuaryTopHeader() {
           </Pressable>
         </View>
 
-        {/* Right: Sparks + Bell + Companion Avatar */}
+        {/* Right: Sparks + Companion Avatar (Figma header) */}
         <View style={[styles.headerGroup, isCompactPhone && { gap: 8 }]}>
           <Pressable
             onPress={() =>
               Alert.alert(
                 `${sparks} Kindred Sparks`,
-                'Earned through eligible completed Journey activities. Spend them in the Kindred Boutique.'
+                'Sparks are earned through eligible completed Journey activities. They are never sold.'
               )
             }
             accessibilityRole="button"
@@ -183,31 +183,10 @@ export function SanctuaryTopHeader() {
             >
               <ExpoImage
                 source={HOME_EMOJIS.spark}
-                style={{ width: 22, height: 22 }}
+                style={{ width: 24, height: 24 }}
                 contentFit="contain"
               />
               <Text style={styles.sparksCount}>{sparks}</Text>
-              {!isCompactPhone && <Text style={styles.sparksLabel}>Sparks</Text>}
-            </LuminousGlass>
-          </Pressable>
-
-          <Pressable
-            onPress={() =>
-              Alert.alert(
-                'Calm Notifications',
-                'No urgent alerts. Your sanctuary is quiet and waiting whenever you need a moment.'
-              )
-            }
-            accessibilityRole="button"
-            accessibilityLabel="Notifications"
-            style={({ pressed }) => [pressed && styles.pressed]}
-          >
-            <LuminousGlass radius={12} style={styles.iconBtn48} contentStyle={styles.centerFill}>
-              <ExpoImage
-                source={HOME_EMOJIS.bell}
-                style={{ width: 34, height: 34 }}
-                contentFit="contain"
-              />
             </LuminousGlass>
           </Pressable>
 
@@ -321,12 +300,12 @@ const styles = StyleSheet.create({
   },
   brandWordmark: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 27,
-    letterSpacing: -0.65,
+    fontSize: 23,
+    letterSpacing: -0.5,
     color: SANCTUARY_TOKENS.textPrimary,
   },
   brandWordmarkCompact: {
-    fontSize: 21,
+    fontSize: 20,
   },
   cyanAccent: {
     color: SANCTUARY_TOKENS.cyan,

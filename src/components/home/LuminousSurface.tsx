@@ -26,10 +26,10 @@ export const SANCTUARY_TOKENS = {
   cyan: '#5CEBFF',
   cyanBright: '#67F3FF',
   cyanSoft: '#9DF6FF',
-  gold: '#F2D082',
+  gold: '#EAC477',
   textPrimary: '#F2FAFF',
   textHero: '#F8F7FC',
-  textMuted: '#A6CAE2',
+  textMuted: '#9FB2CC',
   textQuote: '#EEE8FC',
   headerBg: 'rgba(8, 17, 38, 0.82)',
 };

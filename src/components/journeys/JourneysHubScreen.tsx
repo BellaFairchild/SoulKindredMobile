@@ -99,12 +99,11 @@ export function JourneysHubScreen() {
     const manifest = useMemo(() => getSceneManifest(selectedDest), [selectedDest]);
     const destination = JOURNEY_DESTINATIONS[selectedDest];
 
-    const isDark = theme.mode === "dark";
     const cardStyle = [
         styles.card,
         {
-            backgroundColor: isDark ? "rgba(30, 41, 59, 0.72)" : theme.neutral,
-            borderColor: theme.userBubbleBorder,
+            backgroundColor: "rgba(13, 24, 52, 0.84)",
+            borderColor: "rgba(92, 235, 255, 0.3)",
         },
     ];
 

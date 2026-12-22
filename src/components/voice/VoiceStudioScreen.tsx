@@ -218,8 +218,8 @@ export function VoiceStudioScreen() {
         }
     }
 
-    const cardBg = isLight ? "#F3F4F8" : "#111A36";
-    const cardBorder = isLight ? "#CBD5E1" : "#25325B";
+    const cardBg = "rgba(13, 24, 52, 0.84)";
+    const cardBorder = "rgba(92, 235, 255, 0.3)";
 
     if (status === undefined) {
         return (

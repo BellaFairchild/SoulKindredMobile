@@ -59,40 +59,40 @@ const lightTheme = {
 
 const darkTheme = {
     mode: "dark",
-    appBackground: "#030921", // Deep base
-    chatGradient: ["#1E293B", "#0F172A"] as const, // Using Neutral Dark gradient
+    appBackground: "#0A142C", // Midnight Sapphire
+    chatGradient: ["#0A142C", "#060D1E"] as const,
 
-    // Brand Colors
-    primary: "#38BDF8",
-    secondary: "#22D3EE",
-    accent: "#8B5CF6",
-    alert: "#F922FF",
-    neutral: "#FFFFFF",
-    neutralDark: "#1E293B",
+    // Brand Colors (Figma Design System)
+    primary: "#5CEBFF",
+    secondary: "#45B8BE",
+    accent: "#A78BFA",
+    alert: "#F49BE3",
+    neutral: "#111C3B",
+    neutralDark: "#292449",
 
     // Text-safe versions of the brand colors (easy to read on dark backgrounds)
-    primaryText: "#38BDF8",
-    secondaryText: "#22D3EE",
-    accentText: "#A78BFA",
-    alertText: "#F922FF",
+    primaryText: "#F2FAFF",
+    secondaryText: "#9FB2CC",
+    accentText: "#5CEBFF",
+    alertText: "#F49BE3",
 
     // Chat bubbles
-    userBubbleBg: "rgba(56, 189, 248, 0.25)", // Using Primary
-    userBubbleBorder: "rgba(56, 189, 248, 0.45)",
-    userBubbleText: "#EAFBFF",
+    userBubbleBg: "rgba(56, 189, 248, 0.25)",
+    userBubbleBorder: "rgba(92, 235, 255, 0.35)",
+    userBubbleText: "#F2FAFF",
 
-    aiBubbleBg: "rgba(139, 92, 246, 0.35)", // Using Accent
-    aiBubbleBorder: "rgba(139, 92, 246, 0.45)",
-    aiBubbleText: "#FFE9FF",
+    aiBubbleBg: "rgba(13, 24, 52, 0.85)",
+    aiBubbleBorder: "rgba(92, 235, 255, 0.28)",
+    aiBubbleText: "#F2FAFF",
 
     // Mood glow colors
     moodColors: {
-        happy: { border: "#FFD166", shadow: "rgba(255,209,102,0.8)" },
-        calm: { border: "#7AF7F3", shadow: "rgba(122,247,243,0.8)" },
-        sad: { border: "#8ECAE6", shadow: "rgba(142,202,230,0.8)" },
-        anxious: { border: "#FF9AFB", shadow: "rgba(255,154,251,0.8)" },
-        overwhelmed: { border: "#FF6B6B", shadow: "rgba(255,107,107,0.8)" },
-        default: { border: "#38BDF8", shadow: "rgba(56, 189, 248, 0.5)" }
+        happy: { border: "#EAC477", shadow: "rgba(234,196,119,0.75)" },
+        calm: { border: "#5CEBFF", shadow: "rgba(92,235,255,0.75)" },
+        sad: { border: "#8ECAE6", shadow: "rgba(142,202,230,0.75)" },
+        anxious: { border: "#F49BE3", shadow: "rgba(244,155,227,0.75)" },
+        overwhelmed: { border: "#FF6B6B", shadow: "rgba(255,107,107,0.75)" },
+        default: { border: "#5CEBFF", shadow: "rgba(92, 235, 255, 0.5)" }
     },
     typography: {
         h1: "GoblinOne",
@@ -108,7 +108,7 @@ const darkTheme = {
 // --------------------------------------------------
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const system = useColorScheme();
-    const [themeChoice, setChoice] = useState<ThemeChoice>("system");
+    const [themeChoice, setChoice] = useState<ThemeChoice>("dark");
     const changed = useRef(false);
     useEffect(() => {
         let mounted = true;

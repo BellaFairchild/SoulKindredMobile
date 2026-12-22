@@ -39,14 +39,15 @@ export default function MemoryJournal() {
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
 
-    const cardBg = isLight ? "#F3F4F8" : "#111A36";
-    const cardBorder = isLight ? "#CBD5E1" : "#25325B";
+    const cardBg = "rgba(13, 24, 52, 0.84)";
+    const cardBorder = "rgba(92, 235, 255, 0.3)";
     const inputStyle = {
-        color: theme.primaryText,
-        fontSize: 16,
+        color: "#F2FAFF",
+        fontSize: 15,
         borderWidth: 1,
-        borderColor: theme.secondaryText,
-        borderRadius: 8,
+        borderColor: "rgba(92, 235, 255, 0.28)",
+        backgroundColor: "rgba(4, 10, 26, 0.72)",
+        borderRadius: 12,
         padding: 12,
     };
 

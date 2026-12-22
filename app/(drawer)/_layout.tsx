@@ -11,9 +11,9 @@ import { useTheme } from '@/context/AppTheme';
 export default function DrawerLayout() {
   const { theme } = useTheme() as any;
   const isLight = theme.mode === 'light';
-  // Leave a strip of the screen showing on small phones so it's easy to tap outside and close.
+  // Match Figma drawer width (~90% of mobile viewport, leaving a clear right strip to tap outside).
   const { width: screenWidth } = useWindowDimensions();
-  const drawerWidth = Math.min(310, Math.round(screenWidth * 0.85));
+  const drawerWidth = Math.min(360, Math.round(screenWidth * 0.89));
 
   const { isAuthenticated, isLoading } = useConvexAuth();
   const profile = useQuery(api.users.getUser, isAuthenticated ? {} : "skip");
@@ -24,11 +24,11 @@ export default function DrawerLayout() {
     <Drawer
       screenOptions={{
         headerShown: false,
-        drawerType: 'slide',
-        overlayColor: isLight ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.6)',
+        drawerType: 'front',
+        overlayColor: isLight ? 'rgba(0,0,0,0.35)' : 'rgba(2,6,18,0.72)',
         drawerStyle: {
           width: drawerWidth,
-          backgroundColor: theme.appBackground
+          backgroundColor: '#081126',
         },
       }}
       drawerContent={(props) => <SoulDrawerContent {...props} />}
