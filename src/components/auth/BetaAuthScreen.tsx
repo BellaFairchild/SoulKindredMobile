@@ -20,6 +20,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { ADULTS_ONLY_MESSAGE, birthDateStatus } from '@/constants/age';
 import { rememberAgePass } from '@/auth/ageAttestation';
+import { AuthErrorContext, findEmailCodeFactor, formatAuthError } from '@/auth/clerkErrors';
 import { HOME_IMAGES } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
@@ -28,7 +29,15 @@ import {
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
 
-type Step = 'age' | 'signup' | 'verify' | 'login' | 'resetEmail' | 'resetCode';
+type Step =
+  | 'age'
+  | 'signup'
+  | 'verify'
+  | 'login'
+  | 'loginEmail'
+  | 'loginCode'
+  | 'resetEmail'
+  | 'resetCode';
 
 export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   const router = useRouter();
@@ -46,16 +55,27 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   const [busy, setBusy] = useState(false);
 
   const signupStartedFor = useRef('');
+  const emailCodeAddressId = useRef('');
   const lock = useRef(false);
 
   function changeStep(next: Step) {
     setError('');
     setNotice('');
     setCode('');
+    if (next === 'signup') {
+      signupStartedFor.current = '';
+    }
+    if (next === 'login' || next === 'loginEmail') {
+      emailCodeAddressId.current = '';
+    }
     setStep(next);
   }
 
-  async function act(fn: () => Promise<void> | void, fallback: string) {
+  async function act(
+    fn: () => Promise<void> | void,
+    fallback: string,
+    context: AuthErrorContext
+  ) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -63,8 +83,13 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
     setNotice('');
     try {
       await fn();
-    } catch {
-      setError(fallback);
+    } catch (err) {
+      const mapped = formatAuthError(err, fallback, context);
+      if (mapped.alreadySignedIn) {
+        router.replace('/');
+        return;
+      }
+      setError(mapped.message);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -99,7 +124,7 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           await registration.signUp.prepareEmailAddressVerification({ strategy: 'email_code' });
           setPassword('');
           changeStep('verify');
-        }, 'Couldn’t start sign-up. Check your email and password requirements, then try again. If you already have an account, sign in.');
+        }, 'Couldn’t start sign-up. Check your email and password requirements, then try again. If you already have an account, sign in.', 'signup');
       case 'verify':
         if (!registration.isLoaded || !code.trim()) return;
         return act(async () => {
@@ -114,18 +139,49 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           rememberAgePass(result.createdUserId);
           await registration.setActive({ session: result.createdSessionId });
           router.replace('/');
-        }, 'That code didn’t work. Check it or request a new code.');
+        }, 'That code didn’t work. Check it or request a new code.', 'code');
       case 'login':
         if (!login.isLoaded || !email.trim() || !password) return;
         return act(async () => {
           const result = await login.signIn.create({ identifier: email.trim(), password });
+          if (result.status !== 'complete' || !result.createdSessionId) {
+            setError('This account requires another sign-in step. Try signing in with an email code.');
+            return;
+          }
+          await login.setActive({ session: result.createdSessionId });
+          router.replace('/');
+        }, 'Couldn’t sign in. Check your email and password, or sign in with an email code.', 'login');
+      case 'loginEmail':
+        if (!login.isLoaded || !email.trim()) return;
+        return act(async () => {
+          const attempt = await login.signIn.create({ identifier: email.trim() });
+          const factor = findEmailCodeFactor(attempt.supportedFirstFactors);
+          if (!factor) {
+            setError('Email-code sign-in isn’t available for this account. Try signing in with your password.');
+            return;
+          }
+          await login.signIn.prepareFirstFactor({
+            strategy: 'email_code',
+            emailAddressId: factor.emailAddressId,
+          });
+          emailCodeAddressId.current = factor.emailAddressId;
+          setPassword('');
+          changeStep('loginCode');
+        }, 'Couldn’t send a sign-in code. Check your email address and try again.', 'login');
+      case 'loginCode':
+        if (!login.isLoaded || !code.trim()) return;
+        return act(async () => {
+          const result = await login.signIn.attemptFirstFactor({
+            strategy: 'email_code',
+            code: code.trim(),
+          });
           if (result.status !== 'complete' || !result.createdSessionId) {
             setError('This account requires another sign-in step. Contact support to continue.');
             return;
           }
           await login.setActive({ session: result.createdSessionId });
           router.replace('/');
-        }, 'Couldn’t sign in. Check your email and password or reset your password.');
+        }, 'That code didn’t work. Check it or request a new code.', 'code');
       case 'resetEmail':
         if (!login.isLoaded || !email.trim()) return;
         return act(async () => {
@@ -135,7 +191,7 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           });
           setPassword('');
           changeStep('resetCode');
-        }, 'Couldn’t request a reset. Check your email and try again later.');
+        }, 'Couldn’t request a reset. Check your email or try signing in with an email code.', 'reset');
       case 'resetCode':
         if (!login.isLoaded || !code.trim() || !password) return;
         return act(async () => {
@@ -154,7 +210,7 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           }
           await login.setActive({ session: completed.createdSessionId });
           router.replace('/');
-        }, 'Couldn’t reset your password. Check the code and password requirements.');
+        }, 'Couldn’t reset your password. Check the code and password requirements.', 'reset');
     }
   }
 
@@ -163,6 +219,8 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
     signup: 'CREATE ACCOUNT',
     verify: 'VERIFY EMAIL',
     login: 'WELCOME BACK',
+    loginEmail: 'EMAIL CODE SIGN-IN',
+    loginCode: 'ENTER CODE',
     resetEmail: 'PASSWORD RECOVERY',
     resetCode: 'NEW PASSWORD',
   };
@@ -172,6 +230,8 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
     signup: 'Create your account',
     verify: 'Check your email',
     login: 'Return to your sanctuary',
+    loginEmail: 'Sign in with a code',
+    loginCode: 'Check your email',
     resetEmail: 'Reset your password',
     resetCode: 'Choose a new password',
   };
@@ -181,12 +241,15 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
     signup: 'Send verification code',
     verify: 'Verify email',
     login: 'Sign in',
+    loginEmail: 'Send sign-in code',
+    loginCode: 'Sign in',
     resetEmail: 'Send reset code',
     resetCode: 'Reset password',
   };
 
+  const isSignupStep = step === 'signup' || step === 'verify';
   const canSubmit =
-    !busy && (step === 'age' || (mode === 'signup' ? registration.isLoaded : login.isLoaded));
+    !busy && (step === 'age' || (isSignupStep ? registration.isLoaded : login.isLoaded));
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -251,8 +314,13 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                 </View>
               )}
 
-              {['signup', 'login', 'resetEmail'].includes(step) && (
+              {['signup', 'login', 'loginEmail', 'resetEmail'].includes(step) && (
                 <View style={styles.fieldGroup}>
+                  {step === 'loginEmail' && (
+                    <Text style={styles.helperText}>
+                      We’ll email you a 6-digit code so you can sign in without a password.
+                    </Text>
+                  )}
                   <Text style={styles.label}>Email</Text>
                   <TextInput
                     accessibilityLabel="Email"
@@ -269,7 +337,7 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                 </View>
               )}
 
-              {(step === 'verify' || step === 'resetCode') && (
+              {(step === 'verify' || step === 'loginCode' || step === 'resetCode') && (
                 <View style={styles.fieldGroup}>
                   <Text style={styles.helperText}>Code sent to {email.trim()}</Text>
                   <Text style={styles.label}>Verification code</Text>
@@ -360,10 +428,42 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                         });
                         setCode('');
                         setNotice('A new code was sent.');
-                      }, 'Couldn’t resend the code yet. Try again shortly.')
+                      }, 'Couldn’t resend the code yet. Try again shortly.', 'code')
                     }
                   >
                     <Text style={styles.linkText}>Send another code</Text>
+                  </Pressable>
+                )}
+
+                {step === 'loginCode' && (
+                  <Pressable
+                    disabled={busy}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      void act(async () => {
+                        if (!login.isLoaded || !emailCodeAddressId.current) return;
+                        await login.signIn.prepareFirstFactor({
+                          strategy: 'email_code',
+                          emailAddressId: emailCodeAddressId.current,
+                        });
+                        setCode('');
+                        setNotice('A new sign-in code was sent.');
+                      }, 'Couldn’t resend the code yet. Try again shortly.', 'code')
+                    }
+                  >
+                    <Text style={styles.linkText}>Send another code</Text>
+                  </Pressable>
+                )}
+
+                {step === 'login' && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPassword('');
+                      changeStep('loginEmail');
+                    }}
+                  >
+                    <Text style={styles.linkText}>Sign in with email code (no password)</Text>
                   </Pressable>
                 )}
 
@@ -392,7 +492,7 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                   </Pressable>
                 )}
 
-                {step.startsWith('reset') && (
+                {(step.startsWith('reset') || step === 'loginEmail' || step === 'loginCode') && (
                   <Pressable
                     disabled={busy}
                     accessibilityRole="button"
@@ -401,11 +501,11 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                       changeStep('login');
                     }}
                   >
-                    <Text style={styles.linkText}>Back to sign in</Text>
+                    <Text style={styles.linkText}>Back to password sign in</Text>
                   </Pressable>
                 )}
 
-                {step === 'login' && (
+                {(step === 'login' || step === 'loginEmail') && (
                   <Link href="/(auth)/signup" style={styles.linkText}>
                     Create an account
                   </Link>
