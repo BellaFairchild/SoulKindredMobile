@@ -2,6 +2,8 @@
 
 > Aligned with [ROADMAP.md](../ROADMAP.md) (§6–7) and [AGENTS.md](../AGENTS.md), Dec 18, 2026. Current code is the implementation contract; future ideas require verification and approval.
 
+See the [Keepsakes, Rewards & Cozy Pets plan](KEEPSAKES_REWARDS_AND_COZY_PETS.md) for the owner-approved Hearthside asset collection, free optional starter pet direction, and phased asset creation. This does not change the live catalog or reward rules.
+
 ## Current canonical catalog
 Read `BOUTIQUE_CATALOG`, destination/keepsake definitions in `convex/lib/journeys.ts` and `redeemBoutiqueItem` / `toggleEquipItem` in `convex/journeys.ts`. The actual wallet, ledger and `boutiqueInventory` own the price and equip state. Do not import Ready Player Me/prototype catalog or trust device-supplied URLs, balances, ownership or prices. Aurora uses its active routes; no fifth bottom tab.
 
