@@ -60,3 +60,14 @@ The tiny-first-download target ships only the optimized Cabin and static fallbac
 The seven sets under `assets/images/sanctuaries/artwork/` are AI-generated illustrations created for Soul Kindred from Geekett Studio's approved art direction, with no interface baked into the pixels. They are illustrations, not screenshots or replacements for a 3D world, its camera, or the selected companion. Keep this distinction in marketing and in the app.
 
 Each world has a 1280 × 720 hero, 640 × 360 desktop card and 480 × 600 mobile card. The local, URL-free JPEGs total approximately 2.25 MB. Home uses Cabin and Journey cover art; World Map shows all seven sets and opens each hero. Moonflower Nook, Rainlight Study, Beach Bungalow, and Lake Cabin appear as artwork only, without new live entry points. Existing 3D scene files and static fallback posters are unchanged.
+
+## Kindred Critters Meshy models
+
+| Field | Record |
+| :--- | :--- |
+| Owner / public name | Geekett Studio |
+| Source | Original SoulKindred concept direction and approved generated references; Meshy-generated textured models exported on December 23, 2026 using a paid account with Private generation selected. The revised Gizmo sploot (not the earlier upright variant) and blue-green Pip are the approved versions. |
+| Repository location | [Mobile GLBs, manifest and notes](../assets/models/critters/) and [rendered JPEG previews](../assets/images/critters/). |
+| Rights | Meshy documents private paid-plan model ownership and commercial use subject to input rights: [Meshy model ownership](https://help.meshy.ai/en/articles/10137554-what-is-the-ownership-of-the-generated-models). These assets are provided for SoulKindred development; no additional third-party reuse or redistribution license is granted by this asset import. |
+| Optimization | Five embedded-texture GLBs, each under 2 MB, original geometry/UVs preserved, compressed JPEG/PNG textures, grounded metric scale. Exact bytes, triangles, texture dimensions and SHA-256 checksums recorded in the manifest. |
+| Verification / limits | All five imported and rendered in Blender; no skeletons or animations. Scout and Pip exceed the provisional 6,000-triangle pet target slightly. No Android device or runtime benchmarking yet. Stage as optional assets until approved integration and device tests; no code or app feature flag changes. |

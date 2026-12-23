@@ -1,0 +1,217 @@
+[
+  {
+    "name": "Gizmo",
+    "asset": "Gizmo_French_Bulldog_Sploot.glb",
+    "triangles": 2804,
+    "source_bytes": 7510372,
+    "mobile_bytes": 1314612,
+    "textures": [
+      {
+        "map": "color",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 304843
+      },
+      {
+        "map": "metallicRoughness",
+        "dimensions": [
+          512,
+          512
+        ],
+        "bytes": 107190
+      },
+      {
+        "map": "normal",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 768717
+      }
+    ],
+    "approx_dimensions_m": [
+      0.159,
+      0.227,
+      0.5
+    ],
+    "sha256": "ac765479188c1eeddf75eb4b6db1002da2ca988dbf90c45c3530daddf1204e57",
+    "rigged": false,
+    "animations": 0,
+    "preview": "../../images/critters/Gizmo_French_Bulldog_Sploot.jpg",
+    "preview_sha256": "b16d471e6262248cb576259b344fb520a91c5c4d202dae815d35de2f7f123c04"
+  },
+  {
+    "name": "Ember",
+    "asset": "Ember_Ginger_Tabby.glb",
+    "triangles": 5440,
+    "source_bytes": 9214172,
+    "mobile_bytes": 1868040,
+    "textures": [
+      {
+        "map": "color",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 336258
+      },
+      {
+        "map": "metallicRoughness",
+        "dimensions": [
+          512,
+          512
+        ],
+        "bytes": 119107
+      },
+      {
+        "map": "normal",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 1153737
+      }
+    ],
+    "approx_dimensions_m": [
+      0.38,
+      0.178,
+      0.24
+    ],
+    "sha256": "608d47998e14f0c7217c0cb394e7786ab0714cb08ecc6b4a27e27ea9d64ec014",
+    "rigged": false,
+    "animations": 0,
+    "preview": "../../images/critters/Ember_Ginger_Tabby.jpg",
+    "preview_sha256": "2396c46f20fa9c59c4724eaf3305c0b9dda5953ac8047da9d105bba4011ee3a2"
+  },
+  {
+    "name": "Scout",
+    "asset": "Scout_Golden_Retriever.glb",
+    "triangles": 6908,
+    "source_bytes": 9663780,
+    "mobile_bytes": 1685164,
+    "textures": [
+      {
+        "map": "color",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 315459
+      },
+      {
+        "map": "metallicRoughness",
+        "dimensions": [
+          512,
+          512
+        ],
+        "bytes": 131765
+      },
+      {
+        "map": "normal",
+        "dimensions": [
+          768,
+          768
+        ],
+        "bytes": 783498
+      }
+    ],
+    "approx_dimensions_m": [
+      0.619,
+      0.489,
+      0.85
+    ],
+    "sha256": "70b230838143c3fe08b619c20564edac2b09c32f8300f1e892c8aa8cda79b515",
+    "rigged": false,
+    "animations": 0,
+    "preview": "../../images/critters/Scout_Golden_Retriever.jpg",
+    "preview_sha256": "2b564578ff52d5e025ccf22d95a79d15606ca5372638575f4cba77f329db1ee4"
+  },
+  {
+    "name": "Willow",
+    "asset": "Willow_Lop_Eared_Rabbit.glb",
+    "triangles": 5360,
+    "source_bytes": 9016584,
+    "mobile_bytes": 1743772,
+    "textures": [
+      {
+        "map": "color",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 273955
+      },
+      {
+        "map": "metallicRoughness",
+        "dimensions": [
+          512,
+          512
+        ],
+        "bytes": 108241
+      },
+      {
+        "map": "normal",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 1130812
+      }
+    ],
+    "approx_dimensions_m": [
+      0.181,
+      0.154,
+      0.32
+    ],
+    "sha256": "1d74f335654c702513d5a70c7d7095fc18a5ddf397eebd64aafaeb0a00e2b8a9",
+    "rigged": false,
+    "animations": 0,
+    "preview": "../../images/critters/Willow_Lop_Eared_Rabbit.jpg",
+    "preview_sha256": "97edb37485697a3650e78f62074c2e057c164ccd9e28321cffee4a76c85dd911"
+  },
+  {
+    "name": "Pip",
+    "asset": "Pip_Blue_Green_Parrot.glb",
+    "triangles": 6644,
+    "source_bytes": 10668936,
+    "mobile_bytes": 1892080,
+    "textures": [
+      {
+        "map": "color",
+        "dimensions": [
+          1024,
+          1024
+        ],
+        "bytes": 430649
+      },
+      {
+        "map": "metallicRoughness",
+        "dimensions": [
+          512,
+          512
+        ],
+        "bytes": 139595
+      },
+      {
+        "map": "normal",
+        "dimensions": [
+          768,
+          768
+        ],
+        "bytes": 896622
+      }
+    ],
+    "approx_dimensions_m": [
+      0.205,
+      0.3,
+      0.242
+    ],
+    "sha256": "926a4d7b6d6824136eec5b623e6035ad4929060d15cbd8b2c2bedceee59fef82",
+    "rigged": false,
+    "animations": 0,
+    "preview": "../../images/critters/Pip_Blue_Green_Parrot.jpg",
+    "preview_sha256": "fca22885165c81bf03c79a9fdcd45e85ad1f50c6a9e111f0dadba47445ede2b2"
+  }
+]
