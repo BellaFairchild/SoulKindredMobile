@@ -337,7 +337,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon="color-palette-outline"
               label="Atmosphere & Worlds"
-              subtitle="Day/night glow, soundscape, and world scene"
+              subtitle="Explore available sanctuary worlds"
               accent={SANCTUARY_TOKENS.gold}
               onPress={() => router.push('/settings/environment')}
             />
@@ -345,7 +345,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon="mic-outline"
               label="Permissions & Diagnostics"
-              subtitle="Microphone and audio session checks"
+              subtitle="Device permissions; voice is off in beta"
               onPress={() => router.push('/(drawer)/management')}
             />
           </LuminousGlass>

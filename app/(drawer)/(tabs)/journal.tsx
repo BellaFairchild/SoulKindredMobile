@@ -14,9 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 
 import { api } from '../../../convex/_generated/api';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { ownMatchingJournalRows } from '@/lib/journalExport';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { tabBarScrollPadding } from '@/constants/layout';
 import {
@@ -37,12 +39,18 @@ const PROMPTS = [
 ];
 
 export default function JournalScreen() {
+  const account = useAuroraAccountData();
+  if (!account.ready || !account.userId) return <ActivityIndicator accessibilityLabel="Loading your journal" />;
+  return <AccountJournal key={account.userId} userId={account.userId} />;
+}
+
+function AccountJournal({ userId }: { userId: string }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
 
-  const { isAuthenticated } = useConvexAuth();
-  const entries = useQuery(api.reflections.journal, isAuthenticated ? {} : 'skip');
+  const entries = useQuery(api.reflections.journal);
+  const isAuthenticated = true;
   const create = useMutation(api.reflections.createEntry);
   const edit = useMutation(api.reflections.editEntry);
   const remove = useMutation(api.reflections.deleteEntry);
@@ -57,12 +65,7 @@ export default function JournalScreen() {
   const [error, setError] = useState('');
   const lock = useRef(false);
 
-  const filteredEntries = useMemo(() => {
-    if (!entries) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((row) => row.text.toLowerCase().includes(q));
-  }, [entries, query]);
+  const filteredEntries = useMemo(() => ownMatchingJournalRows(entries, userId, query), [entries, userId, query]);
 
   function close() {
     setEditing(null);

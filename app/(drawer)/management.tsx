@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 
 import { requestMicPermission, ensureAudioSession } from '@/utils/permissions';
 import { APP_NAME } from '@/utils/constants';
+import { VOICE_ENABLED } from '@/constants/features';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
@@ -33,6 +34,7 @@ export default function ManagementScreen() {
   const [checking, setChecking] = useState(false);
 
   const handleAudio = async () => {
+    if (!VOICE_ENABLED) return;
     setChecking(true);
     try {
       const granted = await requestMicPermission();
@@ -71,16 +73,15 @@ export default function ManagementScreen() {
               </View>
               <View style={styles.flex1}>
                 <Text style={styles.kicker}>AUDIO PERMISSIONS</Text>
-                <Text style={styles.cardTitle}>Microphone & Voice Ready</Text>
+                <Text style={styles.cardTitle}>{VOICE_ENABLED ? "Microphone & Voice Ready" : "Voice is off in beta"}</Text>
               </View>
             </View>
 
             <Text style={styles.cardBody}>
-              Verify {APP_NAME} audio permissions so ambient playback and upcoming voice features
-              work smoothly on your device.
+              {VOICE_ENABLED ? `Verify ${APP_NAME} microphone permissions for voice features.` : "Ambient playback does not need microphone access. No microphone check is available in this beta."}
             </Text>
 
-            {micGranted !== null && (
+            {VOICE_ENABLED && micGranted !== null && (
               <View
                 style={[
                   styles.statusBanner,
@@ -98,7 +99,7 @@ export default function ManagementScreen() {
               </View>
             )}
 
-            <Pressable
+            {VOICE_ENABLED && <Pressable
               onPress={handleAudio}
               disabled={checking}
               style={({ pressed }) => [styles.ctaWrap, pressed && styles.pressed]}
@@ -114,7 +115,7 @@ export default function ManagementScreen() {
                   {checking ? 'Checking...' : 'Check Microphone & Audio'}
                 </Text>
               </LinearGradient>
-            </Pressable>
+            </Pressable>}
           </LuminousGlass>
 
           <LuminousGlass radius={22} contentStyle={styles.card}>

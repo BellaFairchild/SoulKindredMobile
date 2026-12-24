@@ -6,8 +6,7 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  Alert,
-  Linking,
+  ActivityIndicator,
   Platform,
   useWindowDimensions,
 } from 'react-native';
@@ -18,9 +17,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { useSoulKindred } from '@/state/useSoulKindred';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { useMutation } from 'convex/react';
+import { api } from '../../convex/_generated/api';
+import { BETA_PAYMENTS_ENABLED } from '@/constants/features';
 import { useAuth } from '@/auth/useAuth';
-import { useAppStore } from '@/state/store';
 import { useSubscription } from '@/context/SubscriptionContext';
 import {
   LuminousGlass,
@@ -31,49 +32,49 @@ import {
 import { SanctuarySubHeader } from '@/components/home/SanctuaryTopHeader';
 
 export default function ProfileScreen() {
+  const account = useAuroraAccountData();
+  if (!account.ready || !account.userId || !account.profile) {
+    return <ActivityIndicator accessibilityLabel="Loading your account" />;
+  }
+  return <AccountProfile key={account.userId} account={account} />;
+}
+
+function AccountProfile({ account }: { account: ReturnType<typeof useAuroraAccountData> }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
-
-  const { displayName, userPhotoUrl, setUser } = useSoulKindred();
   const { user, logout } = useAuth();
   const { isPremium } = useSubscription();
-  const daysTogether = useAppStore((s) => s.daysTogether);
-  const sparks = useAppStore((s) => s.sparks);
-  const level = useAppStore((s) => s.level);
-
-  const [nickname, setNickname] = useState(displayName || 'Friend');
-  const [notifications, setNotifications] = useState(true);
-  const [savedToast, setSavedToast] = useState(false);
-
-  const handleSave = () => {
-    const trimmed = nickname.trim();
-    setUser({ name: trimmed || 'Friend' });
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 1800);
-  };
-
-  const handleDeleteRequest = () => {
-    Alert.alert(
-      'Request Account Deletion',
-      'To permanently delete your account and wipe all stored data, please email support@soulkindred.com from your registered email address.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Email Support',
-          style: 'destructive',
-          onPress: () =>
-            Linking.openURL(
-              'mailto:support@soulkindred.com?subject=Account%20Deletion%20Request'
-            ),
-        },
-      ]
-    );
-  };
-
-  const emailAddress = user?.primaryEmailAddress?.emailAddress ?? '';
+  const { profile, progress, hub } = account;
+  const updateProfile = useMutation(api.users.updateProfile);
+  const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
+  const sparks = hub?.wallet.balance ?? '—';
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+  const nickname = draftName ?? profile?.name ?? '';
+  const emailAddress = profile?.email ?? (user?.id === account.userId ? user?.primaryEmailAddress?.emailAddress : '') ?? '';
+  const userPhotoUrl = user?.id === account.userId ? user?.imageUrl : undefined;
   const initial = (nickname.trim()[0] || emailAddress[0] || 'S').toUpperCase();
+  const canSave = !saving && draftName !== null && !!nickname.trim();
+
+  const handleSave = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    setStatus('');
+    try {
+      await updateProfile({ name: nickname.trim() });
+      setDraftName(null);
+      setStatus('Saved');
+    } catch {
+      setStatus('Couldn’t save. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteRequest = () => router.push('/(drawer)/settings');
 
   return (
     <View style={styles.root}>
@@ -89,9 +90,10 @@ export default function ProfileScreen() {
         rightSlot={
           <Pressable
             onPress={handleSave}
+            disabled={!canSave}
             style={({ pressed }) => [styles.saveHeaderBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.saveHeaderText}>{savedToast ? 'Saved' : 'Save'}</Text>
+            <Text style={styles.saveHeaderText}>{saving ? 'Saving…' : status === 'Saved' ? 'Saved' : 'Save'}</Text>
           </Pressable>
         }
       />
@@ -126,7 +128,7 @@ export default function ProfileScreen() {
 
             {!!emailAddress && <Text style={styles.userEmail}>{emailAddress}</Text>}
 
-            <Pressable
+            {BETA_PAYMENTS_ENABLED && <Pressable
               onPress={() => router.push(isPremium ? '/customer-center' : '/paywall')}
               style={({ pressed }) => [styles.memberPill, pressed && styles.pressed]}
             >
@@ -143,7 +145,7 @@ export default function ProfileScreen() {
               >
                 {isPremium ? 'Soul Plus Member' : 'Free Sanctuary · Upgrade'}
               </Text>
-            </Pressable>
+            </Pressable>}
           </LuminousGlass>
 
           {/* Stats Row */}
@@ -155,10 +157,6 @@ export default function ProfileScreen() {
             <LuminousGlass radius={20} style={styles.statWrap} contentStyle={styles.statCard}>
               <Text style={[styles.statVal, { color: SANCTUARY_TOKENS.gold }]}>{sparks}</Text>
               <Text style={styles.statLbl}>Kindred Sparks</Text>
-            </LuminousGlass>
-            <LuminousGlass radius={20} style={styles.statWrap} contentStyle={styles.statCard}>
-              <Text style={[styles.statVal, { color: '#C4B5FD' }]}>Lvl {level}</Text>
-              <Text style={styles.statLbl}>Soul Level</Text>
             </LuminousGlass>
           </View>
 
@@ -173,20 +171,23 @@ export default function ProfileScreen() {
                 <TextInput
                   style={styles.input}
                   value={nickname}
-                  onChangeText={setNickname}
+                  onChangeText={(value) => { setDraftName(value); setStatus(''); }}
+                  editable={!saving}
+                  accessibilityLabel="Preferred name"
                   placeholder="How should your companion greet you?"
                   placeholderTextColor="rgba(166, 202, 226, 0.5)"
                   maxLength={40}
                 />
               </View>
               <Text style={styles.fieldHint}>Used in daily greetings and reflections.</Text>
+              {!!status && <Text accessibilityLiveRegion="polite" style={styles.fieldHint}>{status}</Text>}
             </View>
 
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>Account Email</Text>
               <View style={[styles.inputWrap, styles.inputDisabled]}>
                 <Ionicons name="mail-outline" size={18} color={SANCTUARY_TOKENS.textMuted} />
-                <Text style={styles.readonlyText}>{emailAddress || 'Signed in locally'}</Text>
+                <Text style={styles.readonlyText}>{emailAddress || 'Email unavailable'}</Text>
               </View>
             </View>
           </LuminousGlass>
@@ -195,42 +196,13 @@ export default function ProfileScreen() {
           <LuminousGlass radius={24} contentStyle={styles.cardPad}>
             <Text style={styles.sectionKicker}>ACCOUNT & PREFERENCES</Text>
 
-            <Pressable
-              onPress={() => router.push('/customer-center')}
-              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
-            >
-              <View style={[styles.rowIcon, { backgroundColor: 'rgba(242, 208, 130, 0.14)' }]}>
-                <Ionicons name="card-outline" size={19} color={SANCTUARY_TOKENS.gold} />
-              </View>
-              <View style={styles.flex1}>
-                <Text style={styles.rowTitle}>Subscription Plan</Text>
-                <Text style={styles.rowSub}>
-                  {isPremium ? 'Manage your Soul Plus plan' : 'Explore Soul Plus benefits'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={SANCTUARY_TOKENS.textMuted} />
-            </Pressable>
-
-            <View style={styles.divider} />
-
-            <Pressable
-              onPress={() => setNotifications((n) => !n)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: notifications }}
-              style={({ pressed }) => [styles.rowBtn, pressed && styles.pressed]}
-            >
-              <View style={[styles.rowIcon, { backgroundColor: 'rgba(92, 235, 255, 0.14)' }]}>
-                <Ionicons name="notifications-outline" size={19} color={SANCTUARY_TOKENS.cyan} />
-              </View>
+            <View style={styles.rowBtn}>
+              <View style={styles.rowIcon}><Ionicons name="notifications-outline" size={19} color={SANCTUARY_TOKENS.cyan} /></View>
               <View style={styles.flex1}>
                 <Text style={styles.rowTitle}>Calm Check-In Reminders</Text>
-                <Text style={styles.rowSub}>Gentle daily nudges, never noisy</Text>
+                <Text style={styles.rowSub}>Not available in this beta.</Text>
               </View>
-              <View style={[styles.switchTrack, notifications && styles.switchTrackOn]}>
-                <View style={[styles.switchThumb, notifications && styles.switchThumbOn]} />
-              </View>
-            </Pressable>
-
+            </View>
             <View style={styles.divider} />
 
             <Pressable
@@ -281,7 +253,7 @@ export default function ProfileScreen() {
           </LuminousGlass>
 
           <Pressable onPress={handleDeleteRequest} style={styles.deleteBtn}>
-            <Text style={styles.deleteText}>Request Account Deletion</Text>
+            <Text style={styles.deleteText}>Manage Account Deletion in Settings</Text>
           </Pressable>
         </View>
       </ScrollView>
