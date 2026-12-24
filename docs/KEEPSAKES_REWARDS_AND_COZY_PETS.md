@@ -17,7 +17,7 @@ Create beautiful little 3D versions of the existing collectibles rather than inv
 | Pressed Fern Leaf | First completed Serenity Garden ritual | Fern pressed in a small warm wooden frame |
 | Quiet Starlight Bell | Resting Room ritual or eligible Quiet Together session | Small silver moon-shaped bell with indigo ribbon, displayed silently |
 
-The existing reward records and their unlock rules stay as they are. The six Hearthside concept briefs are approved for visual development; final asset approvals and mobile integration are separate. A user can privately view each one in their Keepsake cabinet or Journey Passport. No requirement to disclose feelings or finish an activity.
+The existing reward records and their unlock rules stay as they are: `warm_ember_ash`, `smooth_lake_pebble`, `pressed_fern_leaf` and `soft_starlight_bell`. Amber Hearth Lantern (`lantern_amber`, 30 Sparks) and Sage Knit Throw (`knit_throw_sage`, 50 Sparks) are Boutique décor, not additional ritual rewards. The six Hearthside concept briefs are approved for visual development; final asset approvals and mobile integration are separate. A user can privately view each one in their Keepsake cabinet or Journey Passport. No requirement to disclose feelings or finish an activity.
 
 ## 2. Kindred Boutique: choose the little things that make a room your own
 
@@ -46,11 +46,11 @@ The approved feature name is **Cozy Pets**. Pets are optional little residents o
 | Pet idea | Personality and place | First animation |
 |---|---|---|
 | Ember, ginger tabby | Curl up by the hearth on a round rug | Slow breathing, occasional stretch |
-| Gizmo-inspired French Bulldog | Nap in a leather chair-side basket | Gentle breathing, blink, little ear twitch |
+| Gizmo, fawn French Bulldog | Relax in the approved sploot pose with hind legs stretched out | Gentle breathing, blink, little ear twitch |
 | Willow, lop-eared rabbit | Snuggle next to the Moonflower swing | Quiet nose twitch, loaf pose |
 | Scout, golden retriever | Relax at the end of the lake dock | Sit or lie down, occasional tail movement |
-| Fern, forest squirrel | Visit the garden from a distance | Brief sit, tiny paw movement |
-| Pip, songbird | Perch outside the cabin window or porch | Subtle head tilt; song off by default |
+| Fern, forest squirrel (future concept only) | Visit the garden from a distance | Brief sit, tiny paw movement |
+| Pip, blue-and-green parrot | Curious, confident, playful and a little sassy; supervise Rainlight Study from the window | Cheeky head tilt, feather fluff; no squawking or sounds by default |
 
 **Approved first two pets:** Ember the sleeping ginger tabby (first) and a French Bulldog (Frenchie, second). A cat curled by the hearth immediately tells the cozy Cabin story and can work with a nearly motionless pose. Avoid moving around the room, jumping on the furniture, or having complex reactions in the first version.
 
@@ -83,7 +83,7 @@ Let the room grow slowly without saying that users have to check in every day. R
 5. Amber Hearth Lantern
 6. Sage Knit Throw
 
-Then give Ember the tabby one standalone pet concept and a plain resting rug. Start with preview art, not a fully animated creature. This gives us a coherent little collection that is emotionally meaningful, visually recognizable, and affordable to build.
+The six Hearthside models and five Kindred Critters (Ember, Gizmo, Willow, Scout, Pip) have now been created as textured mobile GLBs and rendered for preview; they are not implemented in the app. The models are stored privately, with only approved still previews and documentation eligible for public GitHub. Final Hearthside review and real-device compatibility remain pending. Then give Ember the tabby a plain resting rug. Start with preview art, not a fully animated creature. This gives us a coherent little collection that is emotionally meaningful, visually recognizable, and affordable to build.
 
 **Collection B – Cozy Pets and Cabin furnishings:** cat (first), French Bulldog (second), pet basket, clay kettle, tea mug, journal stack and cushion.
 
@@ -111,4 +111,4 @@ Then give Ember the tabby one standalone pet concept and a plain resting rug. St
 **Concept brief:** A tiny softly glowing amber ember beneath a clear glass dome on a small natural wood base. Semi-realistic stylized 3D, tactile materials, warm amber light, no flames or smoke. Display on the approved carved cedar shelf near the Cabin hearth. Earned through the first completed Worry Fire ritual.
 - [x] Review concept artwork.
 - [ ] Approve final visual design.
-- [ ] Create optimized GLB, thumbnail and still-image fallback.
+- [x] Create optimized Meshy/Blender GLB and actual rendered preview, stored privately.\n- [ ] Complete Android fallback, placement and performance testing.
