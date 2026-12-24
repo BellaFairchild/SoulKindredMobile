@@ -9,10 +9,12 @@ import {
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { ownMatchingJournalRows, formatJournalExport } from '@/lib/journalExport';
 import { WELLNESS_EMOJIS } from '@/components/home/SanctuaryAssets';
 import {
   SoulScreen,
@@ -34,9 +36,15 @@ const GRATITUDE_PROMPTS = [
 ];
 
 export default function JournalScreen() {
+  const account = useAuroraAccountData();
+  if (!account.ready || !account.userId) return <ActivityIndicator accessibilityLabel="Loading your journal" />;
+  return <AccountJournal key={account.userId} userId={account.userId} />;
+}
+
+function AccountJournal({ userId }: { userId: string }) {
   const router = useRouter();
-  const { isAuthenticated } = useConvexAuth();
-  const entries = useQuery(api.reflections.journal, isAuthenticated ? {} : 'skip');
+  const entries = useQuery(api.reflections.journal);
+  const isAuthenticated = true;
   const create = useMutation(api.reflections.createEntry);
   const edit = useMutation(api.reflections.editEntry);
   const remove = useMutation(api.reflections.deleteEntry);
@@ -45,6 +53,8 @@ export default function JournalScreen() {
   const [draft, setDraft] = useState('');
   const [original, setOriginal] = useState('');
   const [query, setQuery] = useState('');
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [promptIdx, setPromptIdx] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -52,12 +62,7 @@ export default function JournalScreen() {
   const [error, setError] = useState('');
   const lock = useRef(false);
 
-  const filteredEntries = useMemo(() => {
-    if (!entries) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((row) => row.text.toLowerCase().includes(q));
-  }, [entries, query]);
+  const filteredEntries = useMemo(() => ownMatchingJournalRows(entries, userId, query), [entries, userId, query]);
 
   function close() {
     setEditing(null);
@@ -69,6 +74,7 @@ export default function JournalScreen() {
   }
 
   function open(id: Id<'journals'> | 'new', text = '') {
+    setConfirmExport(false);
     setEditing(id);
     setDraft(text);
     setOriginal(text);
@@ -84,27 +90,18 @@ export default function JournalScreen() {
   }
 
   async function handleExport() {
-    if (!entries?.length) {
-      Alert.alert('Nothing to export yet', 'Write a private journal entry first.');
-      return;
-    }
-    const formatted = entries
-      .map((row) => {
-        const d = new Date(row.timestamp).toLocaleDateString(undefined, {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-        });
-        return `${d}\n${row.text.trim()}`;
-      })
-      .join('\n\n---\n\n');
+    if (!confirmExport || exporting || !filteredEntries.length) return;
+    setConfirmExport(false);
+    setExporting(true);
     try {
       await Share.share({
         title: 'SoulKindred Journal Export',
-        message: formatted,
+        message: formatJournalExport(filteredEntries),
       });
     } catch {
-      Alert.alert('Export cancelled', 'Your entries remain safely stored in your private journal.');
+      Alert.alert('Could not open sharing', 'Your entries remain safely stored in your private journal.');
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -149,7 +146,7 @@ export default function JournalScreen() {
         <GlassCard>
           <BodyText>
             Private by default. Only you can read your entries—they are never sent to analytics or
-            shared externally.
+            shared externally unless you explicitly choose to share them.
           </BodyText>
 
           <FieldLabel>Your reflection</FieldLabel>
@@ -240,17 +237,27 @@ export default function JournalScreen() {
                 onPress={() => router.push('/(drawer)/vault')}
               />
               <GlassButton
-                label="Export"
-                disabled={!entries?.length}
-                onPress={() => void handleExport()}
+                label={`Export ${filteredEntries.length} shown`}
+                disabled={!filteredEntries.length || exporting}
+                onPress={() => setConfirmExport(true)}
               />
             </View>
 
+            {confirmExport && (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmTitle}>Share {filteredEntries.length} shown {filteredEntries.length === 1 ? 'entry' : 'entries'}?</Text>
+                <BodyText>Only the entries currently shown by your search will be included (up to 50 recent entries). They contain private text. Continue only if you want to open your device's sharing options.</BodyText>
+                <View style={styles.btnRow}>
+                  <GlassButton label="Cancel" onPress={() => setConfirmExport(false)} />
+                  <GlassButton label="Continue to share" disabled={!filteredEntries.length || exporting} onPress={() => void handleExport()} />
+                </View>
+              </View>
+            )}
             <FieldLabel>Search entries</FieldLabel>
             <TextInput
               accessibilityLabel="Search entries"
               value={query}
-              onChangeText={setQuery}
+              onChangeText={(value) => { setConfirmExport(false); setQuery(value); }}
               placeholder="Search past reflections..."
               placeholderTextColor="rgba(159, 178, 204, 0.55)"
               style={SOUL_INPUT_STYLE}
