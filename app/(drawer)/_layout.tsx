@@ -1,3 +1,4 @@
+import { useAuth } from "@clerk/clerk-expo";
 import { Redirect } from "expo-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { ActivityIndicator } from "react-native";
@@ -15,13 +16,15 @@ export default function DrawerLayout() {
   const { width: screenWidth } = useWindowDimensions();
   const drawerWidth = Math.min(310, Math.round(screenWidth * 0.85));
 
+  const { userId, isLoaded } = useAuth();
   const { isAuthenticated, isLoading } = useConvexAuth();
-  const profile = useQuery(api.users.getUser, isAuthenticated ? {} : "skip");
-  if (isLoading || (isAuthenticated && profile === undefined)) return <ActivityIndicator accessibilityLabel="Loading your profile" />;
-  if (!profile?.adultConfirmed || !profile.onboardingComplete || profile.deletionPending) return <Redirect href="/" />;
+  const profile = useQuery(api.users.getUser, isAuthenticated && userId ? {} : "skip");
+  if (!isLoaded || isLoading || (isAuthenticated && userId && (profile === undefined || (profile && profile.clerkId !== userId)))) return <ActivityIndicator accessibilityLabel="Loading your profile" />;
+  if (!isAuthenticated || !userId || !profile?.adultConfirmed || !profile.onboardingComplete || profile.deletionPending) return <Redirect href="/" />;
 
   return (
     <Drawer
+      key={userId}
       screenOptions={{
         headerShown: false,
         drawerType: 'slide',

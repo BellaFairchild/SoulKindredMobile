@@ -229,3 +229,14 @@ All are **Not run / planned**, not prerequisites falsely retrofitted onto the ex
 - [ ] Store evidence later: verified current platform requirements, actual screenshots/footage, separate closed test/store sandbox if applicable, approved CAD localized pricing/trial terms, opted-in or in-app day-five renewal notice. Do not enable live billing or voice; see [rewards test plan](REWARDS_TEST_PLAN.md).
 
 Preserve all A01–A16 evidence and A10 deletion-last ordering. Public store readiness is a distinct owner-approved gate, not claimed by these draft cases.
+
+### Account consistency regression (before private Android beta sign-off)
+
+Use only two disposable adult development accounts. Never test with real journal text.
+
+- [ ] On account A, compare Home, drawer and Profile: Sparks and Days Together agree, including zero and opt-out; no demo totals or invented level.
+- [ ] Change A's preferred name; a failed save must say it failed. Reopen the app and confirm only a successful save remains. Account B never sees A's name or unsaved draft.
+- [ ] Edit A's Kindred name, look, personality and memory choice. Reopen and verify the saved Kindred and same conversation history. Account B must not see A's Kindred or settings.
+- [ ] Confirm Soul Vault shows only A's earned/owned items; Journal opens without a paid gate. B's fresh collection is empty.
+- [ ] Open Settings → Permissions & Diagnostics with voice disabled; no recording permission prompt or microphone check appears.
+- [ ] When testing a build with Journal Export: create two different synthetic entries, search for one, choose Export, confirm the exact count, and verify the share sheet contains only that entry. Cancel confirmation and verify no share sheet. Sign out/switch accounts and verify previous text is not visible. Never actually send test entries to a third party.

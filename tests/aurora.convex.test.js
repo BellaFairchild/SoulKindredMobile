@@ -108,3 +108,33 @@ test("failed Aurora writes leave a new account at zero and do not leak across us
     expect(await b.query(api.progress.getSummary, {})).toMatchObject({ lifetimeDays: 0 });
     expect(await b.query(api.journeys.getHubSummary, {})).toMatchObject({ wallet: { balance: 0 } });
 });
+
+test("profile changes persist, remain account-specific, and invalid edits preserve saved name", async () => {
+    const t = setup();
+    const a = await onboard(t, "profile-a");
+    const b = await onboard(t, "profile-b");
+    await a.mutation(api.users.updateProfile, { name: "  Alex  " });
+    expect(await tester(t, "profile-a").query(api.users.getUser)).toMatchObject({ name: "Alex", clerkId: "profile-a" });
+    expect(await b.query(api.users.getUser)).toMatchObject({ name: "QA", clerkId: "profile-b" });
+    await expect(a.mutation(api.users.updateProfile, { name: " " })).rejects.toThrow();
+    await expect(t.mutation(api.users.updateProfile, { name: "Intruder" })).rejects.toThrow();
+    expect(await a.query(api.users.getUser)).toMatchObject({ name: "Alex" });
+});
+
+test("active account screens no longer read prototype progress, profile, companion or vault state", () => {
+    const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+    for (const path of ["src/components/nav/SoulDrawerContent.tsx", "app/(drawer)/profile.tsx", "app/(drawer)/companion.tsx", "app/(drawer)/vault.tsx"]) {
+        const screen = read(path);
+        expect(screen).toContain("useAuroraAccountData");
+        expect(screen).not.toMatch(/useAppStore|useSoulKindred/);
+    }
+    expect(read("app/(drawer)/_layout.tsx")).toContain("profile.clerkId !== userId");
+    expect(read("app/(drawer)/profile.tsx")).toContain("key={account.userId}");
+    expect(read("app/(drawer)/profile.tsx")).toContain("await updateProfile");
+    expect(read("src/components/beta/ProfileEditor.tsx")).toContain("result?.userId === account.userId");
+    expect(read("app/(drawer)/vault.tsx")).not.toMatch(/paywall|slice\(0, 7\)/);
+    expect(read("app/(drawer)/management.tsx")).toContain("if (!VOICE_ENABLED) return");
+    for (const route of ["identity","personality","voice"]) {
+        expect(read("app/settings/" + route + ".tsx")).toContain("<ProfileEditor companion");
+    }
+});
