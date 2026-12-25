@@ -16,23 +16,35 @@ import { useRouter } from 'expo-router';
 import { useConvexAuth, useQuery } from 'convex/react';
 import * as Crypto from 'expo-crypto';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Image as ExpoImage } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 
 import { api } from '../../../convex/_generated/api';
 import { useChat } from '@/hooks/useChat';
 import { detectSafetyConcern } from '../../../convex/lib/safety';
-import { tabBarScrollPadding } from '@/constants/layout';
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 import ChatBubble from './ChatBubble';
 import { HOME_IMAGES } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
-  AuroraHairline,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
+import {
+  SanctuaryTopHeader,
+  SANCTUARY_HEADER_HEIGHT,
+} from '@/components/home/SanctuaryTopHeader';
+import {
+  PageTitle,
+  GlassCard,
+  GlassButton,
+  GradientButton,
+  FieldLabel,
+  BodyText,
+  SOUL_COLORS,
+  SOUL_INPUT_STYLE,
+} from '@/components/home/SoulUI';
 
 const QUICK_PROMPTS = [
   'I need a calm moment to unwind',
@@ -82,96 +94,109 @@ export default function ChatScreen() {
     }
   }
 
+  // Clear the floating orb tab bar cleanly while leaving maximum room for chat messages.
+  const bottomClearance = Math.max(insets.bottom, 10) + TAB_BAR_HEIGHT + 34;
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <SanctuaryAuroraBackdrop />
-
-      {/* Top Luminous Chat Header */}
-      <View style={[styles.headerShell, { paddingTop: insets.top + 8 }]}>
-        <View style={[styles.headerInner, isWide && styles.maxWide]}>
-          <View style={styles.companionRow}>
-            <View style={styles.avatarRing}>
-              <ExpoImage
-                source={HOME_IMAGES.companionAvatar}
-                style={styles.avatarImg}
-                contentFit="cover"
-              />
-            </View>
-            <View style={styles.flex1}>
-              <Text accessibilityRole="header" style={styles.companionName} numberOfLines={1}>
-                {companion}
-                <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-              </Text>
-              <Text style={styles.companionSub}>AI companion · always listening</Text>
-            </View>
-          </View>
-
-          <View style={styles.headerActions}>
-            <Pressable
-              onPress={() => router.push('/(drawer)/voice')}
-              accessibilityRole="button"
-              accessibilityLabel="Open Voice Studio"
-              style={({ pressed }) => [styles.headerPill, pressed && styles.pressed]}
-            >
-              <Ionicons name="mic-outline" size={16} color={SANCTUARY_TOKENS.cyanBright} />
-              <Text style={styles.headerPillText}>Voice</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/get-help')}
-              accessibilityRole="button"
-              accessibilityLabel="Get Help"
-              style={({ pressed }) => [styles.helpPill, pressed && styles.pressed]}
-            >
-              <Ionicons name="heart-outline" size={15} color="#5EEAD4" />
-              <Text style={styles.helpPillText}>Get Help</Text>
-            </Pressable>
-          </View>
-        </View>
-        <AuroraHairline style={{ width: '100%' }} />
-      </View>
+      <SanctuaryTopHeader />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flex1}
       >
-        <View style={[styles.chatBody, isWide && styles.maxWide]}>
-          {sessionError ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={retrySession}
-              style={({ pressed }) => [styles.statusCardWrap, pressed && styles.pressed]}
-            >
-              <LuminousGlass radius={18} contentStyle={styles.statusCard}>
-                <Ionicons name="refresh-outline" size={18} color={SANCTUARY_TOKENS.cyan} />
-                <Text style={styles.statusText}>Chat couldn’t connect. Tap to try again.</Text>
-              </LuminousGlass>
-            </Pressable>
-          ) : !ready && isAuthenticated ? (
-            <View style={styles.loadingRow}>
-              <ActivityIndicator
-                size="small"
-                color={SANCTUARY_TOKENS.cyan}
-                accessibilityLabel="Opening chat"
-              />
-              <Text style={styles.loadingText}>Opening your sanctuary chat…</Text>
-            </View>
-          ) : null}
+        <View
+          style={[
+            styles.pageWrap,
+            isWide && styles.maxWide,
+            {
+              paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + 16,
+              paddingBottom: bottomClearance,
+            },
+          ]}
+        >
+          <PageTitle title="Text Chat" eyebrow="SOULKINDRED" />
 
-          <FlatList
-            inverted
-            data={messages}
-            keyExtractor={(m) => m._id}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <View style={styles.emptyWrap}>
-                <LuminousGlass radius={24} showTopLightPass contentStyle={styles.emptyCard}>
-                  <Text style={styles.emptyKicker}>QUIET CONVERSATION</Text>
-                  <Text style={styles.emptyTitle}>
-                    Say whatever is on your heart<Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-                  </Text>
+          {/* Figma Companion identity + quick action pills card */}
+          <GlassCard contentStyle={styles.companionCard}>
+            <View style={styles.companionHeader}>
+              <View style={styles.avatarRing}>
+                <ExpoImage
+                  source={HOME_IMAGES.companionAvatar}
+                  style={styles.avatarImg}
+                  contentFit="cover"
+                />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.companionName} numberOfLines={1}>
+                  {companion}
+                </Text>
+                <Text style={styles.companionSub}>AI companion · Always here</Text>
+              </View>
+            </View>
+
+            <View style={styles.pillRow}>
+              <GlassButton
+                icon="mic-outline"
+                label="Voice call"
+                style={styles.compactPill}
+                onPress={() => router.push('/(drawer)/voice')}
+              />
+              <GlassButton
+                icon="book-outline"
+                label="Memory"
+                style={styles.compactPill}
+                onPress={() => router.push('/(drawer)/memories')}
+              />
+              <GlassButton
+                icon="heart-outline"
+                label="Get Help"
+                accessibilityLabel="Get Help. Crisis lines including 988."
+                style={styles.compactPill}
+                onPress={() => router.push('/get-help')}
+              />
+            </View>
+          </GlassCard>
+
+          {/* Figma Chat thread + composer glass card */}
+          <LuminousGlass radius={20} style={styles.threadShell} contentStyle={styles.threadCard}>
+            {sessionError ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={retrySession}
+                style={({ pressed }) => [styles.statusBanner, pressed && styles.pressed]}
+              >
+                <Ionicons name="refresh-outline" size={18} color={SOUL_COLORS.cyan} />
+                <Text style={styles.statusText}>Chat couldn’t connect. Tap to try again.</Text>
+              </Pressable>
+            ) : !ready && isAuthenticated ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator
+                  size="small"
+                  color={SOUL_COLORS.cyan}
+                  accessibilityLabel="Opening chat"
+                />
+                <Text style={styles.loadingText}>Opening your sanctuary chat…</Text>
+              </View>
+            ) : null}
+
+            <FlatList
+              inverted
+              data={messages}
+              keyExtractor={(m) => m._id}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.listContent}
+              ListEmptyComponent={
+                <View style={styles.emptyWrap}>
+                  <View style={styles.welcomeBubble}>
+                    <Text style={styles.welcomeText}>
+                      Hey, I’m glad you’re here. Would you like to talk about your day, or just sit
+                      together for a while?
+                    </Text>
+                  </View>
                   <View style={styles.promptChips}>
                     {QUICK_PROMPTS.map((p) => (
                       <Pressable
@@ -183,48 +208,42 @@ export default function ChatScreen() {
                       </Pressable>
                     ))}
                   </View>
-                </LuminousGlass>
-              </View>
-            }
-            renderItem={({ item }) => (
-              <View style={styles.msgGroup}>
-                <Text
-                  style={[
-                    styles.senderLabel,
-                    { textAlign: item.user._id === 1 ? 'right' : 'left' },
-                  ]}
-                >
-                  {item.user._id === 1 ? 'You' : companion}
+                </View>
+              }
+              renderItem={({ item }) => (
+                <View style={styles.msgGroup}>
+                  <Text
+                    style={[
+                      styles.senderLabel,
+                      { textAlign: item.user._id === 1 ? 'right' : 'left' },
+                    ]}
+                  >
+                    {item.user._id === 1 ? 'You' : companion}
+                  </Text>
+                  <ChatBubble
+                    message={item.text}
+                    isUser={item.user._id === 1}
+                    safety={item.safety}
+                    onGetHelp={() => router.push('/get-help')}
+                  />
+                </View>
+              )}
+            />
+
+            {/* Composer matching Figma */}
+            <View style={styles.composer}>
+              {isLoading && (
+                <Text accessibilityLiveRegion="polite" style={styles.thinkingText}>
+                  {companion} is thinking…
                 </Text>
-                <ChatBubble
-                  message={item.text}
-                  isUser={item.user._id === 1}
-                  safety={item.safety}
-                  onGetHelp={() => router.push('/get-help')}
-                />
-              </View>
-            )}
-          />
+              )}
+              {failed && (
+                <BodyText alert>
+                  Couldn’t send your message. It’s still here — tap Retry.
+                </BodyText>
+              )}
 
-          {/* Composer */}
-          <View
-            style={[
-              styles.composerOuter,
-              { paddingBottom: tabBarScrollPadding(insets.bottom) + 12 },
-            ]}
-          >
-            {isLoading && (
-              <Text accessibilityLiveRegion="polite" style={styles.thinkingText}>
-                {companion} is thinking…
-              </Text>
-            )}
-            {failed && (
-              <Text accessibilityRole="alert" style={styles.errorText}>
-                Couldn’t send your message. It’s still here — tap Retry.
-              </Text>
-            )}
-
-            <LuminousGlass radius={24} strongBorder contentStyle={styles.composerRow}>
+              <FieldLabel>Message to your Kindred</FieldLabel>
               <TextInput
                 accessibilityLabel="Your message"
                 multiline
@@ -234,38 +253,19 @@ export default function ChatScreen() {
                   setFailed(false);
                 }}
                 editable={!working}
-                placeholder={`Write to ${companion}…`}
-                placeholderTextColor="rgba(166, 202, 226, 0.52)"
+                placeholder="Write a message..."
+                placeholderTextColor="rgba(159, 178, 204, 0.55)"
                 maxLength={2000}
-                style={styles.input}
+                style={[SOUL_INPUT_STYLE, styles.input]}
               />
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !canSend, busy: working }}
+              <GradientButton
+                label={failed ? 'Retry' : working ? 'Sending…' : 'Send message'}
                 disabled={!canSend}
                 onPress={() => void submit()}
-                style={({ pressed }) => [
-                  styles.sendWrap,
-                  !canSend && { opacity: 0.45 },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <LinearGradient
-                  colors={SANCTUARY_TOKENS.ctaGradient}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.sendGrad}
-                >
-                  {failed ? (
-                    <Text style={styles.sendRetryText}>Retry</Text>
-                  ) : (
-                    <Ionicons name="arrow-up" size={20} color="#FFFFFF" />
-                  )}
-                </LinearGradient>
-              </Pressable>
-            </LuminousGlass>
-          </View>
+              />
+            </View>
+          </LuminousGlass>
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -275,24 +275,28 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
   flex1: { flex: 1 },
-  maxWide: { maxWidth: 880, width: '100%', alignSelf: 'center' },
-  headerShell: {
-    backgroundColor: SANCTUARY_TOKENS.headerBg,
-    zIndex: 20,
+  pageWrap: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    gap: 14,
   },
-  headerInner: {
+  maxWide: { maxWidth: 760 },
+  companionCard: {
+    padding: 16,
+    gap: 12,
+  },
+  companionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    gap: 10,
+    gap: 14,
   },
-  companionRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatarRing: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 1.5,
     borderColor: 'rgba(103, 243, 255, 0.65)',
     overflow: 'hidden',
@@ -300,168 +304,120 @@ const styles = StyleSheet.create({
   avatarImg: { width: '100%', height: '100%' },
   companionName: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 21,
-    color: SANCTUARY_TOKENS.textPrimary,
+    fontSize: 24,
+    color: SOUL_COLORS.moonlight,
   },
   companionSub: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 11,
-    color: SANCTUARY_TOKENS.textMuted,
+    fontSize: 13,
+    color: SOUL_COLORS.muted,
+    marginTop: 2,
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerPill: {
+  pillRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(92, 235, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.4)',
-  },
-  headerPillText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    color: SANCTUARY_TOKENS.cyanBright,
-  },
-  helpPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(45, 212, 191, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.45)',
-  },
-  helpPillText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    color: '#5EEAD4',
-  },
-  chatBody: { flex: 1 },
-  statusCardWrap: { paddingHorizontal: 16, paddingTop: 12 },
-  statusCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexWrap: 'wrap',
     gap: 8,
-    padding: 14,
+  },
+  compactPill: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  threadShell: {
+    flex: 1,
+  },
+  threadCard: {
+    flex: 1,
+    padding: 16,
+    gap: 10,
+  },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(14, 28, 58, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.35)',
   },
   statusText: {
+    flex: 1,
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.cyanSoft,
+    fontSize: 14,
+    fontWeight: '600',
+    color: SOUL_COLORS.moonlight,
   },
   loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 10,
+    paddingVertical: 6,
   },
   loadingText: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 13,
-    color: SANCTUARY_TOKENS.textMuted,
+    color: SOUL_COLORS.muted,
   },
-  listContent: { paddingHorizontal: 14, paddingVertical: 12, flexGrow: 1 },
-  msgGroup: { marginBottom: 8 },
-  senderLabel: {
+  listContent: {
+    paddingVertical: 6,
+    flexGrow: 1,
+  },
+  emptyWrap: {
+    gap: 12,
+    paddingVertical: 4,
+  },
+  welcomeBubble: {
+    borderRadius: 16,
+    padding: 16,
+    backgroundColor: 'rgba(10, 20, 44, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.3)',
+  },
+  welcomeText: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 11,
-    color: SANCTUARY_TOKENS.textMuted,
-    paddingHorizontal: 12,
-    marginBottom: 3,
+    fontSize: 15,
+    lineHeight: 23,
+    color: SOUL_COLORS.moonlight,
   },
-  emptyWrap: { paddingVertical: 24, paddingHorizontal: 4 },
-  emptyCard: { padding: 22, gap: 12, alignItems: 'center' },
-  emptyKicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 1.6,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  emptyTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 22,
-    color: SANCTUARY_TOKENS.textPrimary,
-    textAlign: 'center',
-  },
-  promptChips: { gap: 8, width: '100%' },
+  promptChips: { gap: 8 },
   promptChip: {
+    borderRadius: 14,
     paddingVertical: 11,
     paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(8, 17, 38, 0.78)',
+    backgroundColor: 'rgba(13, 27, 56, 0.72)',
     borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.28)',
+    borderColor: 'rgba(92, 235, 255, 0.25)',
   },
   promptChipText: {
     fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 14,
     fontWeight: '600',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.textPrimary,
-    textAlign: 'center',
+    color: SOUL_COLORS.moonlight,
   },
-  composerOuter: { paddingHorizontal: 14, paddingTop: 6, gap: 6 },
+  msgGroup: { gap: 4 },
+  senderLabel: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    color: SOUL_COLORS.muted,
+    marginHorizontal: 6,
+  },
+  composer: {
+    gap: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(92, 235, 255, 0.16)',
+  },
   thinkingText: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 12,
-    color: SANCTUARY_TOKENS.cyanSoft,
-    paddingLeft: 10,
-  },
-  errorText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 12,
-    color: '#FDE68A',
-    paddingLeft: 10,
-  },
-  composerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 10,
-    paddingVertical: 8,
-    paddingLeft: 16,
-    paddingRight: 8,
+    fontSize: 13,
+    color: SOUL_COLORS.cyan,
   },
   input: {
-    flex: 1,
-    minHeight: 40,
-    maxHeight: 120,
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 15,
-    lineHeight: 21,
-    color: SANCTUARY_TOKENS.textPrimary,
-    paddingVertical: 8,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    minHeight: 48,
+    maxHeight: 110,
   },
-  sendWrap: {
-    borderRadius: 22,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
-  },
-  sendGrad: {
-    minWidth: 44,
-    height: 44,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendRetryText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 13,
-    color: '#FFFFFF',
-  },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.985 }] },
 });

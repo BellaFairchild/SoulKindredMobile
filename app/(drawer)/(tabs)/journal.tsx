@@ -3,46 +3,48 @@ import {
   View,
   Text,
   TextInput,
-  Pressable,
   StyleSheet,
-  ScrollView,
   ActivityIndicator,
-  Platform,
-  useWindowDimensions,
+  Share,
+  Alert,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useRouter } from 'expo-router';
+import { useMutation, useQuery } from 'convex/react';
 
 import { api } from '../../../convex/_generated/api';
 import type { Id } from '../../../convex/_generated/dataModel';
-import { tabBarScrollPadding } from '@/constants/layout';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { ownMatchingJournalRows, formatJournalExport } from '@/lib/journalExport';
+import { WELLNESS_EMOJIS } from '@/components/home/SanctuaryAssets';
 import {
-  LuminousGlass,
-  SanctuaryAuroraBackdrop,
-  SANCTUARY_FONTS,
-  SANCTUARY_TOKENS,
-} from '@/components/home/LuminousSurface';
-import {
-  SanctuaryTopHeader,
-  SANCTUARY_HEADER_HEIGHT,
-} from '@/components/home/SanctuaryTopHeader';
+  SoulScreen,
+  GlassCard,
+  GradientButton,
+  GlassButton,
+  RowCard,
+  FieldLabel,
+  BodyText,
+  DisplayTitle,
+  SOUL_COLORS,
+  SOUL_INPUT_STYLE,
+} from '@/components/home/SoulUI';
 
-const PROMPTS = [
-  'What felt heavy today, and what felt unexpectedly gentle?',
-  'Name one quiet thing you are grateful made it through the day with you.',
-  'If you could set one worry down for tonight, what would it be?',
+const GRATITUDE_PROMPTS = [
+  'One small thing that made a difference today: ',
+  'Something gentle I noticed today: ',
+  'A worry I can set down for tonight: ',
 ];
 
 export default function JournalScreen() {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const isWide = width >= 820;
+  const account = useAuroraAccountData();
+  if (!account.ready || !account.userId) return <ActivityIndicator accessibilityLabel="Loading your journal" />;
+  return <AccountJournal key={account.userId} userId={account.userId} />;
+}
 
-  const { isAuthenticated } = useConvexAuth();
-  const entries = useQuery(api.reflections.journal, isAuthenticated ? {} : 'skip');
+function AccountJournal({ userId }: { userId: string }) {
+  const router = useRouter();
+  const entries = useQuery(api.reflections.journal);
+  const isAuthenticated = true;
   const create = useMutation(api.reflections.createEntry);
   const edit = useMutation(api.reflections.editEntry);
   const remove = useMutation(api.reflections.deleteEntry);
@@ -51,18 +53,16 @@ export default function JournalScreen() {
   const [draft, setDraft] = useState('');
   const [original, setOriginal] = useState('');
   const [query, setQuery] = useState('');
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [promptIdx, setPromptIdx] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
 
-  const filteredEntries = useMemo(() => {
-    if (!entries) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((row) => row.text.toLowerCase().includes(q));
-  }, [entries, query]);
+  const filteredEntries = useMemo(() => ownMatchingJournalRows(entries, userId, query), [entries, userId, query]);
 
   function close() {
     setEditing(null);
@@ -74,12 +74,35 @@ export default function JournalScreen() {
   }
 
   function open(id: Id<'journals'> | 'new', text = '') {
+    setConfirmExport(false);
     setEditing(id);
     setDraft(text);
     setOriginal(text);
     setConfirmDelete(false);
     setDiscard(false);
     setError('');
+  }
+
+  function insertPrompt() {
+    const prompt = GRATITUDE_PROMPTS[promptIdx % GRATITUDE_PROMPTS.length];
+    setPromptIdx((i) => i + 1);
+    setDraft((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${prompt}` : prompt));
+  }
+
+  async function handleExport() {
+    if (!confirmExport || exporting || !filteredEntries.length) return;
+    setConfirmExport(false);
+    setExporting(true);
+    try {
+      await Share.share({
+        title: 'SoulKindred Journal Export',
+        message: formatJournalExport(filteredEntries),
+      });
+    } catch {
+      Alert.alert('Could not open sharing', 'Your entries remain safely stored in your private journal.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function commit(deleting = false) {
@@ -108,471 +131,225 @@ export default function JournalScreen() {
     }
   }
 
+  const handleBack = editing
+    ? () => (draft === original ? close() : setDiscard(true))
+    : undefined;
+
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" />
-      <SanctuaryAuroraBackdrop />
-      <SanctuaryTopHeader />
+    <SoulScreen
+      tab
+      title={editing ? (editing === 'new' ? 'New Journal Entry' : 'Journal Entry') : 'Journal Dashboard'}
+      eyebrow="SOULKINDRED"
+      onBack={handleBack}
+    >
+      {editing ? (
+        <GlassCard>
+          <BodyText>
+            Private by default. Only you can read your entries—they are never sent to analytics or
+            shared externally unless you explicitly choose to share them.
+          </BodyText>
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + 18,
-            paddingBottom: tabBarScrollPadding(insets.bottom) + 28,
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
-          <View style={styles.headerRow}>
-            <View style={styles.flex1}>
-              <Text style={styles.kicker}>PRIVATE REFLECTIONS</Text>
-              <Text style={styles.title}>
-                {editing ? 'Journal Entry' : 'Your Journal'}
-                <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-              </Text>
+          <FieldLabel>Your reflection</FieldLabel>
+          <TextInput
+            accessibilityLabel="Journal entry"
+            multiline
+            textAlignVertical="top"
+            value={draft}
+            onChangeText={setDraft}
+            editable={!busy}
+            maxLength={6000}
+            placeholder="What made a little difference today?"
+            placeholderTextColor="rgba(159, 178, 204, 0.55)"
+            style={[SOUL_INPUT_STYLE, styles.editorInput]}
+          />
+
+          <GlassButton
+            icon="sparkles-outline"
+            label="Add gratitude prompt"
+            disabled={busy}
+            onPress={insertPrompt}
+          />
+
+          {!!error && <BodyText alert>{error}</BodyText>}
+
+          {discard ? (
+            <View style={styles.confirmBox}>
+              <Text style={styles.confirmTitle}>Discard your unsaved changes?</Text>
+              <View style={styles.btnRow}>
+                <GlassButton label="Keep writing" onPress={() => setDiscard(false)} />
+                <GlassButton label="Discard" tone="danger" onPress={close} />
+              </View>
             </View>
-            {!editing && (
-              <Pressable
-                onPress={() => open('new')}
-                style={({ pressed }) => [styles.newBtnWrap, pressed && styles.pressed]}
-              >
-                <LinearGradient
-                  colors={SANCTUARY_TOKENS.ctaGradient}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.newBtnGrad}
-                >
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
-                  <Text style={styles.newBtnText}>New Entry</Text>
-                </LinearGradient>
-              </Pressable>
-            )}
-          </View>
-
-          {editing ? (
-            <LuminousGlass radius={26} showTopLightPass contentStyle={styles.editorCard}>
-              <Text style={styles.editorHint}>
-                Private to your sanctuary. Take all the time you need.
-              </Text>
-
-              <TextInput
-                accessibilityLabel="Journal entry"
-                multiline
-                textAlignVertical="top"
-                value={draft}
-                onChangeText={setDraft}
-                editable={!busy}
-                maxLength={6000}
-                placeholder="What is on your mind tonight?"
-                placeholderTextColor="rgba(166, 202, 226, 0.5)"
-                style={styles.editorInput}
-              />
-
-              {!!error && (
-                <Text accessibilityRole="alert" style={styles.errorBanner}>
-                  {error}
-                </Text>
-              )}
-
-              {discard ? (
-                <View style={styles.confirmBox}>
-                  <Text style={styles.confirmTitle}>Discard your unsaved changes?</Text>
-                  <View style={styles.actionRow}>
-                    <Pressable
-                      onPress={() => setDiscard(false)}
-                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.secondaryBtnText}>Keep Writing</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={close}
-                      style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.dangerBtnText}>Discard</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : confirmDelete ? (
-                <View style={styles.confirmBox}>
-                  <Text style={styles.confirmTitle}>Delete this entry permanently?</Text>
-                  <View style={styles.actionRow}>
-                    <Pressable
-                      disabled={busy}
-                      onPress={() => setConfirmDelete(false)}
-                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.secondaryBtnText}>Keep Entry</Text>
-                    </Pressable>
-                    <Pressable
-                      disabled={busy}
-                      onPress={() => void commit(true)}
-                      style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.dangerBtnText}>
-                        {busy ? 'Deleting…' : 'Delete Forever'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.editorActions}>
-                  <Pressable
-                    disabled={busy || !draft.trim()}
-                    onPress={() => void commit(false)}
-                    style={({ pressed }) => [
-                      styles.ctaWrap,
-                      (!draft.trim() || busy) && { opacity: 0.45 },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <LinearGradient
-                      colors={SANCTUARY_TOKENS.ctaGradient}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.ctaGrad}
-                    >
-                      <Ionicons name="checkmark" size={18} color="#FFFFFF" />
-                      <Text style={styles.ctaText}>{busy ? 'Saving…' : 'Save Entry'}</Text>
-                    </LinearGradient>
-                  </Pressable>
-
-                  <View style={styles.actionRow}>
-                    <Pressable
-                      disabled={busy}
-                      onPress={() => (draft === original ? close() : setDiscard(true))}
-                      style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.secondaryBtnText}>Back to Journal</Text>
-                    </Pressable>
-
-                    {editing !== 'new' && (
-                      <Pressable
-                        disabled={busy}
-                        onPress={() => setConfirmDelete(true)}
-                        style={({ pressed }) => [styles.dangerBtn, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.dangerBtnText}>Delete</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-              )}
-            </LuminousGlass>
-          ) : (
-            <>
-              {/* Gentle Prompt Card */}
-              <LuminousGlass radius={22} showTopLightPass contentStyle={styles.promptCard}>
-                <View style={styles.promptTop}>
-                  <Ionicons name="sparkles-outline" size={16} color={SANCTUARY_TOKENS.gold} />
-                  <Text style={styles.promptKicker}>GENTLE PROMPT</Text>
-                </View>
-                <Text style={styles.promptText}>{PROMPTS[0]}</Text>
-                <Pressable
-                  onPress={() => open('new', '')}
-                  style={({ pressed }) => [styles.promptLink, pressed && styles.pressed]}
-                >
-                  <Text style={styles.promptLinkText}>Write a reflection →</Text>
-                </Pressable>
-              </LuminousGlass>
-
-              {/* Search */}
-              <View style={styles.searchWrap}>
-                <Ionicons name="search" size={16} color="rgba(166, 202, 226, 0.7)" />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  placeholder="Search past reflections..."
-                  placeholderTextColor="rgba(166, 202, 226, 0.5)"
-                  style={styles.searchInput}
+          ) : confirmDelete ? (
+            <View style={styles.confirmBox}>
+              <Text style={styles.confirmTitle}>Delete this entry permanently?</Text>
+              <View style={styles.btnRow}>
+                <GlassButton label="Keep entry" disabled={busy} onPress={() => setConfirmDelete(false)} />
+                <GlassButton
+                  label={busy ? 'Deleting…' : 'Delete forever'}
+                  tone="danger"
+                  disabled={busy}
+                  onPress={() => void commit(true)}
                 />
-                {query.length > 0 && (
-                  <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                    <Ionicons name="close-circle" size={18} color="rgba(166, 202, 226, 0.7)" />
-                  </Pressable>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.actionsCol}>
+              <GradientButton
+                full
+                icon="checkmark"
+                label={busy ? 'Saving…' : 'Save private entry'}
+                disabled={busy || !draft.trim()}
+                onPress={() => void commit(false)}
+              />
+              <View style={styles.btnRow}>
+                <GlassButton
+                  label="Back to Journal"
+                  disabled={busy}
+                  onPress={() => (draft === original ? close() : setDiscard(true))}
+                />
+                {editing !== 'new' && (
+                  <GlassButton
+                    label="Delete"
+                    tone="danger"
+                    disabled={busy}
+                    onPress={() => setConfirmDelete(true)}
+                  />
                 )}
               </View>
-
-              {/* Entries List */}
-              {entries === undefined && isAuthenticated ? (
-                <LuminousGlass radius={22} contentStyle={styles.emptyCard}>
-                  <ActivityIndicator
-                    size="large"
-                    color={SANCTUARY_TOKENS.cyan}
-                    accessibilityLabel="Loading entries"
-                  />
-                  <Text style={styles.emptyText}>Opening your journal…</Text>
-                </LuminousGlass>
-              ) : filteredEntries.length === 0 ? (
-                <LuminousGlass radius={22} contentStyle={styles.emptyCard}>
-                  <Ionicons name="book-outline" size={30} color={SANCTUARY_TOKENS.cyanSoft} />
-                  <Text style={styles.emptyTitle}>
-                    {query ? 'No matching entries' : 'Your journal is quiet'}
-                  </Text>
-                  <Text style={styles.emptyText}>
-                    {query
-                      ? 'Try another word or clear your search.'
-                      : 'Start whenever you are ready. Every reflection stays private.'}
-                  </Text>
-                </LuminousGlass>
-              ) : (
-                <View style={styles.entryList}>
-                  {filteredEntries.map((row) => {
-                    const firstLine = row.text.trim().split('\n')[0] || 'Untitled reflection';
-                    const preview = row.text.trim().slice(0, 140);
-                    return (
-                      <Pressable
-                        key={row._id}
-                        onPress={() => open(row._id, row.text)}
-                        style={({ pressed }) => [pressed && styles.pressed]}
-                      >
-                        <LuminousGlass radius={20} contentStyle={styles.entryCard}>
-                          <View style={styles.entryTop}>
-                            <Text style={styles.entryDate}>
-                              {new Date(row.timestamp).toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })}
-                            </Text>
-                            <Ionicons
-                              name="chevron-forward"
-                              size={16}
-                              color={SANCTUARY_TOKENS.cyanSoft}
-                            />
-                          </View>
-                          <Text style={styles.entryTitle} numberOfLines={1}>
-                            {firstLine}
-                          </Text>
-                          {preview.length > firstLine.length && (
-                            <Text style={styles.entryPreview} numberOfLines={2}>
-                              {preview}
-                            </Text>
-                          )}
-                        </LuminousGlass>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              )}
-            </>
+            </View>
           )}
-        </View>
-      </ScrollView>
-    </View>
+        </GlassCard>
+      ) : (
+        <>
+          {/* Figma Journal Dashboard control card */}
+          <GlassCard>
+            <GradientButton
+              icon="add"
+              label="Create entry"
+              onPress={() => open('new')}
+            />
+
+            <View style={styles.btnRow}>
+              <GlassButton
+                icon="camera-outline"
+                label="Memory Album"
+                onPress={() => router.push('/(drawer)/vault')}
+              />
+              <GlassButton
+                label={`Export ${filteredEntries.length} shown`}
+                disabled={!filteredEntries.length || exporting}
+                onPress={() => setConfirmExport(true)}
+              />
+            </View>
+
+            {confirmExport && (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmTitle}>Share {filteredEntries.length} shown {filteredEntries.length === 1 ? 'entry' : 'entries'}?</Text>
+                <BodyText>Only the entries currently shown by your search will be included (up to 50 recent entries). They contain private text. Continue only if you want to open your device's sharing options.</BodyText>
+                <View style={styles.btnRow}>
+                  <GlassButton label="Cancel" onPress={() => setConfirmExport(false)} />
+                  <GlassButton label="Continue to share" disabled={!filteredEntries.length || exporting} onPress={() => void handleExport()} />
+                </View>
+              </View>
+            )}
+            <FieldLabel>Search entries</FieldLabel>
+            <TextInput
+              accessibilityLabel="Search entries"
+              value={query}
+              onChangeText={(value) => { setConfirmExport(false); setQuery(value); }}
+              placeholder="Search past reflections..."
+              placeholderTextColor="rgba(159, 178, 204, 0.55)"
+              style={SOUL_INPUT_STYLE}
+            />
+          </GlassCard>
+
+          {/* Entries list */}
+          {entries === undefined && isAuthenticated ? (
+            <GlassCard contentStyle={styles.centeredCard}>
+              <ActivityIndicator
+                size="large"
+                color={SOUL_COLORS.cyan}
+                accessibilityLabel="Loading entries"
+              />
+              <BodyText>Opening your private journal…</BodyText>
+            </GlassCard>
+          ) : filteredEntries.length === 0 ? (
+            <GlassCard contentStyle={styles.centeredCard}>
+              <DisplayTitle size={22}>
+                {query ? 'No matching entries' : 'Your journal is quiet'}
+              </DisplayTitle>
+              <BodyText style={styles.centeredText}>
+                {query
+                  ? 'Try another word or clear your search.'
+                  : 'Start whenever you are ready. Every reflection stays private.'}
+              </BodyText>
+            </GlassCard>
+          ) : (
+            <View style={styles.entryList}>
+              {filteredEntries.map((row) => {
+                const lines = row.text.trim().split('\n');
+                const firstLine = lines[0] || 'Untitled reflection';
+                const dateLabel = new Date(row.timestamp).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                });
+                const rest = lines.slice(1).join(' ').trim();
+                const subtitle = rest ? `${dateLabel} · ${rest.slice(0, 72)}` : dateLabel;
+                return (
+                  <RowCard
+                    key={row._id}
+                    icon={{ image: WELLNESS_EMOJIS.good, size: 34 }}
+                    title={firstLine}
+                    subtitle={subtitle}
+                    onPress={() => open(row._id, row.text)}
+                  />
+                );
+              })}
+            </View>
+          )}
+        </>
+      )}
+    </SoulScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
-  flex1: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  container: { alignSelf: 'center', width: '100%', gap: 16 },
-  maxWide: { maxWidth: 820, paddingHorizontal: 28 },
-  maxMobile: { paddingHorizontal: 16 },
-  headerRow: {
+  btnRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  kicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 1.7,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  title: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 32,
-    color: SANCTUARY_TOKENS.textPrimary,
-    marginTop: 2,
-  },
-  newBtnWrap: {
-    borderRadius: 22,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
-  },
-  newBtnGrad: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    height: 44,
-  },
-  newBtnText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 14,
-    color: '#FFFFFF',
-  },
-  promptCard: { padding: 18, gap: 8 },
-  promptTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  promptKicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 1.5,
-    color: SANCTUARY_TOKENS.gold,
-  },
-  promptText: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 19,
-    lineHeight: 26,
-    color: SANCTUARY_TOKENS.textQuote,
-  },
-  promptLink: { alignSelf: 'flex-start', paddingTop: 4 },
-  promptLinkText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.cyanBright,
-  },
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 46,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    backgroundColor: 'rgba(8, 17, 38, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.3)',
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.textPrimary,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
-  },
-  emptyCard: { padding: 32, alignItems: 'center', gap: 10 },
-  emptyTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 22,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  emptyText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    lineHeight: 21,
-    color: SANCTUARY_TOKENS.textMuted,
-    textAlign: 'center',
-  },
-  entryList: { gap: 12 },
-  entryCard: { padding: 18, gap: 6 },
-  entryTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  entryDate: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 1.3,
-    textTransform: 'uppercase',
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  entryTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 19,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  entryPreview: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 13,
-    lineHeight: 19,
-    color: SANCTUARY_TOKENS.textMuted,
-  },
-  editorCard: { padding: 20, gap: 14 },
-  editorHint: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.textMuted,
+    flexWrap: 'wrap',
+    gap: 10,
   },
   editorInput: {
-    minHeight: 220,
-    borderRadius: 18,
-    padding: 16,
-    backgroundColor: 'rgba(8, 17, 38, 0.8)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.34)',
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 16,
-    lineHeight: 24,
-    color: SANCTUARY_TOKENS.textPrimary,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
+    minHeight: 190,
+    paddingTop: 14,
   },
-  errorBanner: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    color: '#FDE68A',
-    backgroundColor: 'rgba(245, 158, 11, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
-    borderRadius: 12,
-    padding: 12,
+  actionsCol: {
+    gap: 10,
+    marginTop: 4,
   },
-  confirmBox: { gap: 12 },
+  confirmBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(253, 164, 175, 0.4)',
+    backgroundColor: 'rgba(40, 14, 34, 0.55)',
+    padding: 14,
+    gap: 12,
+  },
   confirmTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 18,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  editorActions: { gap: 10 },
-  actionRow: { flexDirection: 'row', gap: 10 },
-  ctaWrap: {
-    borderRadius: 26,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
-  },
-  ctaGrad: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  ctaText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
     fontSize: 15,
-    color: '#FFFFFF',
-  },
-  secondaryBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 22,
-    backgroundColor: 'rgba(13, 27, 56, 0.82)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.32)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryBtnText: {
-    fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '700',
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.textPrimary,
+    color: SOUL_COLORS.moonlight,
   },
-  dangerBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 22,
-    backgroundColor: 'rgba(225, 29, 72, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 113, 133, 0.5)',
+  centeredCard: {
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 28,
   },
-  dangerBtnText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 14,
-    color: '#FDA4AF',
+  centeredText: {
+    textAlign: 'center',
   },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  entryList: {
+    gap: 12,
+  },
 });

@@ -2,19 +2,15 @@ import React, { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSignIn, useSignUp } from '@clerk/clerk-expo';
 import { Link, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 
@@ -22,11 +18,21 @@ import { ADULTS_ONLY_MESSAGE, birthDateStatus } from '@/constants/age';
 import { rememberAgePass } from '@/auth/ageAttestation';
 import { HOME_IMAGES } from '@/components/home/SanctuaryAssets';
 import {
-  LuminousGlass,
   SanctuaryAuroraBackdrop,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
+import {
+  GlassCard,
+  Eyebrow,
+  DisplayTitle,
+  BodyText,
+  FieldLabel,
+  GradientButton,
+  GlassButton,
+  SOUL_COLORS,
+  SOUL_INPUT_STYLE,
+} from '@/components/home/SoulUI';
 
 type Step = 'age' | 'signup' | 'verify' | 'login' | 'resetEmail' | 'resetCode';
 
@@ -159,21 +165,21 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
   }
 
   const kicker: Record<Step, string> = {
-    age: 'ADULTS ONLY (18+)',
-    signup: 'CREATE ACCOUNT',
+    age: 'YOUR FIRST KINDRED · 18+ ONLY',
+    signup: 'YOUR FIRST KINDRED',
     verify: 'VERIFY EMAIL',
-    login: 'WELCOME BACK',
+    login: 'YOUR FIRST KINDRED',
     resetEmail: 'PASSWORD RECOVERY',
     resetCode: 'NEW PASSWORD',
   };
 
   const title: Record<Step, string> = {
-    age: 'First, check your age',
-    signup: 'Create your account',
+    age: 'Confirm your age',
+    signup: 'Sign Up',
     verify: 'Check your email',
-    login: 'Return to your sanctuary',
-    resetEmail: 'Reset your password',
-    resetCode: 'Choose a new password',
+    login: 'Login',
+    resetEmail: 'Reset password',
+    resetCode: 'Choose new password',
   };
 
   const button: Record<Step, string> = {
@@ -206,152 +212,128 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.centerColumn}>
-            {/* Brand Header */}
+            {/* Brand mark */}
             <View style={styles.brandRow}>
               <View style={styles.brandBadge}>
-                <LinearGradient
-                  colors={['#1B3E78', '#142D5B', '#0D1B3D']}
-                  style={StyleSheet.absoluteFill}
-                />
                 <ExpoImage
                   source={HOME_IMAGES.brandMark}
                   style={styles.brandArt}
-                  contentFit="cover"
+                  contentFit="contain"
                 />
               </View>
               <Text style={styles.brandWordmark}>
-                SoulKindred<Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
+                SoulKindred<Text style={{ color: SOUL_COLORS.cyan }}>.</Text>
               </Text>
             </View>
 
-            <LuminousGlass radius={28} showTopLightPass contentStyle={styles.card}>
-              <Text style={styles.kicker}>{kicker[step]}</Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                {title[step]}
-                <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-              </Text>
+            {/* Figma #4 / #6 Page Header */}
+            <View style={styles.titleBlock}>
+              <Eyebrow>{kicker[step]}</Eyebrow>
+              <DisplayTitle size={32}>{title[step]}</DisplayTitle>
+            </View>
 
+            {/* Glass Form Card */}
+            <GlassCard>
               {step === 'age' && (
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.helperText}>
-                    Soul Kindred is for adults 18+. Your birth date stays on this screen and is
-                    never stored.
-                  </Text>
-                  <Text style={styles.label}>Birth date (YYYY-MM-DD)</Text>
+                  <BodyText>
+                    SoulKindred is for adults 18+. Your birth date stays on this screen and is never
+                    stored.
+                  </BodyText>
+                  <FieldLabel>Birth date (YYYY-MM-DD)</FieldLabel>
                   <TextInput
                     accessibilityLabel="Birth date, YYYY-MM-DD"
                     value={birthDate}
                     onChangeText={setBirthDate}
                     placeholder="YYYY-MM-DD"
-                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                    placeholderTextColor="rgba(159, 178, 204, 0.55)"
                     autoComplete="off"
                     maxLength={10}
-                    style={styles.input}
+                    style={SOUL_INPUT_STYLE}
                   />
                 </View>
               )}
 
               {['signup', 'login', 'resetEmail'].includes(step) && (
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Email</Text>
+                  <FieldLabel>Email</FieldLabel>
                   <TextInput
                     accessibilityLabel="Email"
                     value={email}
                     onChangeText={setEmail}
                     placeholder="you@example.com"
-                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                    placeholderTextColor="rgba(159, 178, 204, 0.55)"
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
                     autoComplete="email"
-                    style={styles.input}
+                    style={SOUL_INPUT_STYLE}
                   />
                 </View>
               )}
 
               {(step === 'verify' || step === 'resetCode') && (
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.helperText}>Code sent to {email.trim()}</Text>
-                  <Text style={styles.label}>Verification code</Text>
+                  <BodyText>Code sent to {email.trim()}</BodyText>
+                  <FieldLabel>Verification code</FieldLabel>
                   <TextInput
                     accessibilityLabel="Email code"
                     value={code}
                     onChangeText={setCode}
                     placeholder="Enter 6-digit code"
-                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                    placeholderTextColor="rgba(159, 178, 204, 0.55)"
                     autoComplete="one-time-code"
                     keyboardType="number-pad"
-                    style={styles.input}
+                    style={SOUL_INPUT_STYLE}
                   />
                 </View>
               )}
 
               {['signup', 'login', 'resetCode'].includes(step) && (
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>
-                    {step === 'resetCode' ? 'New password' : 'Password'}
-                  </Text>
+                  <FieldLabel>{step === 'resetCode' ? 'New password' : 'Password'}</FieldLabel>
                   <TextInput
                     accessibilityLabel="Password"
                     value={password}
                     onChangeText={setPassword}
                     placeholder="Enter password"
-                    placeholderTextColor="rgba(166, 202, 226, 0.5)"
+                    placeholderTextColor="rgba(159, 178, 204, 0.55)"
                     secureTextEntry
                     autoCapitalize="none"
                     autoComplete={step === 'login' ? 'current-password' : 'new-password'}
-                    style={styles.input}
+                    style={SOUL_INPUT_STYLE}
                   />
                 </View>
               )}
 
               {step === 'signup' && Platform.OS === 'web' && <View nativeID="clerk-captcha" />}
 
-              {!!error && (
-                <Text accessibilityRole="alert" style={styles.errorBanner}>
-                  {error}
-                </Text>
-              )}
+              {!!error && <BodyText alert>{error}</BodyText>}
+              {!!notice && <Text style={styles.notice}>{notice}</Text>}
 
-              {!!notice && (
-                <Text accessibilityLiveRegion="polite" style={styles.noticeBanner}>
-                  {notice}
-                </Text>
-              )}
+              <View style={styles.ctaCol}>
+                <GradientButton
+                  label={busy ? 'Working…' : button[step]}
+                  trailingIcon="arrow-forward"
+                  disabled={!canSubmit}
+                  onPress={() => void submit()}
+                />
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !canSubmit, busy }}
-                disabled={!canSubmit}
-                onPress={() => void submit()}
-                style={({ pressed }) => [
-                  styles.ctaWrap,
-                  !canSubmit && { opacity: 0.5 },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <LinearGradient
-                  colors={SANCTUARY_TOKENS.ctaGradient}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.ctaGrad}
-                >
-                  {busy ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Text style={styles.ctaText}>{button[step]}</Text>
-                      <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                    </>
-                  )}
-                </LinearGradient>
-              </Pressable>
-
-              <View style={styles.linksBlock}>
-                {step === 'verify' && (
-                  <Pressable
+                {step === 'login' && (
+                  <GlassButton
+                    label="Forgot password"
                     disabled={busy}
-                    accessibilityRole="button"
+                    onPress={() => {
+                      setPassword('');
+                      changeStep('resetEmail');
+                    }}
+                  />
+                )}
+
+                {step === 'verify' && (
+                  <GlassButton
+                    label="Send another code"
+                    disabled={busy}
                     onPress={() =>
                       void act(async () => {
                         if (!registration.isLoaded) return;
@@ -362,62 +344,45 @@ export default function BetaAuthScreen({ mode }: { mode: 'signup' | 'login' }) {
                         setNotice('A new code was sent.');
                       }, 'Couldn’t resend the code yet. Try again shortly.')
                     }
-                  >
-                    <Text style={styles.linkText}>Send another code</Text>
-                  </Pressable>
-                )}
-
-                {step === 'login' && (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setPassword('');
-                      changeStep('resetEmail');
-                    }}
-                  >
-                    <Text style={styles.linkText}>Forgot password?</Text>
-                  </Pressable>
+                  />
                 )}
 
                 {step === 'resetCode' && (
-                  <Pressable
+                  <GlassButton
+                    label="Request another code"
                     disabled={busy}
-                    accessibilityRole="button"
                     onPress={() => {
                       setPassword('');
                       changeStep('resetEmail');
                     }}
-                  >
-                    <Text style={styles.linkText}>Request another code</Text>
-                  </Pressable>
+                  />
                 )}
 
                 {step.startsWith('reset') && (
-                  <Pressable
+                  <GlassButton
+                    label="Back to sign in"
                     disabled={busy}
-                    accessibilityRole="button"
                     onPress={() => {
                       setPassword('');
                       changeStep('login');
                     }}
-                  >
-                    <Text style={styles.linkText}>Back to sign in</Text>
-                  </Pressable>
+                  />
                 )}
+              </View>
 
+              <View style={styles.switchRow}>
                 {step === 'login' && (
-                  <Link href="/(auth)/signup" style={styles.linkText}>
+                  <Link href="/(auth)/signup" style={styles.cyanLink}>
                     Create an account
                   </Link>
                 )}
-
                 {mode === 'signup' && (
-                  <Link href="/(auth)/login" style={styles.linkText}>
+                  <Link href="/(auth)/login" style={styles.cyanLink}>
                     Already have an account? Sign in
                   </Link>
                 )}
               </View>
-            </LuminousGlass>
+            </GlassCard>
 
             {/* Always-free Crisis & Legal Footer */}
             <View style={styles.footerRow}>
@@ -446,151 +411,82 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 20,
+    paddingHorizontal: 16,
+    paddingTop: 24,
   },
   centerColumn: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 460,
     alignSelf: 'center',
-    gap: 18,
+    gap: 16,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 10,
   },
   brandBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    overflow: 'hidden',
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(103, 243, 255, 0.55)',
+    borderColor: 'rgba(103, 243, 255, 0.5)',
+    backgroundColor: 'rgba(16, 35, 70, 0.9)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  brandArt: { width: 38, height: 38 },
+  brandArt: { width: 34, height: 34 },
   brandWordmark: {
     fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 30,
-    color: SANCTUARY_TOKENS.textPrimary,
+    fontSize: 24,
+    color: SOUL_COLORS.moonlight,
   },
-  card: { padding: 24, gap: 14 },
-  kicker: {
+  titleBlock: {
+    gap: 4,
+    marginTop: 2,
+  },
+  fieldGroup: {
+    gap: 8,
+  },
+  notice: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 1.7,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  title: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 28,
-    lineHeight: 34,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  helperText: {
-    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
     fontSize: 14,
-    lineHeight: 20,
-    color: SANCTUARY_TOKENS.textMuted,
-    marginBottom: 4,
-  },
-  fieldGroup: { gap: 6 },
-  label: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  input: {
-    height: 50,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    backgroundColor: 'rgba(8, 17, 38, 0.82)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.36)',
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 15,
-    color: SANCTUARY_TOKENS.textPrimary,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {}),
-  },
-  errorBanner: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#FDE68A',
-    backgroundColor: 'rgba(245, 158, 11, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.45)',
-    borderRadius: 12,
-    padding: 12,
-  },
-  noticeBanner: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    lineHeight: 19,
     color: '#5EEAD4',
-    backgroundColor: 'rgba(45, 212, 191, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.45)',
-    borderRadius: 12,
-    padding: 12,
   },
-  ctaWrap: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
+  ctaCol: {
+    gap: 10,
     marginTop: 4,
   },
-  ctaGrad: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+  switchRow: {
+    paddingTop: 6,
   },
-  ctaText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  linksBlock: {
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 4,
-  },
-  linkText: {
+  cyanLink: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '700',
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.cyanSoft,
-    paddingVertical: 4,
+    fontSize: 15,
+    color: SOUL_COLORS.cyan,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
+    paddingTop: 8,
   },
   helpLink: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 13,
+    fontWeight: '700',
+    fontSize: 14,
     color: '#5EEAD4',
   },
   legalLink: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 13,
-    color: SANCTUARY_TOKENS.textMuted,
+    fontSize: 14,
+    color: SOUL_COLORS.muted,
   },
-  footerDot: { color: SANCTUARY_TOKENS.textMuted },
-  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
+  footerDot: {
+    color: SOUL_COLORS.muted,
+  },
 });

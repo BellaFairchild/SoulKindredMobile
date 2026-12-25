@@ -12,9 +12,7 @@ import {
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
-import { useNavigation, useRouter } from 'expo-router';
-import { DrawerNavigationProp } from '@react-navigation/drawer';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useConvexConnectionState, useMutation, useQuery } from 'convex/react';
@@ -32,6 +30,7 @@ import {
   HOME_IMAGES,
   HOME_EMOJIS,
   HOME_SVG_ICONS,
+  WELLNESS_EMOJIS,
 } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
@@ -40,6 +39,10 @@ import {
   SANCTUARY_TOKENS,
   SANCTUARY_FONTS,
 } from '@/components/home/LuminousSurface';
+import {
+  SanctuaryTopHeader,
+  SANCTUARY_HEADER_HEIGHT,
+} from '@/components/home/SanctuaryTopHeader';
 
 const AMBIENT_SPARKS = [
   { left: '12%', top: '73%', size: 5, color: '#EAC477', opacity: 0.45 },
@@ -50,11 +53,11 @@ const AMBIENT_SPARKS = [
 ] as const;
 
 const CHECKIN_MOODS = [
-  { label: 'Heavy', value: 0, emoji: '😔' },
-  { label: 'Quiet', value: 1, emoji: '😐' },
-  { label: 'Grounded', value: 2, emoji: '🙂' },
-  { label: 'Warm', value: 3, emoji: '😊' },
-  { label: 'Inspired', value: 4, emoji: '✨' },
+  { label: 'Low', value: 0, icon: WELLNESS_EMOJIS.low },
+  { label: 'Uneasy', value: 1, icon: WELLNESS_EMOJIS.uneasy },
+  { label: 'Okay', value: 2, icon: WELLNESS_EMOJIS.okay },
+  { label: 'Good', value: 3, icon: WELLNESS_EMOJIS.good },
+  { label: 'Bright', value: 4, icon: WELLNESS_EMOJIS.bright },
 ] as const;
 
 const KINDRED_WORLDS = [
@@ -90,17 +93,14 @@ export default function HomeScreen() {
 }
 
 function AuroraHome() {
-  const navigation = useNavigation<DrawerNavigationProp<any>>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
   const isWide = width >= 900;
-  const isCompactPhone = width < 390;
 
-  const { userId, ready, timeZone, profile, progress, hub } = useAuroraAccountData();
+  const { userId, ready, timeZone, profile, progress } = useAuroraAccountData();
   const activeCompanion = useQuery(api.companions.getActive, ready ? {} : 'skip');
-  const sparks = hub?.wallet.balance ?? '—';
   const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
   const checkedInToday = progress?.checkedInToday ?? false;
   const saveCheckin = useMutation(api.progress.recordAuroraCheckin);
@@ -171,128 +171,8 @@ function AuroraHome() {
       {/* Deep Aurora Night Canvas */}
       <SanctuaryAuroraBackdrop />
 
-      {/* Fixed Top Navigation Header */}
-      <View style={[styles.headerShell, { paddingTop: insets.top }]}>
-        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
-        <View style={styles.headerBackdrop} />
-        <AuroraHairline style={styles.headerTopHairline} />
-
-        <View
-          style={[
-            styles.headerInner,
-            isWide ? styles.maxContentWide : styles.maxContentMobile,
-          ]}
-        >
-          {/* Left: Menu + Brand */}
-          <View style={styles.headerGroup}>
-            <Pressable
-              onPress={() => navigation.openDrawer()}
-              accessibilityRole="button"
-              accessibilityLabel="Open menu"
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <LuminousGlass radius={12} style={styles.iconBtn48} contentStyle={styles.centerFill}>
-                <ExpoImage
-                  source={HOME_SVG_ICONS.menu.source}
-                  style={{ width: HOME_SVG_ICONS.menu.width, height: HOME_SVG_ICONS.menu.height }}
-                  contentFit="contain"
-                />
-              </LuminousGlass>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.replace('/(drawer)/(tabs)')}
-              accessibilityRole="button"
-              accessibilityLabel="SoulKindred Home"
-              style={({ pressed }) => [styles.brandBtn, pressed && styles.pressed]}
-            >
-              <View style={styles.brandBadge}>
-                <LinearGradient
-                  colors={['#1B3E78', '#142D5B', '#0D1B3D']}
-                  start={{ x: 0.2, y: 0.1 }}
-                  end={{ x: 0.8, y: 0.9 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <ExpoImage
-                  source={HOME_IMAGES.brandMark}
-                  style={styles.brandArt}
-                  contentFit="cover"
-                />
-              </View>
-              <Text
-                style={[styles.brandWordmark, isCompactPhone && styles.brandWordmarkCompact]}
-                numberOfLines={1}
-              >
-                SoulKindred<Text style={styles.cyanAccent}>.</Text>
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Right: Sparks + Bell + Companion Avatar */}
-          <View style={[styles.headerGroup, isCompactPhone && { gap: 8 }]}>
-            <Pressable
-              onPress={() =>
-                Alert.alert(
-                  `${sparks} Kindred Sparks`,
-                  'Earned through eligible completed Journey activities. Spend them in the Kindred Boutique.'
-                )
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`${sparks} Kindred Sparks`}
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <LuminousGlass
-                radius={16}
-                style={[styles.sparksPill, isCompactPhone && styles.sparksPillCompact]}
-                contentStyle={styles.sparksPillContent}
-              >
-                <ExpoImage
-                  source={HOME_EMOJIS.spark}
-                  style={{ width: 22, height: 22 }}
-                  contentFit="contain"
-                />
-                <Text style={styles.sparksCount}>{sparks}</Text>
-                {!isCompactPhone && <Text style={styles.sparksLabel}>Sparks</Text>}
-              </LuminousGlass>
-            </Pressable>
-
-            <Pressable
-              onPress={() =>
-                Alert.alert(
-                  'Calm Notifications',
-                  'No urgent alerts. Your sanctuary is quiet and waiting whenever you need a moment.'
-                )
-              }
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <LuminousGlass radius={12} style={styles.iconBtn48} contentStyle={styles.centerFill}>
-                <ExpoImage
-                  source={HOME_EMOJIS.bell}
-                  style={{ width: 34, height: 34 }}
-                  contentFit="contain"
-                />
-              </LuminousGlass>
-            </Pressable>
-
-            <Pressable
-              onPress={() => router.push('/(drawer)/companion')}
-              accessibilityRole="button"
-              accessibilityLabel="Companion profile"
-              style={({ pressed }) => [styles.avatarRing, pressed && styles.pressed]}
-            >
-              <ExpoImage
-                source={HOME_IMAGES.companionAvatar}
-                style={styles.avatarImage}
-                contentFit="cover"
-              />
-            </Pressable>
-          </View>
-        </View>
-
-        <AuroraHairline style={styles.headerBottomHairline} />
-      </View>
+      {/* Shared Persistent Top Navigation Header */}
+      <SanctuaryTopHeader />
 
       {/* Main Scrollable Content */}
       <ScrollView
@@ -300,7 +180,7 @@ function AuroraHome() {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: insets.top + 76 + (isWide ? 24 : 18),
+            paddingTop: insets.top + SANCTUARY_HEADER_HEIGHT + (isWide ? 24 : 18),
             paddingBottom: tabBarScrollPadding(insets.bottom),
           },
         ]}
@@ -356,7 +236,7 @@ function AuroraHome() {
                 />
                 <Text style={styles.daysPillText} numberOfLines={1}>
                   <Text style={styles.daysPillBold}>{daysTogether} Days Together</Text>
-                  <Text style={styles.daysPillMuted}> · Little moments add up</Text>
+                  {isWide && <Text style={styles.daysPillMuted}> · Little moments add up</Text>}
                 </Text>
               </LuminousGlass>
             </Pressable>
@@ -785,12 +665,12 @@ function AuroraHome() {
           <View style={styles.footer}>
             <Text style={styles.footerTagline}>Calm. Caring. Connections.</Text>
             <Pressable
-              onPress={() => navigation.openDrawer()}
+              onPress={() => router.push('/get-help')}
               accessibilityRole="button"
-              accessibilityLabel="Prototype Index"
+              accessibilityLabel="Get Help. Crisis lines including 988."
               style={({ pressed }) => [styles.footerLinkBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.footerLinkText}>Prototype Index</Text>
+              <Text style={styles.footerLinkText}>Get Help</Text>
             </Pressable>
           </View>
         </View>
@@ -835,7 +715,7 @@ function AuroraHome() {
                     onPress={() => setSelectedMood(m.value)}
                     style={[styles.moodChip, active && styles.moodChipActive]}
                   >
-                    <Text style={styles.moodChipEmoji}>{m.emoji}</Text>
+                    <ExpoImage source={m.icon} style={{ width: 32, height: 32 }} contentFit="contain" />
                     <Text style={[styles.moodChipLabel, active && styles.moodChipLabelActive]}>
                       {m.label}
                     </Text>

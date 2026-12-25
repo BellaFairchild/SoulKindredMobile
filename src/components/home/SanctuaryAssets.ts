@@ -1,6 +1,6 @@
 /**
- * Local static assets exported from Figma (SoulKindred Companion App - Home / BottomNav).
- * All assets live locally under assets/figma/home/ — no temporary Figma URLs are referenced at runtime.
+ * Local static assets exported from the SoulKindred Figma prototype.
+ * All assets live locally under assets/figma/ — no temporary Figma URLs are referenced at runtime.
  */
 
 export const HOME_IMAGES = {
@@ -20,11 +20,55 @@ export const HOME_EMOJIS = {
   spark: require('../../../assets/figma/home/icon-spark.png'),
 } as const;
 
+/** Crisp 40×40 3D sculpted vector icons from the Figma Design System. */
+export const ICONS_3D = {
+  home: require('../../../assets/figma/icons/icon-3d-home.svg'),
+  journal: require('../../../assets/figma/icons/icon-3d-journal.svg'),
+  chat: require('../../../assets/figma/icons/icon-3d-chat.svg'),
+  wellness: require('../../../assets/figma/icons/icon-3d-wellness.svg'),
+  kindreds: require('../../../assets/figma/icons/icon-3d-kindreds.svg'),
+  creator: require('../../../assets/figma/icons/icon-3d-creator.svg'),
+  worlds: require('../../../assets/figma/icons/icon-3d-worlds.svg'),
+  passport: require('../../../assets/figma/icons/icon-3d-passport.svg'),
+  rewards: require('../../../assets/figma/icons/icon-3d-rewards.svg'),
+  boutique: require('../../../assets/figma/icons/icon-3d-boutique.svg'),
+  notifications: require('../../../assets/figma/icons/icon-3d-notifications.svg'),
+  subscription: require('../../../assets/figma/icons/icon-3d-subscription.svg'),
+  profile: require('../../../assets/figma/icons/icon-3d-profile.svg'),
+  settings: require('../../../assets/figma/icons/icon-3d-settings.svg'),
+  help: require('../../../assets/figma/icons/icon-3d-help.svg'),
+  themeDark: require('../../../assets/figma/icons/icon-3d-theme-dark.svg'),
+  themeLight: require('../../../assets/figma/icons/icon-3d-theme-light.svg'),
+  themeSystem: require('../../../assets/figma/icons/icon-3d-theme-system.svg'),
+} as const;
+
 export const NAV_3D_ICONS = {
-  home: require('../../../assets/figma/home/nav-3d-home.svg'),
-  journal: require('../../../assets/figma/home/nav-3d-journal.svg'),
-  chat: require('../../../assets/figma/home/nav-3d-chat.svg'),
-  wellness: require('../../../assets/figma/home/nav-3d-wellness.svg'),
+  home: ICONS_3D.home,
+  journal: ICONS_3D.journal,
+  chat: ICONS_3D.chat,
+  wellness: ICONS_3D.wellness,
+} as const;
+
+/** Custom 120×120 vector mood & wellness icons from the Figma Design System. */
+export const WELLNESS_EMOJIS = {
+  low: require('../../../assets/figma/emojis/emoji-low.svg'),
+  uneasy: require('../../../assets/figma/emojis/emoji-uneasy.svg'),
+  okay: require('../../../assets/figma/emojis/emoji-okay.svg'),
+  good: require('../../../assets/figma/emojis/emoji-good.svg'),
+  bright: require('../../../assets/figma/emojis/emoji-bright.svg'),
+  breathing: require('../../../assets/figma/emojis/emoji-breathing.svg'),
+  relaxation: require('../../../assets/figma/emojis/emoji-relaxation.svg'),
+  grounding: require('../../../assets/figma/emojis/emoji-grounding.svg'),
+  windDown: require('../../../assets/figma/emojis/emoji-wind-down.svg'),
+  worryFire: require('../../../assets/figma/emojis/emoji-worry-fire.svg'),
+  quietTime: require('../../../assets/figma/emojis/emoji-quiet-time.svg'),
+  gratitude: require('../../../assets/figma/emojis/emoji-gratitude.svg'),
+  favorite: require('../../../assets/figma/emojis/emoji-favorite.svg'),
+  nature: require('../../../assets/figma/emojis/emoji-nature.svg'),
+  peaceful: require('../../../assets/figma/emojis/emoji-peaceful.svg'),
+  sparks: require('../../../assets/figma/emojis/emoji-sparks.svg'),
+  notifications: require('../../../assets/figma/emojis/emoji-notifications.svg'),
+  map: require('../../../assets/figma/emojis/emoji-map.svg'),
 } as const;
 
 export const HOME_SVG_ICONS = {

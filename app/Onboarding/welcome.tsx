@@ -1,72 +1,22 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated as RNAnimated,
-  Easing,
-  Pressable,
-  Platform,
-} from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 
 import { useAppStore } from '@/state/store';
 import { HOME_IMAGES } from '@/components/home/SanctuaryAssets';
+import { SANCTUARY_FONTS } from '@/components/home/LuminousSurface';
 import {
-  LuminousGlass,
-  SanctuaryAuroraBackdrop,
-  SANCTUARY_FONTS,
-  SANCTUARY_TOKENS,
-} from '@/components/home/LuminousSurface';
+  SoulScreen,
+  DisplayTitle,
+  GradientButton,
+  GlassButton,
+  SOUL_COLORS,
+} from '@/components/home/SoulUI';
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-
-  const fadeAnim = useRef(new RNAnimated.Value(0)).current;
-  const scaleAnim = useRef(new RNAnimated.Value(0.86)).current;
-  const ringScale = useRef(new RNAnimated.Value(1)).current;
-  const ringOpacity = useRef(new RNAnimated.Value(0.65)).current;
-
-  useEffect(() => {
-    RNAnimated.parallel([
-      RNAnimated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 900,
-        useNativeDriver: true,
-      }),
-      RNAnimated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 7,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    const pulse = RNAnimated.loop(
-      RNAnimated.parallel([
-        RNAnimated.timing(ringScale, {
-          toValue: 2.2,
-          duration: 3200,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        RNAnimated.timing(ringOpacity, {
-          toValue: 0,
-          duration: 3200,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    pulse.start();
-
-    return () => pulse.stop();
-  }, [fadeAnim, scaleAnim, ringScale, ringOpacity]);
 
   const handleEnter = () => {
     useAppStore.getState().completeOnboarding();
@@ -74,209 +24,126 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
-      <SanctuaryAuroraBackdrop />
+    <SoulScreen
+      title="Welcome"
+      eyebrow="YOUR FIRST KINDRED"
+      hideAppHeader
+      showBack={false}
+      contentStyle={styles.screenContent}
+    >
+      {/* Figma #2 Welcome scenic night-mountain hero card */}
+      <View style={styles.heroCard}>
+        <ExpoImage
+          source={HOME_IMAGES.worldReflectionLake}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+        />
+        <LinearGradient
+          colors={['rgba(8, 16, 36, 0.72)', 'rgba(10, 20, 44, 0.82)', 'rgba(7, 14, 32, 0.94)']}
+          locations={[0, 0.5, 1]}
+          style={StyleSheet.absoluteFill}
+        />
 
-      <View style={styles.content}>
-        <View style={styles.orbContainer}>
-          <RNAnimated.View
-            style={[
-              styles.ring,
-              {
-                transform: [{ scale: ringScale }],
-                opacity: ringOpacity,
-              },
-            ]}
-          />
-          <RNAnimated.View
-            style={[
-              styles.orbWrap,
-              {
-                opacity: fadeAnim,
-                transform: [{ scale: scaleAnim }],
-              },
-            ]}
-          >
-            <LinearGradient
-              colors={['#1B3E78', '#142D5B', '#0D1B3D']}
-              style={styles.orbInner}
-            >
-              <ExpoImage
-                source={HOME_IMAGES.brandMark}
-                style={styles.brandArt}
-                contentFit="cover"
-              />
-            </LinearGradient>
-          </RNAnimated.View>
+        <View style={styles.heroBody}>
+          <View style={styles.logoShell}>
+            <ExpoImage
+              source={HOME_IMAGES.brandMark}
+              style={styles.logo}
+              contentFit="contain"
+            />
+          </View>
+
+          <DisplayTitle size={38} accentDot style={styles.centered}>
+            SoulKindred
+          </DisplayTitle>
+
+          <Text style={styles.tagline}>Calm. Caring. Connections.</Text>
+
+          <Text style={styles.copy}>
+            Create your Kindred, build a sanctuary, and make a little time for meaningful moments.
+          </Text>
+
+          <View style={styles.ctaRow}>
+            <GradientButton
+              label="Get started"
+              trailingIcon="arrow-forward"
+              onPress={handleEnter}
+            />
+            <GlassButton
+              label="Personalize first"
+              onPress={() => router.push('/Onboarding/companion-setup')}
+            />
+          </View>
         </View>
-
-        <RNAnimated.View style={[styles.textBlock, { opacity: fadeAnim }]}>
-          <Text style={styles.kicker}>YOUR QUIET SANCTUARY</Text>
-          <Text style={styles.title}>
-            SoulKindred<Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-          </Text>
-          <Text style={styles.subtitle}>
-            A calm space to breathe, reflect, and feel gently heard whenever you need a moment.
-          </Text>
-        </RNAnimated.View>
       </View>
-
-      <RNAnimated.View
-        style={[
-          styles.footer,
-          {
-            paddingBottom: Math.max(insets.bottom, 24) + 16,
-            opacity: fadeAnim,
-          },
-        ]}
-      >
-        <Pressable
-          onPress={handleEnter}
-          style={({ pressed }) => [styles.ctaWrap, pressed && styles.pressed]}
-        >
-          <LinearGradient
-            colors={SANCTUARY_TOKENS.ctaGradient}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.ctaGrad}
-          >
-            <Text style={styles.ctaText}>Enter Sanctuary</Text>
-            <Ionicons name="arrow-forward" size={19} color="#FFFFFF" />
-          </LinearGradient>
-        </Pressable>
-
-        <Pressable
-          onPress={() => router.push('/Onboarding/companion-setup')}
-          style={({ pressed }) => [pressed && styles.pressed]}
-        >
-          <LuminousGlass radius={24} contentStyle={styles.secondaryBtn}>
-            <Text style={styles.secondaryText}>Personalize Companion First</Text>
-          </LuminousGlass>
-        </Pressable>
-      </RNAnimated.View>
-    </View>
+    </SoulScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: SANCTUARY_TOKENS.bgBase,
-  },
-  content: {
-    flex: 1,
+  screenContent: {
+    flexGrow: 1,
     justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 28,
-    paddingBottom: 100,
   },
-  orbContainer: {
-    width: 140,
-    height: 140,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 34,
-  },
-  ring: {
-    position: 'absolute',
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 2,
-    borderColor: SANCTUARY_TOKENS.cyan,
-  },
-  orbWrap: {
-    width: 112,
-    height: 112,
-    borderRadius: 34,
+  heroCard: {
+    borderRadius: 24,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(103, 243, 255, 0.72)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 235, 255, 0.45)',
+    minHeight: 460,
+    justifyContent: 'center',
     ...Platform.select({
-      web: { boxShadow: '0px 0px 42px 0px rgba(56, 215, 255, 0.5)' } as any,
       ios: {
         shadowColor: '#38D7FF',
-        shadowOpacity: 0.55,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.35,
         shadowRadius: 24,
-        shadowOffset: { width: 0, height: 0 },
       },
+      android: { elevation: 10 },
+      web: { boxShadow: '0px 0px 32px 0px rgba(56, 215, 255, 0.3)' } as any,
     }),
   },
-  orbInner: {
-    flex: 1,
+  heroBody: {
+    paddingHorizontal: 24,
+    paddingVertical: 36,
+    alignItems: 'center',
+    gap: 14,
+  },
+  logoShell: {
+    width: 96,
+    height: 96,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 6,
   },
-  brandArt: {
-    width: 86,
-    height: 86,
+  logo: {
+    width: 88,
+    height: 88,
   },
-  textBlock: {
-    alignItems: 'center',
-    maxWidth: 420,
-    gap: 10,
-  },
-  kicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 11,
-    letterSpacing: 2,
-    color: SANCTUARY_TOKENS.cyan,
-  },
-  title: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 40,
-    color: SANCTUARY_TOKENS.textPrimary,
+  centered: {
     textAlign: 'center',
   },
-  subtitle: {
+  tagline: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '600',
+    fontSize: 17,
+    color: '#A5F3FC',
+    textAlign: 'center',
+  },
+  copy: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontSize: 15,
     lineHeight: 23,
-    color: SANCTUARY_TOKENS.textMuted,
+    color: SOUL_COLORS.moonlight,
     textAlign: 'center',
+    maxWidth: 320,
+    marginBottom: 8,
   },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 24,
-    maxWidth: 480,
-    width: '100%',
-    alignSelf: 'center',
+  ctaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     gap: 12,
   },
-  ctaWrap: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: SANCTUARY_TOKENS.ctaBorder,
-  },
-  ctaGrad: {
-    height: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  ctaText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  secondaryBtn: {
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '700',
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.cyanSoft,
-  },
-  pressed: { opacity: 0.86, transform: [{ scale: 0.985 }] },
 });

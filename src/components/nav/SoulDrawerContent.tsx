@@ -10,271 +10,261 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
-import { useAuth } from '@/auth/useAuth';
-import { useAppStore } from '@/state/store';
-import { HOME_IMAGES, HOME_EMOJIS } from '@/components/home/SanctuaryAssets';
+import { useTheme, ThemeChoice } from '@/context/AppTheme';
+import { ICONS_3D } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
-  AuroraHairline,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
 } from '@/components/home/LuminousSurface';
 
-type DrawerItem = {
-  key: string;
+type DrawerMenuItem = {
+  id: string;
   label: string;
-  subtitle: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  accent?: string;
+  icon: number;
+  drawerKey?: string;
+  href?: string;
+  accessibilityLabel?: string;
 };
 
-const MENU_ITEMS: DrawerItem[] = [
-  { key: '(tabs)', label: 'Home Sanctuary', subtitle: 'Your cabin & daily rhythm', icon: 'home-outline' },
-  { key: 'journeys', label: 'Calm Journeys', subtitle: 'Quiet guided series & sparks', icon: 'compass-outline', accent: SANCTUARY_TOKENS.gold },
-  { key: 'companion', label: 'My Companion', subtitle: 'Identity, tone & presence', icon: 'heart-outline' },
-  { key: 'voice', label: 'Voice Studio', subtitle: 'Walk-With-Me & voice preview', icon: 'mic-outline' },
-  { key: 'memories', label: 'Memory Journal', subtitle: 'What your companion remembers', icon: 'book-outline' },
-  { key: 'vault', label: 'Soul Vault', subtitle: 'Reflections & saved keepsakes', icon: 'archive-outline' },
-  { key: 'scenes', label: 'Kindred Worlds', subtitle: 'Switch sanctuary spaces', icon: 'planet-outline' },
-  { key: 'insights', label: 'Insights', subtitle: 'Gentle mood trends', icon: 'analytics-outline' },
-  { key: 'plan', label: 'Plan & Usage', subtitle: 'Kindred Plus & daily limits', icon: 'sparkles-outline', accent: SANCTUARY_TOKENS.gold },
-  { key: 'profile', label: 'My Profile', subtitle: 'Name & preferences', icon: 'person-outline' },
-  { key: 'settings', label: 'Settings', subtitle: 'Rest Mode, privacy & account', icon: 'settings-outline' },
-  { key: 'support', label: 'Get Help (988)', subtitle: '24/7 free human support', icon: 'call-outline', accent: '#5EEAD4' },
+/**
+ * Matches the Figma "Explore SoulKindred" drawer order and 3D iconography,
+ * linking each entry to its closest built screen and omitting unbuilt sections
+ * (Kindred Boutique, Kindred Rewards, Notifications).
+ */
+const MENU_ITEMS: DrawerMenuItem[] = [
+  { id: 'kindreds', label: 'My Kindreds', icon: ICONS_3D.kindreds, drawerKey: 'companion' },
+  { id: 'creator', label: 'Companion Creator', icon: ICONS_3D.creator, href: '/settings/identity' },
+  { id: 'maps', label: 'Kindred Maps', icon: ICONS_3D.worlds, drawerKey: 'scenes' },
+  { id: 'home', label: 'My Kindred Home', icon: ICONS_3D.home, drawerKey: '(tabs)' },
+  { id: 'passport', label: 'Journey Passport', icon: ICONS_3D.passport, drawerKey: 'journeys' },
+  { id: 'subscription', label: 'My Subscription', icon: ICONS_3D.subscription, drawerKey: 'plan' },
+  { id: 'profile', label: 'Profile', icon: ICONS_3D.profile, drawerKey: 'profile' },
+  { id: 'settings', label: 'Settings', icon: ICONS_3D.settings, drawerKey: 'settings' },
+  {
+    id: 'help',
+    label: 'Get Help',
+    icon: ICONS_3D.help,
+    drawerKey: 'support',
+    accessibilityLabel: 'Get Help. Crisis lines including 988',
+  },
 ];
+
+const THEME_CYCLE: ThemeChoice[] = ['dark', 'light', 'system'];
+
+const THEME_META: Record<ThemeChoice, { label: string; icon: number }> = {
+  dark: { label: 'Theme: Dark', icon: ICONS_3D.themeDark },
+  light: { label: 'Theme: Light', icon: ICONS_3D.themeLight },
+  system: { label: 'Theme: System', icon: ICONS_3D.themeSystem },
+};
 
 export function SoulDrawerContent(props: DrawerContentComponentProps) {
   const { state, navigation } = props;
   const insets = useSafeAreaInsets();
-  const activeKey = state.routes[state.index]?.name;
-  const { user, logout } = useAuth();
   const router = useRouter();
-  const sparks = useAppStore((s) => s.sparks);
-  const daysTogether = useAppStore((s) => s.daysTogether);
+  const { themeChoice, setThemeChoice } = useTheme();
+  const activeKey = state.routes[state.index]?.name;
 
-  const handleNavigate = (key: string) => {
-    navigation.navigate(key as never);
+  const handlePress = (item: DrawerMenuItem) => {
     navigation.closeDrawer?.();
+    if (item.href) {
+      router.push(item.href as never);
+    } else if (item.drawerKey) {
+      navigation.navigate(item.drawerKey as never);
+    }
   };
+
+  const handleCycleTheme = () => {
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(themeChoice) + 1) % THEME_CYCLE.length];
+    setThemeChoice(next);
+  };
+
+  const themeInfo = THEME_META[themeChoice] ?? THEME_META.dark;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 14 }]}>
       <SanctuaryAuroraBackdrop />
+      {/* Glowing cyan right edge matching Figma drawer */}
+      <View pointerEvents="none" style={styles.rightGlowEdge} />
 
-      {/* Brand Header */}
+      {/* Header: "Explore SoulKindred" + glass X button */}
       <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={styles.brandBadge}>
-            <LinearGradient
-              colors={['#1B3E78', '#142D5B', '#0D1B3D']}
-              style={StyleSheet.absoluteFill}
-            />
-            <ExpoImage
-              source={HOME_IMAGES.brandMark}
-              style={styles.brandArt}
-              contentFit="cover"
-            />
-          </View>
-          <View style={styles.flex1}>
-            <Text style={styles.appName}>
-              SoulKindred<Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
-            </Text>
-            <Text style={styles.tagline}>Calm, Caring, Connection</Text>
-          </View>
-        </View>
-
-        <View style={styles.statStrip}>
-          <LuminousGlass radius={14} style={styles.statWrap} contentStyle={styles.statInner}>
-            <ExpoImage source={HOME_EMOJIS.spark} style={{ width: 16, height: 16 }} contentFit="contain" />
-            <Text style={[styles.statText, { color: SANCTUARY_TOKENS.gold }]}>{sparks} Sparks</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          Explore SoulKindred
+        </Text>
+        <Pressable
+          onPress={() => navigation.closeDrawer?.()}
+          accessibilityRole="button"
+          accessibilityLabel="Close menu"
+          hitSlop={4}
+          style={({ pressed }) => [pressed && styles.pressed]}
+        >
+          <LuminousGlass radius={12} style={styles.closeBtn} contentStyle={styles.centerFill}>
+            <Ionicons name="close" size={22} color={SANCTUARY_TOKENS.textPrimary} />
           </LuminousGlass>
-          <LuminousGlass radius={14} style={styles.statWrap} contentStyle={styles.statInner}>
-            <Ionicons name="calendar-outline" size={14} color={SANCTUARY_TOKENS.cyan} />
-            <Text style={styles.statText}>Day {daysTogether}</Text>
-          </LuminousGlass>
-        </View>
+        </Pressable>
       </View>
-
-      <AuroraHairline style={{ marginHorizontal: 16, marginBottom: 8 }} />
 
       <DrawerContentScrollView
         {...props}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.menu}>
           {MENU_ITEMS.map((item) => {
-            const focused = activeKey === item.key;
-            const iconColor = item.accent ?? (focused ? SANCTUARY_TOKENS.cyanBright : SANCTUARY_TOKENS.cyanSoft);
+            const focused = !!item.drawerKey && activeKey === item.drawerKey;
             return (
               <Pressable
-                key={item.key}
-                onPress={() => handleNavigate(item.key)}
+                key={item.id}
+                onPress={() => handlePress(item)}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  item.key === 'support' ? 'Get Help. Crisis lines including 988' : item.label
-                }
-                style={({ pressed }) => [
-                  styles.menuItem,
-                  focused && styles.menuItemActive,
-                  pressed && styles.pressed,
-                ]}
+                accessibilityLabel={item.accessibilityLabel ?? item.label}
+                accessibilityState={{ selected: focused }}
+                style={({ pressed }) => [pressed && styles.pressed]}
               >
-                <View style={[styles.menuIconWrap, focused && styles.menuIconWrapActive]}>
-                  <Ionicons name={item.icon} size={18} color={iconColor} />
-                </View>
-                <View style={styles.flex1}>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      focused && { color: SANCTUARY_TOKENS.cyanBright },
-                    ]}
-                  >
+                <LuminousGlass
+                  radius={16}
+                  strongBorder={focused}
+                  contentStyle={styles.cardInner}
+                >
+                  <View style={styles.iconWell}>
+                    <LinearGradient
+                      colors={['rgba(41, 36, 73, 0.95)', 'rgba(13, 24, 52, 0.95)']}
+                      start={{ x: 0.2, y: 0 }}
+                      end={{ x: 0.8, y: 1 }}
+                      style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+                    />
+                    <ExpoImage source={item.icon} style={styles.icon3d} contentFit="contain" />
+                  </View>
+                  <Text style={styles.cardLabel} numberOfLines={1}>
                     {item.label}
                   </Text>
-                  <Text style={styles.menuSub} numberOfLines={1}>
-                    {item.subtitle}
-                  </Text>
-                </View>
+                  <Ionicons name="chevron-forward" size={20} color={SANCTUARY_TOKENS.cyan} />
+                </LuminousGlass>
               </Pressable>
             );
           })}
+
+          {/* Theme cycler card at bottom, matching Figma */}
+          <Pressable
+            onPress={handleCycleTheme}
+            accessibilityRole="button"
+            accessibilityLabel={`${themeInfo.label}. Tap to cycle Dark, Light, or System`}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <LuminousGlass radius={16} contentStyle={styles.cardInner}>
+              <View style={styles.iconWell}>
+                <LinearGradient
+                  colors={['rgba(41, 36, 73, 0.95)', 'rgba(13, 24, 52, 0.95)']}
+                  start={{ x: 0.2, y: 0 }}
+                  end={{ x: 0.8, y: 1 }}
+                  style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
+                />
+                <ExpoImage source={themeInfo.icon} style={styles.icon3d} contentFit="contain" />
+              </View>
+              <View style={styles.flex1}>
+                <Text style={styles.cardLabel}>{themeInfo.label}</Text>
+                <Text style={styles.cardSub}>Tap to cycle Dark, Light, or System</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={SANCTUARY_TOKENS.cyan} />
+            </LuminousGlass>
+          </Pressable>
         </View>
       </DrawerContentScrollView>
-
-      {/* Footer Sign Out / Sign In */}
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
-        <Pressable
-          onPress={async () => {
-            navigation.closeDrawer?.();
-            if (user) {
-              await logout().catch(() => undefined);
-              router.replace('/(auth)/login');
-            } else {
-              router.push('/(auth)/login');
-            }
-          }}
-          style={({ pressed }) => [pressed && styles.pressed]}
-        >
-          <LuminousGlass radius={16} contentStyle={styles.authBtn}>
-            <Ionicons
-              name={user ? 'log-out-outline' : 'log-in-outline'}
-              size={18}
-              color={user ? '#FDA4AF' : SANCTUARY_TOKENS.cyanBright}
-            />
-            <Text style={[styles.authText, user && { color: '#FDA4AF' }]}>
-              {user ? 'Sign Out' : 'Sign In'}
-            </Text>
-          </LuminousGlass>
-        </Pressable>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
-  flex1: { flex: 1 },
-  header: { paddingHorizontal: 18, paddingBottom: 14, gap: 14 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brandBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(103, 243, 255, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
+  root: {
+    flex: 1,
+    backgroundColor: '#081126',
   },
-  brandArt: { width: 38, height: 38 },
-  appName: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 22,
-    color: SANCTUARY_TOKENS.textPrimary,
+  rightGlowEdge: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: 1.5,
+    backgroundColor: 'rgba(92, 235, 255, 0.45)',
+    zIndex: 10,
   },
-  tagline: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 12,
-    color: SANCTUARY_TOKENS.textMuted,
-  },
-  statStrip: { flexDirection: 'row', gap: 8 },
-  statWrap: { flex: 1 },
-  statInner: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  statText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  scrollContent: { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 14 },
-  menu: { gap: 6 },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingBottom: 14,
     gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'transparent',
   },
-  menuItemActive: {
-    backgroundColor: 'rgba(92, 235, 255, 0.12)',
-    borderColor: 'rgba(92, 235, 255, 0.45)',
+  headerTitle: {
+    flex: 1,
+    fontFamily: SANCTUARY_FONTS.serif,
+    fontSize: 24,
+    color: SANCTUARY_TOKENS.textPrimary,
+    letterSpacing: -0.3,
   },
-  menuIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: 'rgba(13, 27, 56, 0.8)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 235, 255, 0.22)',
+  closeBtn: {
+    width: 48,
+    height: 48,
+  },
+  centerFill: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuIconWrapActive: {
-    backgroundColor: 'rgba(92, 235, 255, 0.18)',
-    borderColor: 'rgba(92, 235, 255, 0.55)',
-  },
-  menuLabel: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.textPrimary,
-  },
-  menuSub: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 11,
-    color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 1,
-  },
-  footer: {
+  scrollContent: {
+    paddingTop: 2,
     paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(92, 235, 255, 0.16)',
   },
-  authBtn: {
+  menu: {
+    gap: 12,
+  },
+  cardInner: {
+    minHeight: 74,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: 14,
+    paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  authText: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 14,
-    color: SANCTUARY_TOKENS.cyanBright,
+  iconWell: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
+  icon3d: {
+    width: 32,
+    height: 32,
+  },
+  flex1: {
+    flex: 1,
+  },
+  cardLabel: {
+    flex: 1,
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 16,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  cardSub: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    color: SANCTUARY_TOKENS.textMuted,
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  pressed: {
+    opacity: 0.86,
+    transform: [{ scale: 0.985 }],
+  },
 });
