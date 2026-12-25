@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Share,
+  Alert,
   Platform,
   useWindowDimensions,
 } from 'react-native';
@@ -14,9 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
+import { useIsFocused } from '@react-navigation/native';
 
 import { api } from '../../../convex/_generated/api';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { tabBarScrollPadding } from '@/constants/layout';
 import {
@@ -37,12 +42,19 @@ const PROMPTS = [
 ];
 
 export default function JournalScreen() {
+  const account = useAuroraAccountData();
+  if (!account.ready || !account.userId) return <ActivityIndicator accessibilityLabel="Loading your journal" />;
+  return <AccountJournal key={account.userId} userId={account.userId} />;
+}
+
+function AccountJournal({ userId }: { userId: string }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
+  const isFocused = useIsFocused();
 
-  const { isAuthenticated } = useConvexAuth();
-  const entries = useQuery(api.reflections.journal, isAuthenticated ? {} : 'skip');
+  const entries = useQuery(api.reflections.journal);
+  const isAuthenticated = true;
   const create = useMutation(api.reflections.createEntry);
   const edit = useMutation(api.reflections.editEntry);
   const remove = useMutation(api.reflections.deleteEntry);
@@ -51,18 +63,52 @@ export default function JournalScreen() {
   const [draft, setDraft] = useState('');
   const [original, setOriginal] = useState('');
   const [query, setQuery] = useState('');
+  const [exportConfirmation, setExportConfirmation] = useState<JournalExportConfirmation | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportLock = useRef(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
 
-  const filteredEntries = useMemo(() => {
-    if (!entries) return [];
-    const q = query.trim().toLowerCase();
-    if (!q) return entries;
-    return entries.filter((row) => row.text.toLowerCase().includes(q));
-  }, [entries, query]);
+  const filteredEntries = useMemo(() => ownMatchingJournalRows(entries, userId, query), [entries, userId, query]);
+
+  const confirmedMessage = useMemo(
+    () => confirmedJournalExport(exportConfirmation, filteredEntries, userId, query),
+    [exportConfirmation, filteredEntries, userId, query],
+  );
+
+  useEffect(() => {
+    if (exportConfirmation && (!isFocused || confirmedMessage === null)) setExportConfirmation(null);
+  }, [exportConfirmation, confirmedMessage, isFocused]);
+
+  function changeSearch(value: string) {
+    setExportConfirmation(null);
+    setQuery(value);
+  }
+
+  function beginExport() {
+    if (!isFocused || exportLock.current) return;
+    setExportConfirmation(prepareJournalExport(filteredEntries, userId, query));
+  }
+
+  async function handleExport() {
+    // Revalidate the exact current selection before opening native sharing.
+    const message = confirmedJournalExport(exportConfirmation, filteredEntries, userId, query);
+    if (!isFocused || exportLock.current || message === null) return;
+    exportLock.current = true;
+    setExportConfirmation(null);
+    setExporting(true);
+    try {
+      await Share.share({ title: 'SoulKindred Journal Export', message });
+    } catch {
+      Alert.alert('Could not open sharing', 'Your entries remain in your private journal.');
+    } finally {
+      exportLock.current = false;
+      setExporting(false);
+    }
+  }
 
   function close() {
     setEditing(null);
@@ -74,6 +120,7 @@ export default function JournalScreen() {
   }
 
   function open(id: Id<'journals'> | 'new', text = '') {
+    setExportConfirmation(null);
     setEditing(id);
     setDraft(text);
     setOriginal(text);
@@ -283,17 +330,51 @@ export default function JournalScreen() {
                 <Ionicons name="search" size={16} color="rgba(166, 202, 226, 0.7)" />
                 <TextInput
                   value={query}
-                  onChangeText={setQuery}
+                  onChangeText={changeSearch}
+                  accessibilityLabel="Search journal entries"
                   placeholder="Search past reflections..."
                   placeholderTextColor="rgba(166, 202, 226, 0.5)"
                   style={styles.searchInput}
                 />
                 {query.length > 0 && (
-                  <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                  <Pressable onPress={() => changeSearch('')} accessibilityRole="button" accessibilityLabel="Clear journal search" hitSlop={8}>
                     <Ionicons name="close-circle" size={18} color="rgba(166, 202, 226, 0.7)" />
                   </Pressable>
                 )}
               </View>
+
+              {/* Sharing is local and opt-in. Never include entries outside the visible search. */}
+              <LuminousGlass radius={22} contentStyle={styles.promptCard}>
+                {exportConfirmation && confirmedMessage !== null && isFocused ? (
+                  <View style={styles.confirmBox}>
+                    <Text accessibilityRole="header" style={styles.confirmTitle}>
+                      Share {exportConfirmation.rows.length} shown {exportConfirmation.rows.length === 1 ? 'entry' : 'entries'}?
+                    </Text>
+                    <Text style={styles.editorHint}>
+                      Only these shown entries will be included, up to the 50 most recent entries.
+                      They contain private text. Continue only if you want to open your device’s sharing options.
+                    </Text>
+                    <View style={styles.actionRow}>
+                      <Pressable accessibilityRole="button" onPress={() => setExportConfirmation(null)} style={styles.secondaryBtn}>
+                        <Text style={styles.secondaryBtnText}>Cancel</Text>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" disabled={exporting} onPress={() => void handleExport()} style={styles.secondaryBtn}>
+                        <Text style={styles.secondaryBtnText}>Continue to share</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !filteredEntries.length || exporting }}
+                    disabled={!filteredEntries.length || exporting}
+                    onPress={beginExport}
+                    style={[styles.secondaryBtn, { flex: 0 }, (!filteredEntries.length || exporting) && { opacity: 0.45 }]}
+                  >
+                    <Text style={styles.secondaryBtnText}>{exporting ? 'Opening sharing…' : `Export ${filteredEntries.length} shown`}</Text>
+                  </Pressable>
+                )}
+              </LuminousGlass>
 
               {/* Entries List */}
               {entries === undefined && isAuthenticated ? (

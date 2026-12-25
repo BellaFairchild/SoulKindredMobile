@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../../../convex/_generated/api";
 import { useTheme } from "@/context/AppTheme";
 import { Action } from "@/components/beta/Parts";
+import { accountOwnedRecord } from "@/lib/accountScope";
 import {
     APPEARANCE_PRESETS,
     CREATOR_PERSONALITIES,
@@ -43,7 +44,8 @@ const STEP_TITLES = [
 export function KindredCreator({ userId, initialUserName = "", onFinished }: Props) {
     const { theme } = useTheme();
     const isLight = theme.mode === "light";
-    const serverDraft = useQuery(api.companions.getDraft);
+    const observedDraft = useQuery(api.companions.getDraft);
+    const serverDraft = accountOwnedRecord(observedDraft, userId, row => row.userId);
     const saveDraft = useMutation(api.companions.saveDraft);
     const completeCreator = useMutation(api.companions.completeCreator);
 
@@ -59,6 +61,7 @@ export function KindredCreator({ userId, initialUserName = "", onFinished }: Pro
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const hydratedRef = useRef(false);
+    const [hydrated, setHydrated] = useState(false);
 
     useEffect(() => {
         if (hydratedRef.current || serverDraft === undefined) return;
@@ -85,6 +88,7 @@ export function KindredCreator({ userId, initialUserName = "", onFinished }: Pro
                 }
             }
             hydratedRef.current = true;
+            setHydrated(true);
         })();
         return () => {
             cancelled = true;
@@ -120,7 +124,7 @@ export function KindredCreator({ userId, initialUserName = "", onFinished }: Pro
     }
 
     async function handleFinish() {
-        if (busy) return;
+        if (busy || !hydrated || serverDraft === undefined) return;
         const cleanUserName = userName.trim();
         const cleanCompanionName = name.trim();
         if (!cleanUserName) {
@@ -167,6 +171,8 @@ export function KindredCreator({ userId, initialUserName = "", onFinished }: Pro
     const selectedAppearance = getAppearancePreset(appearancePresetId);
     const selectedVoice = getVoiceProfile(voiceProfileId);
     const previewVoice = previewVoiceId ? getVoiceProfile(previewVoiceId) : null;
+
+    if (!hydrated || serverDraft === undefined) return <ActivityIndicator accessibilityLabel="Loading your Kindred draft" />;
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.appBackground }}>

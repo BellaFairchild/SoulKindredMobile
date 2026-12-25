@@ -29,7 +29,7 @@ If any required field is still blank after a claimed run, treat that run as **No
 - Use a **development-only** Clerk instance and Convex deployment, with the matching development issuer and JWT configuration. Use approved test mailboxes and two disposable adult accounts: **A** (to delete at the end) and **B** (the control account). Use synthetic journal, mood, and chat content. Do not use anyone's real account or wellness records.
 - Follow [Services and keys](SERVICES_AND_KEYS.md). For deletion, confirm that the **server-only** Clerk secret belongs to the same development instance. Never print or commit secrets, session tokens, or verification codes. If you cannot confirm these safeguards, mark the affected cases **Blocked**.
 - Start with a clean install on an approved test phone. Record the commit, Android version, device model, build ID, and whether it was an emulator. Release-gate cases need evidence from a real Android phone. Emulator-only results stay labeled as such and cannot mark a release gate **Pass**.
-- Voice and billing must stay off for this beta (`VOICE_ENABLED = false`, `BETA_PAYMENTS_ENABLED = false`). If a voice session, microphone prompt for live voice, paywall, or purchase sheet appears, record **Fail**.
+- Voice and billing must stay off for this beta (`VOICE_ENABLED = false`, `BETA_PAYMENTS_ENABLED = false`). If a voice session, microphone prompt for live voice, paywall, purchase sheet, or purchase-restore request appears, record **Fail**.
 - Ask the owner before starting a paid cloud build, altering a shared device, deploying Convex, or changing a deployment outside the assigned test environment.
 
 ### Local checks on Windows
@@ -93,7 +93,7 @@ For every case, fill evidence only after the run: screenshot or sanitized log pa
 | [ ] | A11 · Home and Wellness account data | Not run | See the A11 steps below. Use a fresh account A, then switch to B. | See the A11 expected results below. A new account must not show demo 7 Days or 120 Sparks. | |
 | [ ] | A12 · Offline Days Together queue | Not run | See the A12 steps below. This is a development fixture check. | See the A12 expected results below. If the fixture or updated Convex deploy is missing, mark **Blocked**. | |
 | [ ] | A16 · B.C. time zone | Not run | See the A16 steps below. Use `America/Vancouver` (UTC-7 year-round in 2026). | Daily check-ins, local date rollover, and the 48-hour offline window follow B.C. local time. `2026-12-15T07:01:00Z` is December 15 in Vancouver and December 14 in Los Angeles. | |
-| [ ] | A13 · Voice and billing off | Not run | Open Voice Studio, the Home voice control, Plan, and any purchase entry you can find. | Voice stays "coming soon" or equivalent. Billing stays off. No live voice room, no paywall, and no purchase sheet. | |
+| [ ] | A13 · Voice and billing off | Not run | Open Voice Studio, the Home voice control, Plan, and any purchase entry you can find. | Voice stays "coming soon" or equivalent. Billing stays off. No live voice room, microphone prompt, paywall, purchase sheet, or purchase-restore request. Settings shows Plan & Usage preview; Manage Subscription and Restore Purchases are hidden. | |
 | [ ] | A10 · Delete last | Not run | After earlier cases and after saving evidence, confirm the device is signed into disposable A and both dashboards are development-only. Delete A in Settings. Leave B intact. Relaunch and try to open A's old data. | A sees the request acknowledged, is signed out or blocked while pending, then disappears from development Clerk. A's app-owned records disappear from development Convex and do not return. B can still sign in and keep its own data. If pending stays unresolved, note the job status in development Convex. Never retry against production. | |
 
 ### A11 · Honest Home and Wellness account data (SK-001)
@@ -229,3 +229,16 @@ All are **Not run / planned**, not prerequisites falsely retrofitted onto the ex
 - [ ] Store evidence later: verified current platform requirements, actual screenshots/footage, separate closed test/store sandbox if applicable, approved CAD localized pricing/trial terms, opted-in or in-app day-five renewal notice. Do not enable live billing or voice; see [rewards test plan](REWARDS_TEST_PLAN.md).
 
 Preserve all A01–A16 evidence and A10 deletion-last ordering. Public store readiness is a distinct owner-approved gate, not claimed by these draft cases.
+
+### Account consistency regression (before private Android beta sign-off)
+
+Use only two disposable adult development accounts. Never test with real journal text.
+
+- [ ] On account A, compare Home, drawer and Profile: Sparks and Days Together agree, including zero and opt-out; no demo totals or invented level.
+- [ ] Change A's preferred name; a failed save must say it failed. Reopen the app and confirm only a successful save remains. Account B never sees A's name or unsaved draft.
+- [ ] Edit A's Kindred name, look, personality and memory choice. Reopen and verify the saved Kindred and same conversation history. Account B must not see A's Kindred or settings.
+- [ ] Confirm Soul Vault shows only A's earned/owned items; Journal opens without a paid gate. B's fresh collection is empty.
+- [ ] Open Settings → Permissions & Diagnostics with voice disabled; no recording permission prompt or microphone check appears.
+- [ ] Journal Export: create two different synthetic entries, search for one, choose Export, confirm the exact count, and verify the share sheet contains only that entry. Cancel and verify no share sheet. Open confirmation, change/clear search; verify confirmation clears. If an approved development fixture allows a matching entry to be edited, added or removed while confirmation is open, verify the old confirmation cannot share even when the count remains unchanged. Reopen confirmation before sharing. Leave the tab and return, or switch to B: old text and confirmation must disappear. Never actually send test entries to a third party.
+- [ ] During A01/A15 switch accounts or sign out and back in from age check/partially completed Creator using disposable test accounts: old profile, birth-date input, first name, draft look/name and memory choice must not appear in the other account. Wait for matching Clerk and Convex identity; an unverified result must not allow Continue. Complete the correct Creator; confirm same saved Kindred on relaunch.
+- [ ] A13: Settings only offers the billing-off Plan & Usage preview, not Manage Subscription or Restore Purchases. Direct paid-screen routes must not open purchase or restore interfaces. Do not attempt real paid services.

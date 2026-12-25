@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
 import { useAuth } from '@/auth/useAuth';
-import { useAppStore } from '@/state/store';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { HOME_IMAGES, HOME_EMOJIS } from '@/components/home/SanctuaryAssets';
 import {
   LuminousGlass,
@@ -50,8 +50,9 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
   const activeKey = state.routes[state.index]?.name;
   const { user, logout } = useAuth();
   const router = useRouter();
-  const sparks = useAppStore((s) => s.sparks);
-  const daysTogether = useAppStore((s) => s.daysTogether);
+  const { hub, progress } = useAuroraAccountData();
+  const sparks = hub?.wallet.balance ?? '—';
+  const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
 
   const handleNavigate = (key: string) => {
     navigation.navigate(key as never);
@@ -91,7 +92,7 @@ export function SoulDrawerContent(props: DrawerContentComponentProps) {
           </LuminousGlass>
           <LuminousGlass radius={14} style={styles.statWrap} contentStyle={styles.statInner}>
             <Ionicons name="calendar-outline" size={14} color={SANCTUARY_TOKENS.cyan} />
-            <Text style={styles.statText}>Day {daysTogether}</Text>
+            <Text style={styles.statText}>{daysTogether} Days Together</Text>
           </LuminousGlass>
         </View>
       </View>

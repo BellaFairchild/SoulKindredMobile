@@ -15,7 +15,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
-import { useAppStore } from '@/state/store';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { useQuery } from 'convex/react';
+import { api } from '../../convex/_generated/api';
+import { APPEARANCE_PRESETS, normalizeLegacyPersonality } from '../../convex/lib/companionCatalog';
 import { VOICE_ENABLED } from '@/constants/features';
 import { HOME_IMAGES, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
@@ -32,84 +35,21 @@ export default function CompanionScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
 
-  const {
-    companionName,
-    companionAge,
-    companionGender,
-    companionTraits,
-    companionIntensity,
-    companionVoiceId,
-    currentSceneId,
-    daysTogether,
-  } = useAppStore();
-
-  const resolvedCompanion =
-    companionName && companionName.trim().length > 0 && companionName !== 'Soul Kindred'
-      ? companionName
-      : 'Aria';
-
-  const traitList =
-    companionTraits && companionTraits.length > 0
-      ? companionTraits
-      : ['Empathetic', 'Supportive'];
-
-  const formattedTraits = traitList
-    .map((t) => t.charAt(0).toUpperCase() + t.slice(1))
-    .join(' · ');
-
+  const { ready, userId, progress } = useAuroraAccountData();
+  const result = useQuery(api.companions.getActive, ready ? {} : 'skip');
+  const companion = ready && result?.userId === userId ? result : undefined;
+  const resolvedCompanion = companion?.name ?? 'Your Kindred';
+  const traitList = companion ? [normalizeLegacyPersonality(companion.personaPreset)] : [];
+  const look = APPEARANCE_PRESETS.find((item) => item.id === companion?.appearancePresetId);
+  const daysTogether = progress?.gamificationEnabled === false ? '—' : progress?.lifetimeDays ?? '—';
   const settingCards = [
-    {
-      id: 'identity',
-      kicker: 'WHO THEY ARE',
-      title: 'Identity',
-      subtitle: `${resolvedCompanion} · ${companionAge || 'Timeless'} · ${companionGender || 'Non-binary'}`,
-      icon: 'person-outline' as const,
-      route: '/settings/identity' as const,
-    },
-    {
-      id: 'personality',
-      kicker: 'HOW THEY SPEAK',
-      title: 'Personality & Tone',
-      subtitle: `${formattedTraits} · Warmth ${companionIntensity}%`,
-      icon: 'sparkles-outline' as const,
-      route: '/settings/personality' as const,
-    },
-    {
-      id: 'voice',
-      kicker: VOICE_ENABLED ? 'SPOKEN VOICE' : 'COMING SOON IN BETA',
-      title: 'Voice',
-      subtitle: VOICE_ENABLED
-        ? companionVoiceId
-          ? 'Custom voice selected'
-          : 'Choose a companion voice'
-        : 'Text chat is active now; spoken voice arrives after beta',
-      icon: 'mic-outline' as const,
-      route: '/settings/voice' as const,
-    },
-    {
-      id: 'environment',
-      kicker: 'ATMOSPHERE',
-      title: 'Environment & Mood',
-      subtitle: `Current sanctuary: ${currentSceneId || 'Twilight at the Cabin'}`,
-      icon: 'earth-outline' as const,
-      route: '/settings/environment' as const,
-    },
-    {
-      id: 'outfit',
-      kicker: 'APPEARANCE',
-      title: 'Avatar & Outfit Studio',
-      subtitle: 'Customize look & wardrobe in Ready Player Me',
-      icon: 'shirt-outline' as const,
-      route: '/avatar/outfit' as const,
-    },
-    {
-      id: 'worlds',
-      kicker: 'PLACES TO MEET',
-      title: 'Kindred Worlds',
-      subtitle: 'Explore Reflection Lake, Worry Fire & Sandy Beach',
-      icon: 'compass-outline' as const,
-      route: '/(drawer)/scenes' as const,
-    },
+    { id: 'identity', kicker: 'WHO THEY ARE', title: 'Identity, Look & Personality',
+      subtitle: companion ? `${resolvedCompanion} · ${look?.label ?? 'Saved look'} · ${traitList.join('')}` : 'Loading your saved Kindred',
+      icon: 'person-outline' as const, route: '/settings/identity' as const },
+    { id: 'voice', kicker: 'COMING SOON IN BETA', title: 'Voice preference',
+      subtitle: 'Save a voice style; text chat is available now', icon: 'mic-outline' as const, route: '/settings/voice' as const },
+    { id: 'worlds', kicker: 'PLACES TO MEET', title: 'Kindred Worlds',
+      subtitle: 'Explore available sanctuary spaces', icon: 'compass-outline' as const, route: '/(drawer)/scenes' as const },
   ] as const;
 
   return (
@@ -177,18 +117,19 @@ export default function CompanionScreen() {
                 <View style={styles.avatarRing}>
                   <ExpoImage
                     source={HOME_IMAGES.companionAvatar}
+                    accessibilityLabel="Illustrative Kindred portrait"
                     style={styles.avatarImg}
                     contentFit="cover"
                   />
                 </View>
 
-                <Text style={styles.companionKicker}>YOUR COMPANION</Text>
+                <Text style={styles.companionKicker}>YOUR AI COMPANION · ILLUSTRATIVE PORTRAIT</Text>
                 <Text style={styles.companionName}>
                   {resolvedCompanion}
                   <Text style={styles.cyanAccent}>.</Text>
                 </Text>
                 <Text style={styles.companionMeta}>
-                  {companionAge || 'Timeless'} · {companionGender || 'Non-binary'}
+                  {look?.label ?? 'Loading saved look'} · AI companion
                 </Text>
 
                 {/* Active Trait Pills */}
@@ -227,13 +168,13 @@ export default function CompanionScreen() {
 
                 {/* Secondary Outfit Button */}
                 <Pressable
-                  onPress={() => router.push('/avatar/outfit')}
+                  onPress={() => router.push('/settings/identity')}
                   accessibilityRole="button"
-                  accessibilityLabel="Change outfit or avatar"
+                  accessibilityLabel="Edit saved Kindred"
                   style={({ pressed }) => [styles.secondaryCta, pressed && styles.pressed]}
                 >
                   <Ionicons name="sparkles-outline" size={16} color={SANCTUARY_TOKENS.cyanSoft} />
-                  <Text style={styles.secondaryCtaText}>Customize Avatar</Text>
+                  <Text style={styles.secondaryCtaText}>Edit Kindred</Text>
                 </Pressable>
               </View>
             </LuminousGlass>
