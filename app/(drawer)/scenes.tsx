@@ -18,7 +18,6 @@ import { ARTWORK_ONLY_WORLDS, SANCTUARY_ARTWORK, type SanctuaryArtworkId } from 
 import { useAppStore } from '@/state/store';
 import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
-  LuminousGlass,
   SanctuaryAuroraBackdrop,
   SANCTUARY_FONTS,
   SANCTUARY_TOKENS,
@@ -46,7 +45,7 @@ const WORLD_CATALOG = [
     category: 'Water',
     artworkId: 'reflection-lake',
     sparkCost: 0,
-    route: '/(drawer)/(tabs)/journal' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'reflection_lake' } } as const,
   },
   {
     id: 'worry-fire',
@@ -56,7 +55,7 @@ const WORLD_CATALOG = [
     category: 'Fireside',
     artworkId: 'worry-fire',
     sparkCost: 0,
-    route: '/burn' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'worry_fire' } } as const,
   },
   {
     id: 'sandy-beach',
@@ -229,7 +228,7 @@ export default function KindredWorldsScreen() {
           {filteredArtwork.length > 0 && (
             <View style={styles.artworkSection}>
               <Text accessibilityRole="header" style={[styles.pageTitle, styles.pageTitleMobile]}>Sanctuary artwork</Text>
-              <Text style={styles.pageSub}>Concept previews only. These designs are not available to visit.</Text>
+              <Text style={styles.pageSub}>Concept artwork. These designs are not yet explorable in live 3D.</Text>
               <View style={[styles.grid, isWide ? styles.gridWide : styles.gridMobile]}>
                 {filteredArtwork.map((world) => (
                   <Pressable
@@ -266,16 +265,6 @@ export default function KindredWorldsScreen() {
             </View>
           )}
 
-          {/* Upcoming Boutique Teaser */}
-          <LuminousGlass radius={22} style={styles.teaserCard} contentStyle={styles.teaserContent}>
-            <View style={styles.flex1}>
-              <Text style={styles.teaserKicker}>KINDRED BOUTIQUE · COMING NEXT</Text>
-              <Text style={styles.teaserTitle}>Unlock seasonal sanctuaries with Kindred Sparks</Text>
-              <Text style={styles.teaserSub}>
-                Starry Night Sky, Zen Garden, Moonlit Lake Dock, and Celestial Observatory—always previewable, never randomized.
-              </Text>
-            </View>
-          </LuminousGlass>
         </View>
       </ScrollView>
       {artworkPreview && (
@@ -483,32 +472,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  teaserCard: {
-    marginTop: 24,
-  },
-  teaserContent: {
-    padding: 20,
-  },
-  teaserKicker: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontWeight: '800',
-    fontSize: 12,
-    letterSpacing: 1.5,
-    color: SANCTUARY_TOKENS.gold,
-  },
-  teaserTitle: {
-    fontFamily: SANCTUARY_FONTS.serif,
-    fontSize: 22,
-    color: SANCTUARY_TOKENS.textPrimary,
-    marginTop: 4,
-  },
-  teaserSub: {
-    fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 14,
-    lineHeight: 20,
-    color: SANCTUARY_TOKENS.textMuted,
-    marginTop: 4,
   },
   pressed: {
     opacity: 0.85,

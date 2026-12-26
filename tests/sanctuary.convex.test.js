@@ -5,9 +5,7 @@ import {
     BUNDLED_SPATIAL_SANCTUARY_GLB_REFS,
     COMPANION_CABIN_MANIFEST,
     COZY_CABIN_GLB_REF,
-    REFLECTION_LAKE_GLB_REF,
     REFLECTION_LAKE_MANIFEST,
-    RESTING_ROOM_GLB_REF,
     RESTING_ROOM_MANIFEST,
     SANCTUARY_ASSET_BUDGET,
     SANCTUARY_MANIFESTS,
@@ -55,8 +53,6 @@ import * as THREE from "three";
 const BUNDLED_SPATIAL_MANIFESTS = [
     COMPANION_CABIN_MANIFEST,
     WORRY_FIRE_MANIFEST,
-    REFLECTION_LAKE_MANIFEST,
-    RESTING_ROOM_MANIFEST,
 ];
 
 function readGlbJson(glbPath) {
@@ -120,7 +116,7 @@ test("Companion Cabin SceneManifest carries typed spatial-3d fields and the appr
     expect(manifestHasBundledGlb(COMPANION_CABIN_MANIFEST)).toBe(true);
 });
 
-test("Worry Fire, Reflection Lake, and Resting Room ship spatial-3d GLBs with verified camera rigs", () => {
+test("Worry Fire ships the verified campfire model and camera rig", () => {
     expect(WORRY_FIRE_MANIFEST.rendererType).toBe("spatial-3d");
     expect(WORRY_FIRE_MANIFEST.glbAssetRef).toBe(WORRY_FIRE_GLB_REF);
     expect(WORRY_FIRE_MANIFEST.cameraRig?.position).toEqual([0.05, 0.4, 1.4]);
@@ -137,45 +133,28 @@ test("Worry Fire, Reflection Lake, and Resting Room ship spatial-3d GLBs with ve
         drawCalls: 7,
     });
 
-    expect(REFLECTION_LAKE_MANIFEST.rendererType).toBe("spatial-3d");
-    expect(REFLECTION_LAKE_MANIFEST.glbAssetRef).toBe(REFLECTION_LAKE_GLB_REF);
-    expect(REFLECTION_LAKE_MANIFEST.cameraRig?.position).toEqual([-0.5614, 0.1367, 0.9091]);
-    expect(REFLECTION_LAKE_MANIFEST.cameraRig?.quaternion).toEqual([0.0082, -0.341, 0.003, 0.94]);
-    expect(REFLECTION_LAKE_MANIFEST.cameraRig?.target).toEqual([-0.0742, 0.15, 0.3259]);
-    expect(REFLECTION_LAKE_MANIFEST.cameraRig?.fov).toBe(55);
-    expect(REFLECTION_LAKE_MANIFEST.cameraRig?.aspect).toBe(0.5625);
-    expect(REFLECTION_LAKE_MANIFEST.worldAnchors?.companion).toEqual([-0.088, 0.058, 0.457]);
-    expect(REFLECTION_LAKE_MANIFEST.worldAnchors?.ritualHotspots.firepit).toEqual([-0.085, 0.08, 0.46]);
-    expect(REFLECTION_LAKE_MANIFEST.worldAnchors?.ritualHotspots["deck-front-edge"]).toEqual([
-        -0.22, 0.028, 0.72,
-    ]);
-    expect(REFLECTION_LAKE_MANIFEST.bundledAssetStats).toEqual({
-        fileSizeMb: 2.54,
-        triangles: 27_447,
-        drawCalls: 11,
-    });
 
-    expect(RESTING_ROOM_MANIFEST.rendererType).toBe("spatial-3d");
-    expect(RESTING_ROOM_MANIFEST.glbAssetRef).toBe(RESTING_ROOM_GLB_REF);
-    expect(RESTING_ROOM_MANIFEST.cameraRig?.position).toEqual([-0.16, 0.09, 0.29]);
-    expect(RESTING_ROOM_MANIFEST.cameraRig?.quaternion).toEqual([-0.0413, -0.3359, -0.0147, 0.9409]);
-    expect(RESTING_ROOM_MANIFEST.cameraRig?.target).toEqual([0.2, 0.04, -0.15]);
-    expect(RESTING_ROOM_MANIFEST.cameraRig?.fov).toBe(70);
-    expect(RESTING_ROOM_MANIFEST.cameraRig?.aspect).toBe(0.5625);
-    expect(RESTING_ROOM_MANIFEST.worldAnchors?.companion).toEqual([0.022, 0.035, 0.11]);
-    expect(RESTING_ROOM_MANIFEST.worldAnchors?.ritualHotspots["fire-table"]).toEqual([
-        -0.118, 0.035, 0.09,
-    ]);
-    expect(RESTING_ROOM_MANIFEST.worldAnchors?.ritualHotspots["porch-rail"]).toEqual([0.03, 0.04, -0.08]);
-    expect(RESTING_ROOM_MANIFEST.bundledAssetStats).toEqual({
-        fileSizeMb: 2.15,
-        triangles: 8_906,
-        drawCalls: 10,
-    });
 });
 
-test("all four bundled 3D sanctuaries stay inside the mobile GLB budget and keep a 2D fallback", () => {
-    expect(BUNDLED_SPATIAL_SANCTUARY_GLB_REFS).toHaveLength(4);
+test("mismatched legacy models are excluded from the live sanctuary registry", () => {
+    const previews = [[REFLECTION_LAKE_MANIFEST, "reflection-lake"], [RESTING_ROOM_MANIFEST, "moonflower-nook"]];
+    for (const [manifest, artworkId] of previews) {
+        expect(validateSceneManifest(manifest)).toEqual({ ok: true });
+        expect(manifest.rendererType).toBe("living-2.5d");
+        expect(manifest.previewArtworkId).toBe(artworkId);
+        expect(manifest.glbAssetRef).toBeUndefined();
+        expect(manifest.cameraRig).toBeUndefined();
+        expect(manifest.worldAnchors).toBeUndefined();
+        expect(manifestHasBundledGlb(manifest)).toBe(false);
+        expect(statSync(resolve(manifest.staticFallbackPoster)).size).toBeGreaterThan(0);
+        expect(validateSceneManifest({ ...manifest, glbAssetRef: "wrong.glb" }).ok).toBe(false);
+    }
+    const registry = readFileSync(resolve("src/sanctuary/glbAssets.ts"), "utf8");
+    expect(registry).not.toMatch(/reflection_lake_logcabin_jpeg|resting_room_porch_jpeg/);
+});
+
+test("correct bundled 3D sanctuaries stay inside the mobile GLB budget and keep a 2D fallback", () => {
+    expect(BUNDLED_SPATIAL_SANCTUARY_GLB_REFS).toHaveLength(2);
 
     for (const manifest of BUNDLED_SPATIAL_MANIFESTS) {
         expect(validateSceneManifest(manifest)).toEqual({ ok: true });
@@ -403,18 +382,7 @@ test("camera sway and Quiet Together frame-rate caps stay inside mobile limits",
             COMPANION_CABIN_MANIFEST.worldAnchors.companion
         )
     ).toBeLessThanOrEqual(0.07);
-    expect(
-        resolveBoutiqueMarkerRadius(
-            RESTING_ROOM_MANIFEST.cameraRig.position,
-            RESTING_ROOM_MANIFEST.worldAnchors.companion
-        )
-    ).toBeLessThan(0.02);
-    expect(
-        resolveBoutiqueMarkerRadius(
-            REFLECTION_LAKE_MANIFEST.cameraRig.position,
-            REFLECTION_LAKE_MANIFEST.worldAnchors.companion
-        )
-    ).toBeLessThan(0.03);
+
 });
 
 test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and exposes all four stills", () => {
@@ -433,9 +401,7 @@ test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and expo
         swayDegreesMax: 1.5,
         orbitBounds: COMPANION_CABIN_MANIFEST.cameraRig.orbitBounds,
     });
-    expect(resolveSanctuaryCameraRig(REFLECTION_LAKE_MANIFEST, true)).toEqual(
-        REFLECTION_LAKE_MANIFEST.cameraRig
-    );
+    expect(resolveSanctuaryCameraRig(REFLECTION_LAKE_MANIFEST, true)).toBeUndefined();
 
     expect(FOCUS_HEARTH_STILL_ORDER).toEqual(["dawn", "day", "dusk", "night"]);
     expect(Object.keys(FOCUS_HEARTH_STILLS)).toEqual(["dawn", "day", "dusk", "night"]);
@@ -467,6 +433,32 @@ test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and expo
     expect(pickFocusHearthStill(12).timeOfDay).toBe("day");
     expect(pickFocusHearthStill(18).timeOfDay).toBe("dusk");
     expect(pickFocusHearthStill(22).timeOfDay).toBe("night");
+});
+
+
+test("Home and World Map pass the exact chosen journey instead of a generic default or unrelated screen", () => {
+    for (const path of ["app/(drawer)/(tabs)/index.tsx", "app/(drawer)/scenes.tsx"]) {
+        const source = readFileSync(resolve(path), "utf8");
+        expect(source).toContain("pathname: '/(drawer)/journeys', params: { destination: 'reflection_lake' }");
+        expect(source).toContain("pathname: '/(drawer)/journeys', params: { destination: 'worry_fire' }");
+    }
+    const hub = readFileSync(resolve("src/components/journeys/JourneysHubScreen.tsx"), "utf8");
+    expect(hub).toContain('JOURNEY_DESTINATION_IDS.find((id) => id === requestedDestination)');
+    expect(hub).toContain('router.setParams({ destination: id })');
+});
+
+
+test("sanctuary and world map stay free of Passport and Boutique panels; collection remains in Soul Vault", () => {
+    for (const path of ["src/components/journeys/JourneysHubScreen.tsx", "app/(drawer)/scenes.tsx"]) {
+        const source = readFileSync(resolve(path), "utf8");
+        expect(source).not.toMatch(/JOURNEY PASSPORT|KINDRED BOUTIQUE|Upcoming Boutique Teaser/i);
+        expect(source).not.toMatch(/redeemBoutiqueItem|toggleEquipItem/);
+    }
+    const vault = readFileSync(resolve("app/(drawer)/vault.tsx"), "utf8");
+    expect(vault).toContain("Journey Passport");
+    expect(vault).toContain("Kindred Boutique");
+    expect(vault).toContain("!hub.suppressBoutiquePrompts");
+    expect(vault).toContain("key={userId}");
 });
 
 function readJpegSize(bytes) {
@@ -528,7 +520,7 @@ test("Worry Fire stills cover dawn, day, dusk, and night 2D fallbacks", () => {
     expect(canvas).toContain('kind === "worry_fire"');
     expect(canvas).toContain("showingWorryFireStill");
     expect(canvas).toContain("!hideBackdrop && manifest.backdropKind === \"worry_fire\"");
-    expect(canvas).toContain("{!showingWorryFireStill && (");
+    expect(canvas).toContain("{!artwork && !showingWorryFireStill && (");
     expect(canvas).toContain('resizeMode="contain"');
     expect(canvas).toContain("stagePortrait");
     expect(canvas).toContain("setClockHour(new Date().getHours())");

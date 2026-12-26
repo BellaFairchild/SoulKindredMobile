@@ -37,7 +37,7 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | :--- | :--- |
 | Owner / public name | Geekett |
 | Source | Custom 3D scenes commissioned via Fiverr artist with commercial rights owned by Geekett; baked lighting from artist source GLBs, optimized with `gltf-transform` + JPEG/PNG textures (no Draco/KTX2/WebP). 2.54 MB, 27,447 triangles, 11 draw calls. |
-| Runtime notes | Reflection Lake log-cabin deck sanctuary. JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. |
+| Runtime notes | Legacy Lake Cabin log-cabin deck model (previously mapped incorrectly to Reflection Lake; excluded from current live registry). JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. |
 
 ## `assets/models/sanctuaries/resting_room_porch_jpeg.glb`
 
@@ -45,7 +45,7 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | :--- | :--- |
 | Owner / public name | Geekett |
 | Source | Custom 3D scenes commissioned via Fiverr artist with commercial rights owned by Geekett; baked lighting from artist source GLBs, optimized with `gltf-transform` + JPEG/PNG textures (no Draco/KTX2/WebP). 2.15 MB, 8,906 triangles, 10 draw calls. |
-| Runtime notes | Resting Room beach-porch sanctuary. JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. |
+| Runtime notes | Legacy Beach Bungalow beach-porch model (previously mapped incorrectly to Resting Room; excluded from current live registry). JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. |
 
 ## Focus Hearth stills (`assets/images/sanctuaries/focus-hearth/`)
 
