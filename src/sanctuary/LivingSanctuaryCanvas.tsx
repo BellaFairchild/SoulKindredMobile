@@ -36,6 +36,9 @@ export type LivingSanctuaryCanvasProps = {
     lowPowerMode?: boolean;
     hideBackdrop?: boolean;
     fillParent?: boolean;
+    gizmoPreviewAvailable?: boolean;
+    gizmoVisible?: boolean;
+    onToggleGizmo?: () => void;
     externalStateCue?: {
         state: CompanionVisualState;
         copy: string;
@@ -228,6 +231,9 @@ export function LivingSanctuaryCanvas({
     lowPowerMode = false,
     hideBackdrop = false,
     fillParent = false,
+    gizmoPreviewAvailable = false,
+    gizmoVisible = false,
+    onToggleGizmo,
     externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
@@ -475,6 +481,19 @@ export function LivingSanctuaryCanvas({
                             {quietTogether ? "Quiet Together ✓" : "Quiet Together"}
                         </Text>
                     </Pressable>
+                    {gizmoPreviewAvailable && onToggleGizmo ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: gizmoVisible }}
+                            accessibilityLabel={gizmoVisible ? "Hide Gizmo" : "Show Gizmo"}
+                            onPress={onToggleGizmo}
+                            style={[styles.hudChip, gizmoVisible && styles.hudChipActive]}
+                        >
+                            <Text style={styles.hudChipText}>
+                                {gizmoVisible ? "Hide Gizmo" : "Show Gizmo"}
+                            </Text>
+                        </Pressable>
+                    ) : null}
                 </View>
 
                 {/* Interactive manifest hotspot */}

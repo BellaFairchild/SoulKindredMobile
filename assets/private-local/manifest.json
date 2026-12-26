@@ -1,0 +1,15 @@
+{
+  "overlayVersion": 1,
+  "notes": "Public stub only. Private GLB files stay on the owner machine and are gitignored.",
+  "assets": [
+    {
+      "id": "gizmo",
+      "kind": "cozy-pet",
+      "displayName": "Gizmo",
+      "localFileName": "gizmo.glb",
+      "sceneId": "companion_cabin",
+      "optional": true,
+      "defaultVisible": false
+    }
+  ]
+}

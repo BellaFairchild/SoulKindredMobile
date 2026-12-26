@@ -33,6 +33,12 @@ import { convertSanctuaryMaterialsToUnlit } from "./sanctuaryMaterials";
 import { CabinFireplaceFx } from "./CabinFireplaceFx";
 import { sceneHasVisibleLivingFire } from "./cabinFireplaceMotion";
 import { WorryFireCampfireFx } from "./WorryFireCampfireFx";
+import { GizmoCabinPet } from "./GizmoCabinPet";
+import {
+    GIZMO_DEFAULT_VISIBLE,
+    resolveGizmoCabinPreview,
+} from "./gizmoCabinPreview";
+import { resolvePrivateGizmoGlbModule } from "./privateGizmoModule";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -305,6 +311,8 @@ function SanctuaryScene({
     paused,
     fps,
     onLost,
+    gizmoModuleId,
+    gizmoVisible,
 }: {
     manifest: SceneManifest;
     cameraRig: CameraRig;
@@ -315,6 +323,8 @@ function SanctuaryScene({
     paused: boolean;
     fps: number;
     onLost: () => void;
+    gizmoModuleId: number | null;
+    gizmoVisible: boolean;
 }) {
     const rig = cameraRig;
     const anchors = manifest.worldAnchors!;
@@ -332,6 +342,7 @@ function SanctuaryScene({
                 sceneId={manifest.sceneId}
             />
             <CompanionAnchor position={anchors.companion} />
+            <GizmoCabinPet moduleId={gizmoModuleId} visible={gizmoVisible} />
             <BoutiquePropAnchors
                 anchors={anchors.boutiqueProps}
                 equippedPropIds={equippedPropIds}
@@ -367,6 +378,13 @@ export function LivingSanctuary3DCanvas({
     const paused = !isFocused || appState !== "active";
     const fps = resolveSanctuaryFrameRate({ quietTogether, batterySaver: lowPowerMode });
     const cameraRig = resolveSanctuaryCameraRig(manifest, quietTogether);
+    const gizmoModuleId = resolvePrivateGizmoGlbModule();
+    const [gizmoVisible, setGizmoVisible] = useState(GIZMO_DEFAULT_VISIBLE);
+    const gizmoPreview = resolveGizmoCabinPreview({
+        sceneId: manifest.sceneId,
+        assetAvailable: gizmoModuleId != null,
+        visible: gizmoVisible,
+    });
 
     const fallback = (
         <LivingSanctuaryCanvas
@@ -390,6 +408,7 @@ export function LivingSanctuary3DCanvas({
     useEffect(() => {
         fallbackOnce.current = false;
         setWebglFailed(false);
+        setGizmoVisible(GIZMO_DEFAULT_VISIBLE);
     }, [manifest.sceneId]);
 
     useEffect(() => {
@@ -478,6 +497,8 @@ export function LivingSanctuary3DCanvas({
                                 paused={paused}
                                 fps={fps}
                                 onLost={triggerFallback}
+                                gizmoModuleId={gizmoModuleId}
+                                gizmoVisible={gizmoPreview.visible}
                             />
                         </Canvas>
                         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -492,6 +513,13 @@ export function LivingSanctuary3DCanvas({
                                 hideBackdrop
                                 fillParent
                                 externalStateCue={externalStateCue}
+                                gizmoPreviewAvailable={gizmoPreview.showToggle}
+                                gizmoVisible={gizmoPreview.visible}
+                                onToggleGizmo={
+                                    gizmoPreview.showToggle
+                                        ? () => setGizmoVisible((current) => !current)
+                                        : undefined
+                                }
                             />
                         </View>
                     </View>
