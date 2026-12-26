@@ -26,6 +26,7 @@ import { useTheme } from '@/context/AppTheme';
 import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
 import { latestMappedCheckinToday, latestMappedMood, moodLocalDate, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
 import {
+  applyConfirmedMoodSave,
   beginMoodSave,
   confirmMoodSave,
   createMoodCheckinState,
@@ -129,12 +130,13 @@ function AccountJournal({ userId }: { userId: string }) {
       moodStateRef.current = current;
       setMoodState(current);
     }
-    const started = beginMoodSave(current, mood, Crypto.randomUUID());
+    const startedLocalDate = moodLocalDate(Date.now(), account.timeZone);
+    const started = beginMoodSave(current, mood, Crypto.randomUUID(), startedLocalDate);
     moodStateRef.current = started.state;
     setMoodState(started.state);
     if (!started.shouldWrite) return;
     if (!isWebSocketConnected) {
-      const failed = confirmMoodSave(started.state, false, moodLocalDate(Date.now(), account.timeZone));
+      const failed = confirmMoodSave(started.state, false, startedLocalDate);
       moodStateRef.current = failed;
       setMoodState(failed);
       return;
@@ -147,9 +149,15 @@ function AccountJournal({ userId }: { userId: string }) {
         emotion: mood,
         intensity: QUICK_CHECKIN_INTENSITY,
       });
+      const now = Date.now();
+      const currentLocalDate = moodLocalDate(now, account.timeZone);
+      const savedLocalDate = typeof result?.timestamp === "number"
+        ? moodLocalDate(result.timestamp, account.timeZone)
+        : startedLocalDate;
+      const restoredNow = latestMappedCheckinToday(ownedMoods, account.timeZone, now);
       setMoodState(currentState => {
         const next = currentState.accountId === userId
-          ? confirmMoodSave(currentState, Boolean(result?.saved), moodLocalDate(Date.now(), account.timeZone))
+          ? applyConfirmedMoodSave(currentState, Boolean(result?.saved), savedLocalDate, currentLocalDate, restoredNow, lastMood)
           : currentState;
         moodStateRef.current = next;
         return next;
@@ -157,7 +165,7 @@ function AccountJournal({ userId }: { userId: string }) {
     } catch {
       setMoodState(currentState => {
         const next = currentState.accountId === userId
-          ? confirmMoodSave(currentState, false, moodLocalDate(Date.now(), account.timeZone))
+          ? confirmMoodSave(currentState, false, startedLocalDate)
           : currentState;
         moodStateRef.current = next;
         return next;

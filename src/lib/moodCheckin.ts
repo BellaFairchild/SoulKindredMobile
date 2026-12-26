@@ -9,6 +9,7 @@ export type MoodCheckinState = {
     confirmedLocalDate: string | null;
     pendingEventId: string | null;
     pendingMood: AuroraEmotion | null;
+    pendingLocalDate: string | null;
     status: MoodSaveStatus;
     notice: string;
     error: string;
@@ -32,6 +33,7 @@ export function createMoodCheckinState(
         confirmedLocalDate: confirmed ? localDate ?? null : null,
         pendingEventId: null,
         pendingMood: null,
+        pendingLocalDate: null,
         status: confirmed ? "saved" : "idle",
         notice: "",
         error: "",
@@ -53,6 +55,7 @@ export function beginMoodSave(
     state: MoodCheckinState,
     mood: string,
     eventId: string,
+    localDate?: string | null,
 ): { state: MoodCheckinState; shouldWrite: boolean } {
     const canonical = mapMoodToCanonical(mood);
     if (!canonical) {
@@ -80,9 +83,10 @@ export function beginMoodSave(
             },
         };
     }
-    // Reuse the unresolved event only when retrying the same mood. A different
-    // mood gets a new event after the previous attempt is reconciled.
-    const reusePending = state.status === "error" && !!state.pendingEventId && state.pendingMood === canonical;
+    // Reuse the unresolved event only when retrying the same mood on the same
+    // local day. A new day or a different mood gets a new event.
+    const sameLocalDay = !localDate || !state.pendingLocalDate || state.pendingLocalDate === localDate;
+    const reusePending = state.status === "error" && !!state.pendingEventId && state.pendingMood === canonical && sameLocalDay;
     return {
         shouldWrite: true,
         state: {
@@ -90,6 +94,7 @@ export function beginMoodSave(
             selected: canonical,
             pendingMood: canonical,
             pendingEventId: reusePending ? state.pendingEventId : eventId,
+            pendingLocalDate: localDate ?? state.pendingLocalDate,
             status: "saving",
             notice: "",
             error: "",
@@ -108,6 +113,7 @@ export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: stri
         confirmedLocalDate: localDate ?? state.confirmedLocalDate,
         pendingEventId: null,
         pendingMood: null,
+        pendingLocalDate: null,
         status: "saved",
         notice: state.status === "error" ? MOOD_SAVED_NOTICE : state.notice,
         error: "",
@@ -131,10 +137,27 @@ export function confirmMoodSave(state: MoodCheckinState, saved: boolean, localDa
         confirmedLocalDate: localDate ?? state.confirmedLocalDate,
         pendingEventId: null,
         pendingMood: null,
+        pendingLocalDate: null,
         status: "saved",
         notice: MOOD_SAVED_NOTICE,
         error: "",
     };
+}
+
+export function applyConfirmedMoodSave(
+    state: MoodCheckinState,
+    saved: boolean,
+    savedLocalDate?: string | null,
+    currentLocalDate?: string | null,
+    restoredToday?: string | null,
+    lastMood?: string | null,
+): MoodCheckinState {
+    const next = confirmMoodSave(state, saved, savedLocalDate);
+    if (!saved || next.status !== "saved") return next;
+    if (savedLocalDate && currentLocalDate && savedLocalDate !== currentLocalDate) {
+        return syncMoodCheckinFromHistory(next, restoredToday, lastMood, currentLocalDate);
+    }
+    return next;
 }
 
 export function syncMoodCheckinFromHistory(
@@ -164,6 +187,7 @@ export function syncMoodCheckinFromHistory(
             confirmedLocalDate: null,
             pendingEventId: null,
             pendingMood: null,
+            pendingLocalDate: null,
             status: "idle",
             notice: "",
             error: "",

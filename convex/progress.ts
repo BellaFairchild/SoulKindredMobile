@@ -365,18 +365,19 @@ export const recordAuroraCheckin = mutation({
             if (mapMoodToCanonical(prior.emotion) !== emotion || prior.intensity !== args.intensity) {
                 throw new ConvexError("This check-in was already saved with a different mood.");
             }
-            return { saved: true, progressStatus: "duplicate_event" as const };
+            return { saved: true, progressStatus: "duplicate_event" as const, timestamp: prior.timestamp };
         }
         const progress = await ctx.db.query("userProgress").withIndex("by_userId", q => q.eq("userId", userId)).first();
         const result = progress?.gamificationEnabled === false
             ? null
             : await recordCheckinForUser(ctx, userId, { eventId: args.eventId, timeZone: args.timeZone });
+        const timestamp = Date.now();
         await ctx.db.insert("moods", {
             userId, emotion, intensity: args.intensity,
-            timestamp: Date.now(), checkinEventId: args.eventId,
+            timestamp, checkinEventId: args.eventId,
         });
         // No Sparks are awarded by the daily check-in contract. Journey rewards are separate.
-        return { saved: true, progressStatus: result?.status ?? "disabled" as const };
+        return { saved: true, progressStatus: result?.status ?? "disabled" as const, timestamp };
     },
 });
 

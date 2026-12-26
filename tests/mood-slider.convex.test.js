@@ -17,6 +17,7 @@ import {
   stepMoodIndex,
 } from "../src/lib/auroraMood";
 import {
+  applyConfirmedMoodSave,
   beginMoodSave,
   confirmMoodSave,
   createMoodCheckinState,
@@ -104,6 +105,9 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(journalLight).toContain("moodLocalDate(Date.now(), account.timeZone)");
   const moodCheckin = readFileSync(new URL("../src/lib/moodCheckin.ts", import.meta.url), "utf8");
   expect(moodCheckin).toContain("confirmedLocalDate");
+  expect(moodCheckin).toContain("pendingLocalDate");
+  expect(journalLight).toContain("applyConfirmedMoodSave");
+  expect(journalLight).toContain("result?.timestamp");
   expect(journalLight).not.toContain("Promise.race");
 });
 
@@ -222,6 +226,36 @@ test("mood history arriving during a failed save keeps the error and retry state
   expect(reconciled.confirmed).toBe("Happy");
 });
 
+test("a next-day retry does not reuse yesterday's check-in event", () => {
+  const failed = confirmMoodSave(
+    beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "event-happy-yesterday", "2026-12-26").state,
+    false,
+    "2026-12-26",
+  );
+  expect(failed.pendingEventId).toBe("event-happy-yesterday");
+  expect(failed.pendingLocalDate).toBe("2026-12-26");
+  const sameDayRetry = beginMoodSave(failed, "Happy", "event-happy-same-day", "2026-12-26");
+  expect(sameDayRetry.state.pendingEventId).toBe("event-happy-yesterday");
+  const nextDayRetry = beginMoodSave(failed, "Happy", "event-happy-today", "2026-12-27");
+  expect(nextDayRetry.shouldWrite).toBe(true);
+  expect(nextDayRetry.state.pendingEventId).toBe("event-happy-today");
+  expect(nextDayRetry.state.pendingLocalDate).toBe("2026-12-27");
+});
+
+test("a midnight confirmation uses the stored check-in date, not the response clock", () => {
+  const started = beginMoodSave(createMoodCheckinState("acct-a"), "Calm", "event-calm-midnight", "2026-12-26");
+  const claimedToday = applyConfirmedMoodSave(started.state, true, "2026-12-26", "2026-12-27", null, "Calm");
+  expect(claimedToday.confirmed).toBeNull();
+  expect(claimedToday.confirmedLocalDate).toBeNull();
+  expect(claimedToday.status).toBe("idle");
+  expect(visibleMoodNotice(claimedToday)).toBe("");
+  expect(beginMoodSave(claimedToday, "Calm", "event-calm-today", "2026-12-27").shouldWrite).toBe(true);
+  const sameDay = applyConfirmedMoodSave(started.state, true, "2026-12-26", "2026-12-26", null, "Calm");
+  expect(sameDay.confirmed).toBe("Calm");
+  expect(sameDay.confirmedLocalDate).toBe("2026-12-26");
+  expect(sameDay.status).toBe("saved");
+});
+
 test("a just-saved today check-in is not cleared by a stale yesterday clock", () => {
   const justAfterMidnight = Date.UTC(2026, 11, 27, 0, 0, 20);
   const staleYesterdayClock = Date.UTC(2026, 11, 26, 23, 59, 50);
@@ -261,6 +295,9 @@ test("all six moods persist, legacy writes map, and accounts stay isolated", asy
     intensity: 3,
   });
   expect(replay).toMatchObject({ saved: true, progressStatus: "duplicate_event" });
+  expect(typeof replay.timestamp).toBe("number");
+  const stored = (await a.query(api.reflections.recentMoods)).find(row => row.checkinEventId === "journal-mood-1");
+  expect(replay.timestamp).toBe(stored.timestamp);
   expect((await a.query(api.reflections.recentMoods)).filter(row => row.checkinEventId === "journal-mood-1")).toHaveLength(1);
   const restarted = tester(t, "mood-a");
   expect(await restarted.query(api.reflections.recentMoods)).toHaveLength(8);
