@@ -41,6 +41,11 @@ yarn-error.*
 /ios
 /android
 
+# Private local 3D overlay. Keep public stubs; never commit owner GLBs.
+assets/private-local/*
+!assets/private-local/README.md
+!assets/private-local/manifest.json
+
 # logs
 *.log
 build_log*.txt

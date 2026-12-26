@@ -58,6 +58,10 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | Mantel shelf | Each still includes the approved rustic timber mantel shelf with two round log brackets centered above the fireplace. |
 | Runtime notes | Time-of-day 2D fallbacks and privacy-safe Focus Hearth share-card artwork. No companion, journal, mood, or account data is present in the stills. |
 
+## Private local overlay (`assets/private-local/`)
+
+Optional private models, starting with Gizmo, stay on Geekett's machine in `assets/private-local/`. Public GitHub keeps only the README and `manifest.json` stub. Private GLBs, archives, credentials, and download locations are gitignored and must not be committed. Missing files skip safely in CI and public `expo export` builds.
+
 ## Distribution and sound assets (growth plan)
 
 The tiny-first-download target ships only the optimized Cabin and static fallback; validate rights before bundling or hosting any additional world. Obtain a source/credit list for the flagged third-party props before public distribution; if rights cannot be confirmed, replace or remove those components. Track source, creator, permission/license, attribution, asset hash, compressed bytes, triangles/draw calls and fallback for each new asset. No unsupported claims of ownership.
