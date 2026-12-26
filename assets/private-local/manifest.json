@@ -10,6 +10,16 @@
       "sceneId": "companion_cabin",
       "optional": true,
       "defaultVisible": false
+    },
+    {
+      "id": "warm_hearth_ember",
+      "kind": "keepsake",
+      "displayName": "Warm Hearth Ember",
+      "canonicalKeepsakeId": "warm_ember_ash",
+      "localFileName": "warm_hearth_ember.glb",
+      "sceneId": "companion_cabin",
+      "optional": true,
+      "requiresAccountOwnership": true
     }
   ]
 }

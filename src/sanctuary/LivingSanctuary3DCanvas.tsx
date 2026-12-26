@@ -39,11 +39,22 @@ import {
     resolveGizmoCabinPreview,
 } from "./gizmoCabinPreview";
 import { resolvePrivateGizmoGlbModule } from "./privateGizmoModule";
+import { WarmHearthEmberKeepsake } from "./WarmHearthEmberKeepsake";
+import { resolvePrivateWarmHearthEmberGlbModule } from "./privateWarmHearthEmberModule";
+import {
+    resolveWarmHearthEmberCabinDisplay,
+    shouldRenderWarmHearthEmberInCabin,
+    type WarmHearthEmberAccountSnapshot,
+    type WarmHearthEmberKeepsakeRecord,
+} from "./warmHearthEmberCabin";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
     quietTogether?: boolean;
     onFatalFallback?: () => void;
+    signedInUserId?: string | null;
+    hubUserId?: string | null;
+    ownedKeepsakes?: readonly WarmHearthEmberKeepsakeRecord[] | null;
 };
 
 const TIME_OF_DAY_LIGHT: Record<TimeOfDayLighting, { color: string; intensity: number }> = {
@@ -313,6 +324,8 @@ function SanctuaryScene({
     onLost,
     gizmoModuleId,
     gizmoVisible,
+    warmHearthEmberModuleId,
+    warmHearthEmberVisible,
 }: {
     manifest: SceneManifest;
     cameraRig: CameraRig;
@@ -325,6 +338,8 @@ function SanctuaryScene({
     onLost: () => void;
     gizmoModuleId: number | null;
     gizmoVisible: boolean;
+    warmHearthEmberModuleId: number | null;
+    warmHearthEmberVisible: boolean;
 }) {
     const rig = cameraRig;
     const anchors = manifest.worldAnchors!;
@@ -343,6 +358,10 @@ function SanctuaryScene({
             />
             <CompanionAnchor position={anchors.companion} />
             <GizmoCabinPet moduleId={gizmoModuleId} visible={gizmoVisible} />
+            <WarmHearthEmberKeepsake
+                moduleId={warmHearthEmberModuleId}
+                visible={warmHearthEmberVisible}
+            />
             <BoutiquePropAnchors
                 anchors={anchors.boutiqueProps}
                 equippedPropIds={equippedPropIds}
@@ -364,6 +383,9 @@ export function LivingSanctuary3DCanvas({
     equippedPropIds = [],
     quietTogether = false,
     onFatalFallback,
+    signedInUserId = null,
+    hubUserId = null,
+    ownedKeepsakes = null,
 }: LivingSanctuary3DCanvasProps) {
     const isFocused = useIsFocused();
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
@@ -384,6 +406,17 @@ export function LivingSanctuary3DCanvas({
         sceneId: manifest.sceneId,
         assetAvailable: gizmoModuleId != null,
         visible: gizmoVisible,
+    });
+    const warmHearthEmberModuleId = resolvePrivateWarmHearthEmberGlbModule();
+    const warmHearthEmberAccount: WarmHearthEmberAccountSnapshot = {
+        signedInUserId,
+        hubUserId,
+        keepsakes: ownedKeepsakes,
+    };
+    const warmHearthEmberDisplay = resolveWarmHearthEmberCabinDisplay({
+        sceneId: manifest.sceneId,
+        assetAvailable: warmHearthEmberModuleId != null,
+        account: warmHearthEmberAccount,
     });
 
     const fallback = (
@@ -499,6 +532,10 @@ export function LivingSanctuary3DCanvas({
                                 onLost={triggerFallback}
                                 gizmoModuleId={gizmoModuleId}
                                 gizmoVisible={gizmoPreview.visible}
+                                warmHearthEmberModuleId={warmHearthEmberModuleId}
+                                warmHearthEmberVisible={shouldRenderWarmHearthEmberInCabin(
+                                    warmHearthEmberDisplay
+                                )}
                             />
                         </Canvas>
                         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>

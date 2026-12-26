@@ -9,12 +9,18 @@ export const PRIVATE_LOCAL_ASSET_DIR = "assets/private-local";
 export const PRIVATE_LOCAL_GIZMO_FILE = "gizmo.glb";
 export const PRIVATE_LOCAL_GIZMO_REQUEST = "soulkindred-private-gizmo";
 export const PRIVATE_LOCAL_GIZMO_STUB = "src/sanctuary/privateGizmoUnavailable.js";
+export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE = "warm_hearth_ember.glb";
+export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_REQUEST = "soulkindred-private-warm-hearth-ember";
+export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_STUB =
+    "src/sanctuary/privateWarmHearthEmberUnavailable.js";
+
+export type PrivateLocalAssetId = "gizmo" | "warm_hearth_ember";
 
 export type PrivateLocalAssetProbe = {
-    assetId: "gizmo";
+    assetId: PrivateLocalAssetId;
     available: boolean;
     reason: "available" | "missing";
-    localFileName: typeof PRIVATE_LOCAL_GIZMO_FILE;
+    localFileName: string;
     relativePath: string;
 };
 
@@ -28,6 +34,28 @@ export type PrivateLocalMetroResolution =
       };
 
 type FileExists = (absolutePath: string) => boolean;
+
+type PrivateLocalAssetSpec = {
+    assetId: PrivateLocalAssetId;
+    localFileName: string;
+    request: string;
+    stub: string;
+};
+
+const PRIVATE_LOCAL_ASSETS: readonly PrivateLocalAssetSpec[] = [
+    {
+        assetId: "gizmo",
+        localFileName: PRIVATE_LOCAL_GIZMO_FILE,
+        request: PRIVATE_LOCAL_GIZMO_REQUEST,
+        stub: PRIVATE_LOCAL_GIZMO_STUB,
+    },
+    {
+        assetId: "warm_hearth_ember",
+        localFileName: PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE,
+        request: PRIVATE_LOCAL_WARM_HEARTH_EMBER_REQUEST,
+        stub: PRIVATE_LOCAL_WARM_HEARTH_EMBER_STUB,
+    },
+];
 
 function joinPath(rootDir: string, ...parts: string[]): string {
     const trimmedRoot = rootDir.replace(/[\\/]+$/, "");
@@ -45,29 +73,77 @@ function defaultFileExists(absolutePath: string): boolean {
     }
 }
 
+function specForAsset(assetId: PrivateLocalAssetId): PrivateLocalAssetSpec {
+    const spec = PRIVATE_LOCAL_ASSETS.find((entry) => entry.assetId === assetId);
+    if (!spec) {
+        throw new Error(`Unknown private local asset: ${assetId}`);
+    }
+    return spec;
+}
+
+function specForRequest(moduleName: string): PrivateLocalAssetSpec | null {
+    return PRIVATE_LOCAL_ASSETS.find((entry) => entry.request === moduleName) ?? null;
+}
+
+export function privateLocalAssetAbsolutePath(
+    rootDir: string,
+    localFileName: string
+): string {
+    return joinPath(rootDir, PRIVATE_LOCAL_ASSET_DIR, localFileName);
+}
+
 export function privateLocalGizmoAbsolutePath(rootDir: string): string {
-    return joinPath(rootDir, PRIVATE_LOCAL_ASSET_DIR, PRIVATE_LOCAL_GIZMO_FILE);
+    return privateLocalAssetAbsolutePath(rootDir, PRIVATE_LOCAL_GIZMO_FILE);
+}
+
+export function privateLocalWarmHearthEmberAbsolutePath(rootDir: string): string {
+    return privateLocalAssetAbsolutePath(rootDir, PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE);
+}
+
+function probeSpec(options: {
+    spec: PrivateLocalAssetSpec;
+    rootDir: string;
+    fileExists?: FileExists;
+}): PrivateLocalAssetProbe {
+    const fileExists = options.fileExists ?? defaultFileExists;
+    const relativePath = `${PRIVATE_LOCAL_ASSET_DIR}/${options.spec.localFileName}`;
+    let available = false;
+    try {
+        available = Boolean(
+            fileExists(privateLocalAssetAbsolutePath(options.rootDir, options.spec.localFileName))
+        );
+    } catch {
+        available = false;
+    }
+    return {
+        assetId: options.spec.assetId,
+        available,
+        reason: available ? "available" : "missing",
+        localFileName: options.spec.localFileName,
+        relativePath,
+    };
 }
 
 export function probePrivateLocalAsset(options: {
     rootDir: string;
     fileExists?: FileExists;
+    assetId?: PrivateLocalAssetId;
 }): PrivateLocalAssetProbe {
-    const fileExists = options.fileExists ?? defaultFileExists;
-    const relativePath = `${PRIVATE_LOCAL_ASSET_DIR}/${PRIVATE_LOCAL_GIZMO_FILE}`;
-    let available = false;
-    try {
-        available = Boolean(fileExists(privateLocalGizmoAbsolutePath(options.rootDir)));
-    } catch {
-        available = false;
-    }
-    return {
-        assetId: "gizmo",
-        available,
-        reason: available ? "available" : "missing",
-        localFileName: PRIVATE_LOCAL_GIZMO_FILE,
-        relativePath,
-    };
+    return probeSpec({
+        spec: specForAsset(options.assetId ?? "gizmo"),
+        rootDir: options.rootDir,
+        fileExists: options.fileExists,
+    });
+}
+
+export function probePrivateLocalWarmHearthEmber(options: {
+    rootDir: string;
+    fileExists?: FileExists;
+}): PrivateLocalAssetProbe {
+    return probePrivateLocalAsset({
+        ...options,
+        assetId: "warm_hearth_ember",
+    });
 }
 
 export function resolvePrivateLocalMetroRequest(options: {
@@ -75,11 +151,13 @@ export function resolvePrivateLocalMetroRequest(options: {
     rootDir: string;
     fileExists?: FileExists;
 }): PrivateLocalMetroResolution {
-    if (options.moduleName !== PRIVATE_LOCAL_GIZMO_REQUEST) {
+    const spec = specForRequest(options.moduleName);
+    if (!spec) {
         return { handled: false };
     }
 
-    const probe = probePrivateLocalAsset({
+    const probe = probeSpec({
+        spec,
         rootDir: options.rootDir,
         fileExists: options.fileExists,
     });
@@ -88,7 +166,7 @@ export function resolvePrivateLocalMetroRequest(options: {
             handled: true,
             available: false,
             type: "sourceFile",
-            filePath: joinPath(options.rootDir, PRIVATE_LOCAL_GIZMO_STUB),
+            filePath: joinPath(options.rootDir, spec.stub),
         };
     }
 
@@ -96,6 +174,6 @@ export function resolvePrivateLocalMetroRequest(options: {
         handled: true,
         available: true,
         type: "asset",
-        filePath: privateLocalGizmoAbsolutePath(options.rootDir),
+        filePath: privateLocalAssetAbsolutePath(options.rootDir, spec.localFileName),
     };
 }
