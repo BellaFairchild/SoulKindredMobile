@@ -290,6 +290,19 @@ test("load or play rejection leaves the controller off", async () => {
     });
 });
 
+test("intentional stop clears a previous audio error", async () => {
+    const { adapter } = createFakeAdapter({ failLoad: true });
+    const controller = new SanctuaryAmbientController(adapter, () => 1);
+    expect(await controller.play("companion_cabin")).toBe(false);
+    expect(controller.getState().lastError).toBe("unavailable");
+    await controller.stop("scene_exit");
+    expect(controller.getState()).toMatchObject({
+        playing: false,
+        lastError: null,
+        lastStopReason: "scene_exit",
+    });
+});
+
 test("lifecycle helpers stop for scene exit, Get Help, background, and sign-out", async () => {
     expect(SANCTUARY_AMBIENT_STOP_REASONS).toEqual([
         "scene_exit",
@@ -336,6 +349,8 @@ test("Journeys, Get Help, auth, and app layout wire silence-by-default lifecycle
     expect(scenesSource).toContain("cozy_desk");
     const hookSource = readFileSync(resolve("src/hooks/useSanctuaryAmbient.ts"), "utf8");
     expect(hookSource).toContain('lastError === "unavailable"');
+    expect(hookSource).toContain('lastStopReason === "audio_error"');
+    expect(playerSource).toContain('reason === "audio_error" ? this.state.lastError : null');
     expect(hookSource).toContain("pendingRef");
     expect(hookSource).toContain("state.sceneId !== sceneIdRef.current");
     expect(hookSource).toContain("subscribe(syncFromController)");

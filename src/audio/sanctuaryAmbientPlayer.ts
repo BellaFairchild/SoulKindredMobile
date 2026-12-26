@@ -231,6 +231,7 @@ export class SanctuaryAmbientController {
             playing: false,
             sceneId: null,
             loopId: null,
+            lastError: reason === "audio_error" ? this.state.lastError : null,
             lastStopReason: reason,
         };
         await this.unloadCurrent();

@@ -36,7 +36,7 @@ export function useSanctuaryAmbient(sceneId: string) {
         const ownsPlayback = state.playing && state.sceneId === sceneIdRef.current;
         if (ownsPlayback) return;
         if (pendingRef.current) return;
-        if (state.lastError === "unavailable") {
+        if (state.lastError === "unavailable" && state.lastStopReason === "audio_error") {
             resetOff(AUDIO_UNAVAILABLE_COPY);
             return;
         }
