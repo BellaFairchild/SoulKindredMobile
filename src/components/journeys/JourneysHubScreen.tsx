@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -55,7 +55,8 @@ export function JourneysHubScreen() {
     const redeemBoutique = useMutation(api.journeys.redeemBoutiqueItem);
     const toggleEquip = useMutation(api.journeys.toggleEquipItem);
 
-    const [selectedDest, setSelectedDest] = useState<JourneyDestinationId>("reflection_lake");
+    const { destination: requestedDestination } = useLocalSearchParams<{ destination?: string }>();
+    const selectedDest = JOURNEY_DESTINATION_IDS.find((id) => id === requestedDestination) ?? "reflection_lake";
     // Local-only ephemeral Worry Fire draft: NEVER sent to Convex or analytics.
     const [ephemeralWorry, setEphemeralWorry] = useState("");
     const [cue, setCue] = useState<{ state: CompanionVisualState; copy: string; seq: number } | null>(null);
@@ -312,7 +313,7 @@ export function JourneysHubScreen() {
                                 selected={selectedDest === id}
                                 label={dest.title}
                                 onPress={() => {
-                                    setSelectedDest(id);
+                                    router.setParams({ destination: id });
                                     setNotice("");
                                     setError("");
                                 }}

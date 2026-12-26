@@ -46,7 +46,7 @@ const WORLD_CATALOG = [
     category: 'Water',
     artworkId: 'reflection-lake',
     sparkCost: 0,
-    route: '/(drawer)/(tabs)/journal' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'reflection_lake' } } as const,
   },
   {
     id: 'worry-fire',
@@ -56,7 +56,7 @@ const WORLD_CATALOG = [
     category: 'Fireside',
     artworkId: 'worry-fire',
     sparkCost: 0,
-    route: '/burn' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'worry_fire' } } as const,
   },
   {
     id: 'sandy-beach',
@@ -229,7 +229,7 @@ export default function KindredWorldsScreen() {
           {filteredArtwork.length > 0 && (
             <View style={styles.artworkSection}>
               <Text accessibilityRole="header" style={[styles.pageTitle, styles.pageTitleMobile]}>Sanctuary artwork</Text>
-              <Text style={styles.pageSub}>Concept previews only. These designs are not available to visit.</Text>
+              <Text style={styles.pageSub}>Concept artwork. These designs are not yet explorable in live 3D.</Text>
               <View style={[styles.grid, isWide ? styles.gridWide : styles.gridMobile]}>
                 {filteredArtwork.map((world) => (
                   <Pressable

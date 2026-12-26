@@ -63,14 +63,14 @@ const KINDRED_WORLDS = [
     kicker: 'STILL WATER · REFLECTION',
     title: 'Reflection Lake',
     image: SANCTUARY_ARTWORK['reflection-lake'].desktop,
-    route: '/(drawer)/journeys' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'reflection_lake' } } as const,
   },
   {
     id: 'worry-fire',
     kicker: 'FIRESIDE · LETTING GO',
     title: 'Worry Fire',
     image: SANCTUARY_ARTWORK['worry-fire'].desktop,
-    route: '/(drawer)/journeys' as const,
+    route: { pathname: '/(drawer)/journeys', params: { destination: 'worry_fire' } } as const,
   },
   {
     id: 'sandy-beach',

@@ -10,6 +10,8 @@ import {
     View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { Image as ExpoImage } from "expo-image";
+import { SANCTUARY_ARTWORK } from "@/sanctuary/sanctuaryArtwork";
 import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
 import {
     COMPANION_CABIN_MANIFEST,
@@ -253,7 +255,8 @@ export function LivingSanctuaryCanvas({
     const [cueNotice, setCueNotice] = useState("");
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
+    const artwork = manifest.previewArtworkId ? SANCTUARY_ARTWORK[manifest.previewArtworkId] : null;
+    const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion || Boolean(artwork);
     const activeLighting: TimeOfDayLighting =
         lightingOverride ?? resolveTimeOfDay(new Date().getHours());
     const palette = manifest.lighting[activeLighting];
@@ -406,18 +409,19 @@ export function LivingSanctuaryCanvas({
 
     return (
         <View style={[styles.container, fillParent && styles.containerFill, hideBackdrop && styles.containerOverlay]}>
-            <View style={[styles.stage, fillParent && styles.stageFill]}>
-                {!hideBackdrop && <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />}
+            <View style={[styles.stage, artwork && styles.artworkStage, fillParent && styles.stageFill]}>
+                {!hideBackdrop && (artwork ? (
+                    <ExpoImage source={artwork.mobile} contentFit="cover" style={styles.plateImage}
+                        accessible accessibilityRole="image" accessibilityLabel={artwork.description} />
+                ) : <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />)}
 
                 {/* Atmospheric time-of-day lighting tint */}
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={[palette.topTint, palette.bottomTint]}
-                    style={StyleSheet.absoluteFill}
-                />
+                {!artwork && (
+                    <LinearGradient pointerEvents="none" colors={[palette.topTint, palette.bottomTint]} style={StyleSheet.absoluteFill} />
+                )}
 
                 {/* Soft animated sanctuary glow */}
-                {manifest.anchors.hearthGlow && (
+                {!artwork && manifest.anchors.hearthGlow && (
                     <Animated.View
                         pointerEvents="none"
                         style={[
@@ -434,7 +438,11 @@ export function LivingSanctuaryCanvas({
 
                 {/* Top sanctuary controls: Lighting & Quiet Together */}
                 <View style={styles.topHud}>
-                    <Pressable
+                    {artwork ? (
+                        <View style={styles.hudChip}><Text style={styles.hudChipText}>
+                            {manifest.title} · Artwork preview
+                        </Text></View>
+                    ) : <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Sanctuary lighting: ${palette.label}. Tap to preview another time of day`}
                         onPress={cycleLighting}
@@ -443,7 +451,7 @@ export function LivingSanctuaryCanvas({
                         <Text style={styles.hudChipText}>
                             {manifest.title} · {palette.label}
                         </Text>
-                    </Pressable>
+                    </Pressable>}
                     <Pressable
                         accessibilityRole="button"
                         accessibilityState={{ selected: quietTogether }}
@@ -485,7 +493,7 @@ export function LivingSanctuaryCanvas({
                         accessibilityRole="button"
                         accessibilityLabel={`Wave hello to ${companionName}`}
                         onPress={() =>
-                            triggerState("greet", `${companionName} waves warmly from the armchair.`)
+                            triggerState("greet", artwork ? `${companionName} is here with you.` : `${companionName} waves warmly from the armchair.`)
                         }
                         style={[
                             styles.companionBadge,
@@ -511,7 +519,7 @@ export function LivingSanctuaryCanvas({
                         </View>
                         {reducedMotion && (
                             <View style={styles.staticPill}>
-                                <Text style={styles.staticPillText}>Calm static</Text>
+                                <Text style={styles.staticPillText}>{artwork ? "Illustrated scene" : "Calm static"}</Text>
                             </View>
                         )}
                     </View>
@@ -546,6 +554,11 @@ const styles = StyleSheet.create({
         minHeight: 276,
         position: "relative",
         justifyContent: "space-between",
+    },
+    artworkStage: {
+        width: "100%",
+        aspectRatio: 9 / 16,
+        minHeight: 420,
     },
     stageFill: {
         flex: 1,

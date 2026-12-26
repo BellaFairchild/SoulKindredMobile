@@ -108,6 +108,8 @@ export type SceneManifest = {
     hasStaticFallback: boolean;
     /** Poster or 2D canvas used when live 3D cannot run */
     staticFallbackPoster: string;
+    /** Approved still artwork when the correct live model is not ready. */
+    previewArtworkId?: "reflection-lake" | "moonflower-nook";
     allowedStates: readonly CompanionVisualState[];
     anchors: {
         companion: NormalizedAnchor;
@@ -134,15 +136,13 @@ export const SANCTUARY_ASSET_BUDGET: AssetBudget = {
 
 export const COZY_CABIN_GLB_REF = "assets/models/sanctuaries/cozy_cabin_baked_jpeg_v3.glb";
 export const WORRY_FIRE_GLB_REF = "assets/models/sanctuaries/worry_fire_camping_jpeg.glb";
-export const REFLECTION_LAKE_GLB_REF = "assets/models/sanctuaries/reflection_lake_logcabin_jpeg.glb";
-export const RESTING_ROOM_GLB_REF = "assets/models/sanctuaries/resting_room_porch_jpeg.glb";
+// The older lake-cabin and beach-bungalow GLBs are preserved on disk, but
+// are deliberately not registered as Reflection Lake and Resting Room.
 export const CABIN_STATIC_FALLBACK_POSTER = "assets/images/cabin_final.png";
 
 export const BUNDLED_SPATIAL_SANCTUARY_GLB_REFS = [
     COZY_CABIN_GLB_REF,
     WORRY_FIRE_GLB_REF,
-    REFLECTION_LAKE_GLB_REF,
-    RESTING_ROOM_GLB_REF,
 ] as const;
 
 const SHARED_LIGHTING: Record<TimeOfDayLighting, LightingPalette> = {
@@ -308,14 +308,15 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
     sceneId: "reflection_lake",
     manifestVersion: SCENE_MANIFEST_VERSION,
     title: "Reflection Lake",
-    subtitle: "Still twilight water for quiet intentions",
+    subtitle: "A cedar Adirondack chair at the end of the dock, facing the sunset",
     author: "Geekett Studio",
-    rendererType: "spatial-3d",
+    rendererType: "living-2.5d",
     backdropKind: "reflection_lake",
     glowColor: "#38BDF8",
     participantCapacity: 1,
     hasStaticFallback: true,
-    staticFallbackPoster: "living-2.5d:reflection_lake",
+    staticFallbackPoster: "assets/images/sanctuaries/artwork/reflection-lake-mobile.jpg",
+    previewArtworkId: "reflection-lake",
     allowedStates: ["greet", "idle", "listen", "sit", "rest", "toss_pebble"],
     anchors: {
         companion: { x: 0.76, y: 0.55 },
@@ -332,29 +333,7 @@ export const REFLECTION_LAKE_MANIFEST: SceneManifest = {
             feedbackCopy: "Soft concentric ripples drift out across the still water.",
         },
     ],
-    cameraRig: spatialJourneyCamera(
-        [-0.5614, 0.1367, 0.9091],
-        [0.0082, -0.341, 0.003, 0.94],
-        [-0.0742, 0.15, 0.3259],
-        55,
-        0.5625
-    ),
-    worldAnchors: {
-        companion: [-0.088, 0.058, 0.457],
-        boutiqueProps: boutiqueAnchorsNear([-0.088, 0.058, 0.457]),
-        ritualHotspots: {
-            firepit: [-0.085, 0.08, 0.46],
-            "deck-front-edge": [-0.22, 0.028, 0.72],
-            lake_shore: [-0.22, 0.028, 0.72],
-        },
-    },
-    assetBudget: SANCTUARY_ASSET_BUDGET,
-    glbAssetRef: REFLECTION_LAKE_GLB_REF,
-    bundledAssetStats: {
-        fileSizeMb: 2.54,
-        triangles: 27_447,
-        drawCalls: 11,
-    },
+    // No live model until the correct approved scene is verified.
 };
 
 export const WORRY_FIRE_MANIFEST: SceneManifest = {
@@ -460,14 +439,15 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
     sceneId: "resting_room",
     manifestVersion: SCENE_MANIFEST_VERSION,
     title: "Resting Room",
-    subtitle: "Low-stimulation sanctuary for quiet company",
+    subtitle: "Moonflower Nook: a quiet porch swing under moonlight",
     author: "Geekett Studio",
-    rendererType: "spatial-3d",
+    rendererType: "living-2.5d",
     backdropKind: "resting_room",
     glowColor: "#A78BFA",
     participantCapacity: 1,
     hasStaticFallback: true,
-    staticFallbackPoster: "living-2.5d:resting_room",
+    staticFallbackPoster: "assets/images/sanctuaries/artwork/moonflower-nook-mobile.jpg",
+    previewArtworkId: "moonflower-nook",
     allowedStates: ["greet", "idle", "sit", "rest"],
     anchors: {
         companion: { x: 0.75, y: 0.56 },
@@ -478,35 +458,13 @@ export const RESTING_ROOM_MANIFEST: SceneManifest = {
         {
             id: "window_nook",
             label: "Quiet nook",
-            accessibilityHint: "Rest beside the dim moonlit window",
+            accessibilityHint: "Rest beside the moonlit porch swing",
             anchor: { x: 0.28, y: 0.46 },
             triggersState: "rest",
             feedbackCopy: "No notifications, no expectations. Just quiet presence.",
         },
     ],
-    cameraRig: spatialJourneyCamera(
-        [-0.16, 0.09, 0.29],
-        [-0.0413, -0.3359, -0.0147, 0.9409],
-        [0.2, 0.04, -0.15],
-        70,
-        0.5625
-    ),
-    worldAnchors: {
-        companion: [0.022, 0.035, 0.11],
-        boutiqueProps: boutiqueAnchorsNear([0.022, 0.035, 0.11]),
-        ritualHotspots: {
-            "fire-table": [-0.118, 0.035, 0.09],
-            "porch-rail": [0.03, 0.04, -0.08],
-            window_nook: [0.03, 0.04, -0.08],
-        },
-    },
-    assetBudget: SANCTUARY_ASSET_BUDGET,
-    glbAssetRef: RESTING_ROOM_GLB_REF,
-    bundledAssetStats: {
-        fileSizeMb: 2.15,
-        triangles: 8_906,
-        drawCalls: 10,
-    },
+    // No live model until the correct approved scene is verified.
 };
 
 export const SANCTUARY_MANIFESTS: Record<string, SceneManifest> = {
@@ -653,6 +611,9 @@ export function validateSceneManifest(manifest: SceneManifest): { ok: true } | {
         if (!budgetCheck.ok) return budgetCheck;
     }
 
+    if (manifest.previewArtworkId && (manifest.rendererType !== "living-2.5d" || manifest.glbAssetRef)) {
+        return { ok: false, error: "Artwork previews must not reference an unrelated live GLB" };
+    }
     if (manifest.rendererType === "spatial-3d") {
         if (!manifest.cameraRig || !manifest.worldAnchors || !manifest.assetBudget) {
             return { ok: false, error: "spatial-3d scenes require cameraRig, worldAnchors, and assetBudget" };
