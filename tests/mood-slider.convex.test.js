@@ -100,6 +100,8 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(journalLight).toContain("retryMoodTextLight");
   expect(journalLight).toContain("latestMappedCheckinToday");
   expect(journalLight).toContain("syncMoodCheckinFromHistory");
+  expect(journalLight).toContain("latestMappedCheckinToday(ownedMoods, account.timeZone, Date.now())");
+  expect(journalLight).not.toContain("Promise.race");
 });
 
 test("journal layout places the slider above New Entry, Export, then search", () => {
@@ -199,6 +201,18 @@ test("mood history arriving during a failed save keeps the error and retry state
   const reconciled = syncMoodCheckinFromHistory(failed, "Happy", "Calm");
   expect(reconciled.status).toBe("saved");
   expect(reconciled.confirmed).toBe("Happy");
+});
+
+test("a just-saved today check-in is not cleared by a stale yesterday clock", () => {
+  const justAfterMidnight = Date.UTC(2026, 11, 27, 0, 0, 20);
+  const staleYesterdayClock = Date.UTC(2026, 11, 26, 23, 59, 50);
+  const rows = [{ emotion: "Happy", timestamp: justAfterMidnight, checkinEventId: "evt-today" }];
+  expect(latestMappedCheckinToday(rows, "UTC", staleYesterdayClock)).toBeUndefined();
+  expect(latestMappedCheckinToday(rows, "UTC", justAfterMidnight)).toBe("Happy");
+  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "evt-today").state, true);
+  const kept = syncMoodCheckinFromHistory(saved, latestMappedCheckinToday(rows, "UTC", justAfterMidnight), "Happy");
+  expect(kept.confirmed).toBe("Happy");
+  expect(kept.status).toBe("saved");
 });
 
 test("all six moods persist, legacy writes map, and accounts stay isolated", async () => {

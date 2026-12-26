@@ -93,7 +93,7 @@ function AccountJournal({ userId }: { userId: string }) {
   const lock = useRef(false);
   const [clock, setClock] = useState(() => Date.now());
   const ownedMoods = moodRows?.filter(row => row.userId === userId);
-  const restoredToday = latestMappedCheckinToday(ownedMoods, account.timeZone, clock);
+  const restoredToday = latestMappedCheckinToday(ownedMoods, account.timeZone, Date.now());
   const lastMood = latestMappedMood(ownedMoods);
   const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood));
   const moodStateRef = useRef(moodState);
@@ -118,7 +118,7 @@ function AccountJournal({ userId }: { userId: string }) {
       moodStateRef.current = next;
       return next;
     });
-  }, [moodRows, restoredToday, lastMood, userId]);
+  }, [moodRows, restoredToday, lastMood, userId, clock]);
 
   async function chooseMood(mood: AuroraEmotion) {
     if (moodLock.current) return;
@@ -140,17 +140,12 @@ function AccountJournal({ userId }: { userId: string }) {
     }
     moodLock.current = true;
     try {
-      const result = await Promise.race([
-        saveCheckin({
-          eventId: started.state.pendingEventId!,
-          timeZone: account.timeZone,
-          emotion: mood,
-          intensity: QUICK_CHECKIN_INTENSITY,
-        }),
-        new Promise<never>((_, reject) => {
-          setTimeout(() => reject(new Error('Mood save timed out.')), 15000);
-        }),
-      ]);
+      const result = await saveCheckin({
+        eventId: started.state.pendingEventId!,
+        timeZone: account.timeZone,
+        emotion: mood,
+        intensity: QUICK_CHECKIN_INTENSITY,
+      });
       setMoodState(currentState => {
         const next = currentState.accountId === userId ? confirmMoodSave(currentState, Boolean(result?.saved)) : currentState;
         moodStateRef.current = next;
