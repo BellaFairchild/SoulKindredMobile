@@ -19,8 +19,9 @@ import {
     getSceneManifest,
     type CompanionVisualState,
 } from "@/sanctuary/sceneManifest";
-import { AmbientSoundscapePlayer } from "@/services/voice/livekitTransport";
 import { LivingSanctuaryPills } from "@/components/journeys/LivingSanctuaryPills";
+import { useSanctuaryAmbient } from "@/hooks/useSanctuaryAmbient";
+import { stopSanctuaryAmbient } from "@/audio/sanctuaryAmbientPlayer";
 import { QuietTogetherWidget } from "@/components/journeys/QuietTogetherWidget";
 import {
     canShowCompletionRewards,
@@ -75,7 +76,6 @@ export function JourneysHubScreen() {
     const [cue, setCue] = useState<{ state: CompanionVisualState; copy: string; seq: number } | null>(null);
 
     const [lowPowerMode, setLowPowerMode] = useState(true);
-    const [ambientOn, setAmbientOn] = useState(false);
     const [timer, setTimer] = useState<QuietTogetherTimerState>(() =>
         createQuietTogetherTimer(account.userId ?? null),
     );
@@ -89,8 +89,6 @@ export function JourneysHubScreen() {
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
 
-    const ambientRef = useRef<AmbientSoundscapePlayer | null>(null);
-
     function setBusyState(next: boolean) {
         busyRef.current = next;
         setBusy(next);
@@ -101,19 +99,13 @@ export function JourneysHubScreen() {
         setTimer(next);
     }
 
-    useEffect(() => {
-        ambientRef.current = new AmbientSoundscapePlayer();
-        return () => {
-            void ambientRef.current?.stop();
-        };
-    }, []);
+    const ambient = useSanctuaryAmbient(selectedDest);
 
     useEffect(() => {
         const isolated = isolateQuietTogetherAccount(timerRef.current, account.userId ?? null);
         if (isolated === timerRef.current) return;
         commitTimer(isolated);
-        setAmbientOn(false);
-        void ambientRef.current?.stop();
+        void ambient.stopAndReset("account_switch");
         setNotice("");
         setError("");
         setCue(null);
@@ -146,14 +138,7 @@ export function JourneysHubScreen() {
     ];
 
     async function handleToggleAmbient() {
-        const next = !ambientOn;
-        setAmbientOn(next);
-        if (!ambientRef.current) return;
-        if (next) {
-            await ambientRef.current.play("beach_waves", 0.22);
-        } else {
-            await ambientRef.current.stop();
-        }
+        await ambient.toggleAmbient();
     }
 
     async function handleCompleteRitual() {
@@ -427,7 +412,10 @@ export function JourneysHubScreen() {
                     isDark={isDark}
                     busy={busy}
                     lowPowerMode={lowPowerMode}
-                    ambientOn={ambientOn}
+                    ambientOn={ambient.ambientOn}
+                    ambientAvailable={ambient.available}
+                    ambientVolume={ambient.volume}
+                    ambientError={ambient.error}
                     onTimerPress={handleTimerBoxPress}
                     onPrimaryPress={handlePrimarySessionPress}
                     onSelectMinutes={(mins) => {
@@ -436,13 +424,21 @@ export function JourneysHubScreen() {
                     }}
                     onToggleBatterySaver={() => setLowPowerMode((v) => !v)}
                     onToggleAmbient={() => void handleToggleAmbient()}
+                    onAmbientVolumeChange={(volume) => void ambient.setVolume(volume)}
                 />
             </View>
 
             {!!notice && <Copy>{notice}</Copy>}
             {!!error && <Copy alert>{error}</Copy>}
 
-            <Action subtle label="Get Help" onPress={() => router.push("/get-help")} />
+            <Action
+                subtle
+                label="Get Help"
+                onPress={() => {
+                    void stopSanctuaryAmbient("get_help");
+                    router.push("/get-help");
+                }}
+            />
             <Action subtle label="Back to Home" onPress={() => router.back()} />
         </Screen>
     );

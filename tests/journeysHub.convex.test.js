@@ -38,6 +38,7 @@ import {
 const hubSource = readFileSync(resolve("src/components/journeys/JourneysHubScreen.tsx"), "utf8");
 const pillsSource = readFileSync(resolve("src/components/journeys/LivingSanctuaryPills.tsx"), "utf8");
 const widgetSource = readFileSync(resolve("src/components/journeys/QuietTogetherWidget.tsx"), "utf8");
+const ambientControlsSource = readFileSync(resolve("src/components/journeys/SanctuaryAmbientControls.tsx"), "utf8");
 
 function startSession(userId = "user_a", sessionId = "session_1") {
     let state = createQuietTogetherTimer(userId);
@@ -95,7 +96,8 @@ test("Quiet Together widget shows the countdown, pause cues, duration radios, an
     expect(widgetSource).toContain("TIMER");
     expect(widgetSource).toContain("tabular-nums");
     expect(widgetSource).toContain("Battery saver (30 fps)");
-    expect(widgetSource).toContain("Ambient waves");
+    expect(ambientControlsSource).toContain("Ambient sound");
+    expect(widgetSource).toContain("SanctuaryAmbientControls");
     expect(widgetSource).toContain("accessibilityRole=\"radiogroup\"");
     expect(widgetSource).toContain("accessibilityRole=\"switch\"");
     expect(widgetSource).toContain("borderRadius: 30");

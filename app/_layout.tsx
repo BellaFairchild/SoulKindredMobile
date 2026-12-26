@@ -80,6 +80,7 @@ import { Angkor_400Regular } from '@expo-google-fonts/angkor';
 import { Nunito_700Bold } from '@expo-google-fonts/nunito';
 
 import { AuthProvider } from '@/context/AuthContext';
+import { SanctuaryAmbientLifecycle } from '@/components/audio/SanctuaryAmbientLifecycle';
 import { OverlayProvider } from '@/context/OverlayContext';
 import OverlayHost from '@/components/overlays/OverlayHost';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
@@ -135,6 +136,7 @@ function RootLayout() {
             <ThemeProvider>
                 <OverlayProvider>
                     <AuthProvider>
+                        <SanctuaryAmbientLifecycle />
                         <SubscriptionProvider>
                             <View style={{ flex: 1, backgroundColor: '#030921' }}>
                                 <Slot />

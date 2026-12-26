@@ -5,6 +5,7 @@ import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexReactClient } from "convex/react";
 import { Platform, Text, View } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { stopSanctuaryAmbient } from "@/audio/sanctuaryAmbientPlayer";
 
 // Convex Client Setup
 const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
@@ -46,7 +47,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 function AuthContextWrapper({ children }: { children: React.ReactNode }) {
     const { user, isLoaded } = useUser();
     const { signOut } = useClerkAuth();
-    return <AuthContext.Provider value={{ user, loading: !isLoaded, logout: () => signOut() }}>{children}</AuthContext.Provider>;
+    return <AuthContext.Provider value={{
+        user,
+        loading: !isLoaded,
+        logout: async () => {
+            await stopSanctuaryAmbient("sign_out");
+            await signOut();
+        },
+    }}>{children}</AuthContext.Provider>;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

@@ -15,12 +15,12 @@ import {
     type QuietTogetherTimerState,
 } from "@/lib/quietTogetherTimer";
 import {
-    AmbientWavesIcon,
     BatterySaverIcon,
     CheckMarkIcon,
     PauseCueIcon,
     PlayCueIcon,
 } from "./JourneyLineIcons";
+import { SanctuaryAmbientControls } from "./SanctuaryAmbientControls";
 
 type QuietTogetherWidgetProps = {
     timer: QuietTogetherTimerState;
@@ -28,11 +28,15 @@ type QuietTogetherWidgetProps = {
     busy: boolean;
     lowPowerMode: boolean;
     ambientOn: boolean;
+    ambientAvailable: boolean;
+    ambientVolume: number;
+    ambientError?: string;
     onTimerPress: () => void;
     onPrimaryPress: () => void;
     onSelectMinutes: (minutes: number) => void;
     onToggleBatterySaver: () => void;
     onToggleAmbient: () => void;
+    onAmbientVolumeChange: (volume: number) => void;
 };
 
 export function QuietTogetherWidget({
@@ -41,11 +45,15 @@ export function QuietTogetherWidget({
     busy,
     lowPowerMode,
     ambientOn,
+    ambientAvailable,
+    ambientVolume,
+    ambientError,
     onTimerPress,
     onPrimaryPress,
     onSelectMinutes,
     onToggleBatterySaver,
     onToggleAmbient,
+    onAmbientVolumeChange,
 }: QuietTogetherWidgetProps) {
     const palette = livingSanctuaryPalette(isDark);
     const cue = timerCueLabel(timer.phase, remainingSeconds(timer));
@@ -257,50 +265,15 @@ export function QuietTogetherWidget({
                     </Pressable>
                 </View>
                 <View style={[styles.setRow, styles.setRowDivider, { borderTopColor: palette.settingsDivider }]}>
-                    <AmbientWavesIcon color={palette.settingsIcon} />
-                    <View style={styles.setText}>
-                        <Text style={[styles.setName, { color: palette.settingsName, fontFamily: NUNITO_BOLD }]}>
-                            Ambient waves
-                        </Text>
-                        <Text style={[styles.setState, { color: palette.settingsState }]}>
-                            {ambientOn ? "On" : "Off"}
-                        </Text>
-                    </View>
-                    <Pressable
-                        accessibilityRole="switch"
-                        accessibilityLabel="Ambient waves"
-                        accessibilityState={{ checked: ambientOn }}
-                        onPress={onToggleAmbient}
-                        style={styles.toggleHit}
-                    >
-                        <View
-                            style={[
-                                styles.toggle,
-                                ambientOn
-                                    ? { backgroundColor: palette.switchOn, borderColor: palette.switchOn }
-                                    : {
-                                          backgroundColor: palette.switchOffTrack,
-                                          borderColor: palette.switchOffBorder,
-                                      },
-                            ]}
-                        >
-                            <View
-                                style={[
-                                    styles.knob,
-                                    ambientOn ? styles.knobOn : styles.knobOff,
-                                    {
-                                        backgroundColor: ambientOn
-                                            ? palette.switchOnKnob
-                                            : palette.switchOffKnob,
-                                    },
-                                ]}
-                            >
-                                {ambientOn ? (
-                                    <CheckMarkIcon color={palette.switchOnCheck} size={12} />
-                                ) : null}
-                            </View>
-                        </View>
-                    </Pressable>
+                    <SanctuaryAmbientControls
+                        isDark={isDark}
+                        available={ambientAvailable}
+                        ambientOn={ambientOn}
+                        volume={ambientVolume}
+                        error={ambientError}
+                        onToggle={onToggleAmbient}
+                        onVolumeChange={onAmbientVolumeChange}
+                    />
                 </View>
             </View>
         </View>
