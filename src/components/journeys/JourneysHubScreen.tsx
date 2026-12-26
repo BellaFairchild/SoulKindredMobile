@@ -32,12 +32,14 @@ import {
     isQuietTogetherSessionActive,
     isolateQuietTogetherAccount,
     pauseTimer,
+    remainingSeconds,
     requestComplete,
     requestStart,
     resumeTimer,
     selectPresetMinutes,
     shouldAutoComplete,
     tickTimer,
+    timerResultBelongsToAccount,
     type QuietTogetherTimerState,
 } from "@/lib/quietTogetherTimer";
 
@@ -79,6 +81,8 @@ export function JourneysHubScreen() {
     );
     const timerRef = useRef(timer);
     timerRef.current = timer;
+    const accountUserIdRef = useRef(account.userId ?? null);
+    accountUserIdRef.current = account.userId ?? null;
 
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
@@ -210,6 +214,7 @@ export function JourneysHubScreen() {
         setBusyState(true);
         setError("");
         setNotice("");
+        const requestOwnerUserId = accountUserIdRef.current;
         try {
             const res = await startCoPresence({
                 destinationId: selectedDest,
@@ -217,7 +222,10 @@ export function JourneysHubScreen() {
                 lowPowerMode,
                 eventId: makeEventId("copresence_start"),
             });
-            commitTimer(confirmStart(timerRef.current, res.sessionId, account.userId ?? null));
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
+            commitTimer(confirmStart(timerRef.current, res.sessionId, requestOwnerUserId));
             setCue({
                 state: "rest",
                 copy: `Quiet Together started (${started.state.presetMinutes} min). No need to type.`,
@@ -229,6 +237,9 @@ export function JourneysHubScreen() {
                     : "Quiet Together started."
             );
         } catch (e) {
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
             commitTimer(failStart(timerRef.current));
             setError(
                 e instanceof ConvexError && typeof e.data === "string"
@@ -258,6 +269,7 @@ export function JourneysHubScreen() {
         commitTimer(finishing.state);
         setBusyState(true);
         setError("");
+        const requestOwnerUserId = accountUserIdRef.current;
         try {
             const res = await completeCoPresence({
                 sessionId: finishing.sessionId as Id<"coPresenceSessions">,
@@ -265,6 +277,9 @@ export function JourneysHubScreen() {
                 timeZone,
                 finishEventId: makeEventId("copresence_end"),
             });
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
             commitTimer(confirmComplete(timerRef.current));
             const msgParts = [
                 res.alreadyFinalized
@@ -285,6 +300,9 @@ export function JourneysHubScreen() {
             }
             setNotice(msgParts.join(" "));
         } catch (e) {
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
             commitTimer(failComplete(timerRef.current, finishing.previousPhase));
             setError(
                 e instanceof ConvexError && typeof e.data === "string"
@@ -306,6 +324,10 @@ export function JourneysHubScreen() {
             return;
         }
         if (timerRef.current.phase === "paused") {
+            if (remainingSeconds(timerRef.current) <= 0) {
+                void handleFinishCoPresence();
+                return;
+            }
             handleResumeCoPresence();
         }
     }

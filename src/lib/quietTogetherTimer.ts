@@ -123,6 +123,9 @@ export function pauseTimer(state: QuietTogetherTimerState): QuietTogetherTimerSt
 
 export function resumeTimer(state: QuietTogetherTimerState): QuietTogetherTimerState {
     if (state.phase !== "paused" || state.completeInFlight || !state.sessionId) return state;
+    // A finished countdown must be completed explicitly. Resuming at 00:00 would
+    // restart the interval and auto-retry completeCoPresence every second.
+    if (remainingSeconds(state) <= 0) return state;
     return { ...state, phase: "running" };
 }
 
@@ -204,6 +207,12 @@ export function failComplete(
     state: QuietTogetherTimerState,
     previousPhase: QuietTogetherPhase,
 ): QuietTogetherTimerState {
+    if (!state.sessionId) {
+        return {
+            ...createQuietTogetherTimer(state.ownerUserId),
+            presetMinutes: state.presetMinutes,
+        };
+    }
     const reachedGoal = state.elapsedSeconds >= state.presetMinutes * 60;
     // A failed finish at 00:00 must stay paused. Restoring `running` would make
     // the interval auto-retry completeCoPresence about once per second.
@@ -225,6 +234,13 @@ export function isolateQuietTogetherAccount(
 ): QuietTogetherTimerState {
     if (state.ownerUserId === nextUserId) return state;
     return createQuietTogetherTimer(nextUserId);
+}
+
+export function timerResultBelongsToAccount(
+    requestOwnerUserId: string | null,
+    currentOwnerUserId: string | null,
+): boolean {
+    return Boolean(requestOwnerUserId) && requestOwnerUserId === currentOwnerUserId;
 }
 
 export function canShowCompletionRewards(params: {

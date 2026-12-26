@@ -32,6 +32,7 @@ import {
     shouldAutoComplete,
     tickTimer,
     timerCueLabel,
+    timerResultBelongsToAccount,
 } from "../src/lib/quietTogetherTimer";
 
 const hubSource = readFileSync(resolve("src/components/journeys/JourneysHubScreen.tsx"), "utf8");
@@ -287,6 +288,30 @@ test("failed completion at the planned duration stays paused and does not auto-r
     const retry = requestComplete(restored);
     expect(retry.shouldComplete).toBe(true);
     expect(retry.completedSeconds).toBe(15 * 60);
+
+    const resumedAtGoal = resumeTimer(restored);
+    expect(resumedAtGoal.phase).toBe("paused");
+    expect(shouldAutoComplete(resumedAtGoal)).toBe(false);
+});
+
+test("account switch ignores late Quiet Together results and does not stick the next timer", () => {
+    expect(timerResultBelongsToAccount("user_a", "user_a")).toBe(true);
+    expect(timerResultBelongsToAccount("user_a", "user_b")).toBe(false);
+    expect(timerResultBelongsToAccount(null, "user_b")).toBe(false);
+
+    let state = startSession("user_a", "session_a");
+    state = tickTimer(state);
+    const finishing = requestComplete(state);
+    const switched = isolateQuietTogetherAccount(finishing.state, "user_b");
+    expect(switched.ownerUserId).toBe("user_b");
+    expect(switched.phase).toBe("ready");
+    expect(switched.sessionId).toBe(null);
+
+    const stuck = failComplete(switched, finishing.previousPhase);
+    expect(stuck.phase).toBe("ready");
+    expect(stuck.sessionId).toBe(null);
+    expect(stuck.ownerUserId).toBe("user_b");
+    expect(requestStart(stuck).shouldStart).toBe(true);
 });
 
 test("Journeys hub copy stays free of em-dashes and keeps account-backed sanctuary wiring", () => {
@@ -296,4 +321,7 @@ test("Journeys hub copy stays free of em-dashes and keeps account-backed sanctua
     expect(hubSource).toContain("account.hub?.keepsakes");
     expect(hubSource).toContain("signedInUserId={account.userId}");
     expect(hubSource).toContain("canShowCompletionRewards");
+    expect(hubSource).toContain("timerResultBelongsToAccount");
+    const ambient = readFileSync(resolve("src/services/voice/livekitTransport.ts"), "utf8");
+    expect(ambient).toContain("playGeneration");
 });
