@@ -429,3 +429,17 @@ test("Home and World Map pass the exact chosen journey instead of a generic defa
     expect(hub).toContain('JOURNEY_DESTINATION_IDS.find((id) => id === requestedDestination)');
     expect(hub).toContain('router.setParams({ destination: id })');
 });
+
+
+test("sanctuary and world map stay free of Passport and Boutique panels; collection remains in Soul Vault", () => {
+    for (const path of ["src/components/journeys/JourneysHubScreen.tsx", "app/(drawer)/scenes.tsx"]) {
+        const source = readFileSync(resolve(path), "utf8");
+        expect(source).not.toMatch(/JOURNEY PASSPORT|KINDRED BOUTIQUE|Upcoming Boutique Teaser/i);
+        expect(source).not.toMatch(/redeemBoutiqueItem|toggleEquipItem/);
+    }
+    const vault = readFileSync(resolve("app/(drawer)/vault.tsx"), "utf8");
+    expect(vault).toContain("Journey Passport");
+    expect(vault).toContain("Kindred Boutique");
+    expect(vault).toContain("!hub.suppressBoutiquePrompts");
+    expect(vault).toContain("key={userId}");
+});

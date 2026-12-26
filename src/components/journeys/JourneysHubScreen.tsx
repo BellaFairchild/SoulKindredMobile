@@ -52,8 +52,6 @@ export function JourneysHubScreen() {
     const recordRitual = useMutation(api.journeys.recordJourneyRitual);
     const startCoPresence = useMutation(api.journeys.startCoPresence);
     const completeCoPresence = useMutation(api.journeys.completeCoPresence);
-    const redeemBoutique = useMutation(api.journeys.redeemBoutiqueItem);
-    const toggleEquip = useMutation(api.journeys.toggleEquipItem);
 
     const { destination: requestedDestination } = useLocalSearchParams<{ destination?: string }>();
     const selectedDest = JOURNEY_DESTINATION_IDS.find((id) => id === requestedDestination) ?? "reflection_lake";
@@ -157,7 +155,7 @@ export function JourneysHubScreen() {
             const parts: string[] = [cueCopy];
             if (totalEarned > 0) parts.push(`+${totalEarned} earned Sparks.`);
             else if (res.cappedToday) parts.push("Daily Sparks cap (40) reached — rituals remain open anytime.");
-            if (res.unlockedKeepsakeId) parts.push("New Keepsake unlocked in your Passport!");
+            if (res.unlockedKeepsakeId) parts.push("New Keepsake unlocked in Soul Vault!");
             setNotice(parts.join(" "));
         } catch (e) {
             setError(
@@ -232,47 +230,6 @@ export function JourneysHubScreen() {
                 e instanceof ConvexError && typeof e.data === "string"
                     ? e.data
                     : "Couldn’t finish that session cleanly."
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    async function handleRedeem(itemId: string, title: string) {
-        if (busy) return;
-        setBusy(true);
-        setError("");
-        setNotice("");
-        try {
-            await redeemBoutique({
-                itemId,
-                eventId: makeEventId(`boutique_${itemId}`),
-                timeZone,
-            });
-            setNotice(`Unlocked ${title} with earned Sparks.`);
-        } catch (e) {
-            setError(
-                e instanceof ConvexError && typeof e.data === "string"
-                    ? e.data
-                    : "Couldn’t unlock that item right now."
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-
-    async function handleEquip(itemId: string) {
-        if (busy) return;
-        setBusy(true);
-        setError("");
-        try {
-            const res = await toggleEquip({ itemId });
-            setNotice(res.equipped ? "Item equipped in your sanctuary." : "Item put away.");
-        } catch (e) {
-            setError(
-                e instanceof ConvexError && typeof e.data === "string"
-                    ? e.data
-                    : "Couldn’t update equipped item."
             );
         } finally {
             setBusy(false);
@@ -429,85 +386,6 @@ export function JourneysHubScreen() {
                 )}
             </View>
 
-            {/* Journey Passport & Keepsakes */}
-            {hub ? (
-                <View style={cardStyle}>
-                    <Text style={[styles.eyebrow, { color: theme.accentText }]}>
-                        JOURNEY PASSPORT ({hub.passport.visitedCount} / {hub.passport.totalDestinations}) & KEEPSAKES
-                    </Text>
-                    {hub.passport.destinations.map((stamp) => (
-                        <Text key={stamp.id} style={[styles.meta, { color: theme.primaryText }]}>
-                            {stamp.visited ? "✓" : "○"} {stamp.title}
-                            {stamp.visitCount > 0 ? ` (${stamp.visitCount} visits)` : " (Not yet visited)"}
-                        </Text>
-                    ))}
-                    <View style={styles.divider} />
-                    {hub.keepsakes.map((ks) => (
-                        <Text
-                            key={ks.id}
-                            style={[
-                                styles.meta,
-                                { color: ks.earned ? theme.primaryText : theme.secondaryText },
-                            ]}
-                        >
-                            {ks.earned ? ks.badgeSymbol : "·"} {ks.title} —{" "}
-                            {ks.earned ? "Earned" : ks.description}
-                        </Text>
-                    ))}
-                </View>
-            ) : null}
-
-            {/* Earned-Only Sparks Wallet & Kindred Boutique (hidden during distress) */}
-            {hub && !hub.suppressBoutiquePrompts ? (
-                <View style={cardStyle}>
-                    <Text style={[styles.eyebrow, { color: theme.accentText }]}>
-                        KINDRED BOUTIQUE • EARNED-ONLY SPARKS
-                    </Text>
-                    <Text style={[styles.heading, { color: theme.primaryText }]}>
-                        {hub.wallet.balance} Sparks available
-                    </Text>
-                    <Text style={[styles.meta, { color: theme.secondaryText }]}>
-                        Today’s calm routine Sparks: {hub.wallet.routineEarnedToday} /{" "}
-                        {hub.wallet.dailyRoutineCap} • Earned only, never sold, zero loot boxes.
-                    </Text>
-
-                    {hub.boutique.map((item) => (
-                        <View
-                            key={item.id}
-                            style={[
-                                styles.boutiqueRow,
-                                { borderColor: theme.userBubbleBorder },
-                            ]}
-                        >
-                            <View style={{ flex: 1, gap: 2 }}>
-                                <Text style={[styles.itemTitle, { color: theme.primaryText }]}>
-                                    {item.title}
-                                </Text>
-                                <Text style={[styles.meta, { color: theme.secondaryText }]}>
-                                    {item.description}
-                                </Text>
-                            </View>
-                            {item.owned ? (
-                                <Action
-                                    subtle={!item.equipped}
-                                    selected={item.equipped}
-                                    disabled={busy}
-                                    label={item.equipped ? "Equipped ✓" : "Equip"}
-                                    onPress={() => void handleEquip(item.id)}
-                                />
-                            ) : (
-                                <Action
-                                    subtle
-                                    disabled={busy || hub.wallet.balance < item.sparksCost}
-                                    label={`${item.sparksCost} Sparks`}
-                                    onPress={() => void handleRedeem(item.id, item.title)}
-                                />
-                            )}
-                        </View>
-                    ))}
-                </View>
-            ) : null}
-
             {!!notice && <Copy>{notice}</Copy>}
             {!!error && <Copy alert>{error}</Copy>}
 
@@ -559,21 +437,5 @@ const styles = StyleSheet.create({
         fontWeight: "700",
         letterSpacing: 1.5,
     },
-    divider: {
-        height: 1,
-        backgroundColor: "rgba(148, 163, 184, 0.25)",
-        marginVertical: 4,
-    },
-    boutiqueRow: {
-        borderTopWidth: 1,
-        paddingTop: 10,
-        marginTop: 4,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-    },
-    itemTitle: {
-        fontSize: 15,
-        fontWeight: "700",
-    },
+
 });
