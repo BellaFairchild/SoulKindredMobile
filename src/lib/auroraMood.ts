@@ -68,3 +68,11 @@ export function latestMappedMoodToday(
     const todays = rows.filter(row => moodLocalDate(row.timestamp, timeZone) === today);
     return latestMappedMood(todays);
 }
+
+export function latestMappedCheckinToday(
+    rows: readonly { emotion: string; timestamp: number; checkinEventId?: string }[] | undefined,
+    timeZone: string,
+    now = Date.now(),
+) {
+    return latestMappedMoodToday(rows?.filter(row => !!row.checkinEventId), timeZone, now);
+}

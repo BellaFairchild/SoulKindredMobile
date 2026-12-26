@@ -76,9 +76,9 @@ export function beginMoodSave(
             },
         };
     }
-    // Keep the unresolved event id after a failed save so a lost response cannot
-    // create a second mood row if the first write already landed.
-    const reusePending = state.status === "error" && !!state.pendingEventId;
+    // Reuse the unresolved event only when retrying the same mood. A different
+    // mood gets a new event after the previous attempt is reconciled.
+    const reusePending = state.status === "error" && !!state.pendingEventId && state.pendingMood === canonical;
     return {
         shouldWrite: true,
         state: {
@@ -129,6 +129,38 @@ export function confirmMoodSave(state: MoodCheckinState, saved: boolean): MoodCh
         notice: MOOD_SAVED_NOTICE,
         error: "",
     };
+}
+
+export function syncMoodCheckinFromHistory(
+    state: MoodCheckinState,
+    restoredToday?: string | null,
+    lastMood?: string | null,
+): MoodCheckinState {
+    if (state.status === "saving") return state;
+    const today = restoredToday ? mapMoodToCanonical(restoredToday) ?? null : null;
+    const previous = lastMood ? mapMoodToCanonical(lastMood) ?? null : null;
+    if (state.status === "error") {
+        if (today && (today === state.pendingMood || today === state.selected)) {
+            return reconcileConfirmedMood(state, today);
+        }
+        return state;
+    }
+    if (!today) {
+        if (!state.confirmed && (state.selected || !previous)) return state;
+        return {
+            ...state,
+            selected: state.selected ?? previous,
+            confirmed: null,
+            pendingEventId: null,
+            pendingMood: null,
+            status: "idle",
+            notice: "",
+            error: "",
+        };
+    }
+    if (state.confirmed === today && state.status === "saved") return state;
+    if (state.confirmed) return state;
+    return createMoodCheckinState(state.accountId, today, previous);
 }
 
 export function visibleMoodNotice(state: MoodCheckinState): string {

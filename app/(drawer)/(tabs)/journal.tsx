@@ -24,13 +24,13 @@ import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { useTheme } from '@/context/AppTheme';
 import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
-import { latestMappedMood, latestMappedMoodToday, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
+import { latestMappedCheckinToday, latestMappedMood, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
 import {
   beginMoodSave,
   confirmMoodSave,
   createMoodCheckinState,
   isolateMoodCheckinState,
-  reconcileConfirmedMood,
+  syncMoodCheckinFromHistory,
   visibleMoodNotice,
 } from '@/lib/moodCheckin';
 import type { Id } from '../../../convex/_generated/dataModel';
@@ -91,13 +91,20 @@ function AccountJournal({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
+  const [clock, setClock] = useState(() => Date.now());
   const ownedMoods = moodRows?.filter(row => row.userId === userId);
-  const restoredToday = latestMappedMoodToday(ownedMoods, account.timeZone);
+  const restoredToday = latestMappedCheckinToday(ownedMoods, account.timeZone, clock);
   const lastMood = latestMappedMood(ownedMoods);
   const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood));
   const moodStateRef = useRef(moodState);
   const moodLock = useRef(false);
   moodStateRef.current = moodState;
+
+  useEffect(() => {
+    setClock(Date.now());
+    const timer = setInterval(() => setClock(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isFocused]);
 
   useEffect(() => {
     setMoodState(current => isolateMoodCheckinState(current, userId, restoredToday, lastMood));
@@ -106,21 +113,8 @@ function AccountJournal({ userId }: { userId: string }) {
   useEffect(() => {
     if (moodRows === undefined) return;
     setMoodState(current => {
-      if (current.accountId !== userId || current.status === 'saving') return current;
-      if (current.status === 'error' && restoredToday && (restoredToday === current.pendingMood || restoredToday === current.selected)) {
-        const next = reconcileConfirmedMood(current, restoredToday);
-        moodStateRef.current = next;
-        return next;
-      }
-      if (current.confirmed || !restoredToday) {
-        if (!current.selected && lastMood) {
-          const next = { ...current, selected: lastMood };
-          moodStateRef.current = next;
-          return next;
-        }
-        return current;
-      }
-      const next = createMoodCheckinState(userId, restoredToday, lastMood);
+      if (current.accountId !== userId) return current;
+      const next = syncMoodCheckinFromHistory(current, restoredToday, lastMood);
       moodStateRef.current = next;
       return next;
     });
@@ -128,7 +122,13 @@ function AccountJournal({ userId }: { userId: string }) {
 
   async function chooseMood(mood: AuroraEmotion) {
     if (moodLock.current) return;
-    const started = beginMoodSave(moodStateRef.current, mood, Crypto.randomUUID());
+    let current = moodStateRef.current;
+    if (current.status === 'error' && restoredToday && restoredToday === current.pendingMood && mood !== current.pendingMood) {
+      current = syncMoodCheckinFromHistory(current, restoredToday, lastMood);
+      moodStateRef.current = current;
+      setMoodState(current);
+    }
+    const started = beginMoodSave(current, mood, Crypto.randomUUID());
     moodStateRef.current = started.state;
     setMoodState(started.state);
     if (!started.shouldWrite) return;
@@ -140,20 +140,25 @@ function AccountJournal({ userId }: { userId: string }) {
     }
     moodLock.current = true;
     try {
-      const result = await saveCheckin({
-        eventId: started.state.pendingEventId!,
-        timeZone: account.timeZone,
-        emotion: mood,
-        intensity: QUICK_CHECKIN_INTENSITY,
-      });
-      setMoodState(current => {
-        const next = current.accountId === userId ? confirmMoodSave(current, Boolean(result?.saved)) : current;
+      const result = await Promise.race([
+        saveCheckin({
+          eventId: started.state.pendingEventId!,
+          timeZone: account.timeZone,
+          emotion: mood,
+          intensity: QUICK_CHECKIN_INTENSITY,
+        }),
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('Mood save timed out.')), 15000);
+        }),
+      ]);
+      setMoodState(currentState => {
+        const next = currentState.accountId === userId ? confirmMoodSave(currentState, Boolean(result?.saved)) : currentState;
         moodStateRef.current = next;
         return next;
       });
     } catch {
-      setMoodState(current => {
-        const next = current.accountId === userId ? confirmMoodSave(current, false) : current;
+      setMoodState(currentState => {
+        const next = currentState.accountId === userId ? confirmMoodSave(currentState, false) : currentState;
         moodStateRef.current = next;
         return next;
       });

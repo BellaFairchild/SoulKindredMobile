@@ -28,7 +28,7 @@ type MoodCheckInSliderProps = {
   onChoose: (mood: AuroraEmotion) => void;
 };
 
-const OFFSETS = [-3, -2, -1, 0, 1, 2, 3] as const;
+const OFFSETS = [-2, -1, 0, 1, 2] as const;
 
 function capsuleMetrics(offset: number) {
   if (offset === 0) return { width: 132, height: 202, orb: 92, opacity: 1, shift: 0 };

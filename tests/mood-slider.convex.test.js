@@ -8,6 +8,7 @@ import {
   DEFAULT_MOOD_INDEX,
   auroraEmotionForQuickMood,
   latestMappedMood,
+  latestMappedCheckinToday,
   latestMappedMoodToday,
   mapMoodToCanonical,
   recentAuroraMoodPoints,
@@ -21,6 +22,7 @@ import {
   createMoodCheckinState,
   isolateMoodCheckinState,
   reconcileConfirmedMood,
+  syncMoodCheckinFromHistory,
   visibleMoodNotice,
   visibleMoodReward,
 } from "../src/lib/moodCheckin";
@@ -65,6 +67,8 @@ test("legacy saved moods map onto the canonical six without disappearing", () =>
   const noonUtc = Date.UTC(2026, 11, 26, 12, 0, 0);
   expect(latestMappedMoodToday([{ emotion: "Calm", timestamp: noonUtc - 36 * 60 * 60 * 1000 }], "UTC", noonUtc)).toBeUndefined();
   expect(latestMappedMoodToday([{ emotion: "Happy", timestamp: noonUtc }], "UTC", noonUtc)).toBe("Happy");
+  expect(latestMappedCheckinToday([{ emotion: "Calm", timestamp: noonUtc }], "UTC", noonUtc)).toBeUndefined();
+  expect(latestMappedCheckinToday([{ emotion: "Calm", timestamp: noonUtc, checkinEventId: "evt-1" }], "UTC", noonUtc)).toBe("Calm");
 });
 
 test("slider arrows, dots, side capsules, and reduced motion stay deterministic", () => {
@@ -83,6 +87,9 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(slider).toContain("Next mood");
   expect(slider).toContain("Show ${mood}");
   expect(slider).toContain("chooseIndex(index)");
+  expect(slider).toContain("onPress={() => chooseIndex(stepMoodIndex(center, -1))}");
+  expect(slider).toContain("onPress={() => chooseIndex(stepMoodIndex(center, 1))}");
+  expect(slider).toContain("const OFFSETS = [-2, -1, 0, 1, 2]");
   expect(slider).toContain("shouldAnimateMoodChange(reduceMotion)");
   expect(slider).toContain("Swipe, or tap a side mood to choose it");
   expect(slider).toContain("chooseRef.current");
@@ -91,8 +98,8 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   const journalLight = readFileSync(new URL("../app/(drawer)/(tabs)/journal.tsx", import.meta.url), "utf8");
   expect(journalLight).toContain("moodErrorLight");
   expect(journalLight).toContain("retryMoodTextLight");
-  expect(journalLight).toContain("latestMappedMoodToday");
-  expect(journalLight).toContain("restoredToday === current.pendingMood || restoredToday === current.selected");
+  expect(journalLight).toContain("latestMappedCheckinToday");
+  expect(journalLight).toContain("syncMoodCheckinFromHistory");
 });
 
 test("journal layout places the slider above New Entry, Export, then search", () => {
@@ -134,10 +141,12 @@ test("saved notice and reward stay hidden until the write is confirmed", () => {
   const retry = beginMoodSave(failed, "Happy", "event-happy-2");
   expect(retry.state.pendingEventId).toBe("event-happy-1");
   const switchedAfterFail = beginMoodSave(failed, "Calm", "event-calm-lost");
-  expect(switchedAfterFail.state.pendingEventId).toBe("event-happy-1");
+  expect(switchedAfterFail.state.pendingEventId).toBe("event-calm-lost");
   expect(reconcileConfirmedMood(failed, "Happy").confirmed).toBe("Happy");
-  const laterMoodFailed = { ...failed, selected: "Calm", pendingMood: "Calm" };
-  expect(laterMoodFailed.pendingMood).not.toBe("Happy");
+  const keptError = syncMoodCheckinFromHistory(failed, "Calm", "Calm");
+  expect(keptError.status).toBe("error");
+  expect(keptError.selected).toBe("Happy");
+  expect(keptError.error).toMatch(/still here/);
   const saved = confirmMoodSave(retry.state, true);
   expect(saved.status).toBe("saved");
   expect(visibleMoodNotice(saved)).toMatch(/Mood saved/);
@@ -161,6 +170,35 @@ test("duplicate taps, reselecting the same mood, and account switches do not dou
   expect(yesterday.confirmed).toBeNull();
   expect(yesterday.selected).toBe("Calm");
   expect(beginMoodSave(yesterday, "Calm", "event-today-calm").shouldWrite).toBe(true);
+  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm");
+  expect(overnight.confirmed).toBeNull();
+  expect(overnight.status).toBe("idle");
+  expect(beginMoodSave(overnight, "Calm", "event-next-day").shouldWrite).toBe(true);
+});
+
+test("midnight rollover clears yesterday's confirmed mood so today can be saved", () => {
+  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Calm", "event-calm-night").state, true);
+  expect(saved.confirmed).toBe("Calm");
+  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm");
+  expect(overnight.confirmed).toBeNull();
+  expect(overnight.selected).toBe("Calm");
+  expect(overnight.status).toBe("idle");
+  expect(visibleMoodNotice(overnight)).toBe("");
+  expect(beginMoodSave(overnight, "Calm", "event-calm-today").shouldWrite).toBe(true);
+});
+
+test("mood history arriving during a failed save keeps the error and retry state", () => {
+  const failed = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "event-happy-fail").state, false);
+  const afterHistory = syncMoodCheckinFromHistory(failed, "Calm", "Calm");
+  expect(afterHistory.status).toBe("error");
+  expect(afterHistory.selected).toBe("Happy");
+  expect(afterHistory.pendingEventId).toBe("event-happy-fail");
+  expect(afterHistory.confirmed).toBeNull();
+  expect(afterHistory.error).toMatch(/still here/);
+  expect(visibleMoodNotice(afterHistory)).toBe("");
+  const reconciled = syncMoodCheckinFromHistory(failed, "Happy", "Calm");
+  expect(reconciled.status).toBe("saved");
+  expect(reconciled.confirmed).toBe("Happy");
 });
 
 test("all six moods persist, legacy writes map, and accounts stay isolated", async () => {
