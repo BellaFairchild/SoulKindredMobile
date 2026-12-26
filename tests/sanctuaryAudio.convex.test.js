@@ -98,6 +98,9 @@ function createFakeAdapter(options = {}) {
             }
             const handle = {
                 id: load.id,
+                async play() {
+                    load.started = true;
+                },
                 async stop() {
                     load.stopped = true;
                 },
@@ -265,6 +268,7 @@ test("stop during an in-flight load cancels stale playback", async () => {
     expect(controller.getState().playing).toBe(false);
     expect(loads).toHaveLength(1);
     expect(loads[0].unloaded).toBe(true);
+    expect(loads[0].started).not.toBe(true);
 });
 
 test("play without an approved loop stays silent and does not load audio", async () => {
@@ -332,9 +336,14 @@ test("Journeys, Get Help, auth, and app layout wire silence-by-default lifecycle
     expect(scenesSource).toContain("cozy_desk");
     const hookSource = readFileSync(resolve("src/hooks/useSanctuaryAmbient.ts"), "utf8");
     expect(hookSource).toContain('lastError === "unavailable"');
-    expect(hookSource).toContain("getState().playing");
+    expect(hookSource).toContain("pendingRef");
+    expect(hookSource).toContain("state.sceneId !== sceneIdRef.current");
+    expect(hookSource).toContain("subscribe(syncFromController)");
+    expect(authSource).toContain("Promise.race");
     expect(playerSource).toContain("generation");
     expect(playerSource).toContain("this.handle !== handle");
+    expect(playerSource).toContain("shouldPlay: false");
+    expect(playerSource).toContain("await handle.play()");
     expect(playerSource).toContain("staysActiveInBackground: false");
     expect(playerSource).toContain("allowsRecordingIOS: false");
     expect(catalogSource).not.toMatch(/https?:\/\/freesound\.org\/.*\.mp3/);

@@ -51,7 +51,10 @@ function AuthContextWrapper({ children }: { children: React.ReactNode }) {
         user,
         loading: !isLoaded,
         logout: async () => {
-            await stopSanctuaryAmbient("sign_out");
+            await Promise.race([
+                stopSanctuaryAmbient("sign_out"),
+                new Promise((resolve) => setTimeout(resolve, 1500)),
+            ]);
             await signOut();
         },
     }}>{children}</AuthContext.Provider>;

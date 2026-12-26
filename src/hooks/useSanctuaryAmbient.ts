@@ -23,18 +23,32 @@ export function useSanctuaryAmbient(sceneId: string) {
     const sceneIdRef = useRef(sceneId);
     sceneIdRef.current = sceneId;
     const uiEpochRef = useRef(0);
+    const pendingRef = useRef(false);
 
     const resetOff = useCallback((message = "") => {
+        pendingRef.current = false;
         setAmbientOn(false);
         setError(message);
     }, []);
 
+    const syncFromController = useCallback(() => {
+        const state = getSharedSanctuaryAmbientController().getState();
+        const ownsPlayback = state.playing && state.sceneId === sceneIdRef.current;
+        if (ownsPlayback) return;
+        if (pendingRef.current) return;
+        if (state.lastError === "unavailable") {
+            resetOff(AUDIO_UNAVAILABLE_COPY);
+            return;
+        }
+        resetOff();
+    }, [resetOff]);
+
     const stopAndReset = useCallback(
         async (reason: "scene_exit" | "app_background" | "account_switch" | "sign_out" = "scene_exit") => {
-            const epoch = uiEpochRef.current;
+            const epoch = ++uiEpochRef.current;
+            pendingRef.current = false;
             await stopSanctuaryAmbient(reason);
             if (epoch !== uiEpochRef.current) return;
-            if (getSharedSanctuaryAmbientController().getState().playing) return;
             resetOff();
         },
         [resetOff],
@@ -45,6 +59,10 @@ export function useSanctuaryAmbient(sceneId: string) {
         resetOff();
         void stopSanctuaryAmbient("scene_exit");
     }, [sceneId, resetOff]);
+
+    useEffect(() => {
+        return getSharedSanctuaryAmbientController().subscribe(syncFromController);
+    }, [syncFromController]);
 
     useFocusEffect(
         useCallback(() => {
@@ -70,13 +88,15 @@ export function useSanctuaryAmbient(sceneId: string) {
             resetOff();
             return;
         }
-        if (ambientOn) {
+        if (ambientOn || pendingRef.current) {
             uiEpochRef.current += 1;
+            pendingRef.current = false;
             await stopSanctuaryAmbient("scene_exit");
             resetOff();
             return;
         }
         setError("");
+        pendingRef.current = true;
         const epoch = ++uiEpochRef.current;
         const played = await getSharedSanctuaryAmbientController().play(
             sceneIdRef.current,
@@ -84,8 +104,12 @@ export function useSanctuaryAmbient(sceneId: string) {
         );
         if (epoch !== uiEpochRef.current) return;
         const state = getSharedSanctuaryAmbientController().getState();
-        if (!played) {
-            if (state.playing) return;
+        if (!played || !state.playing || state.sceneId !== sceneIdRef.current) {
+            pendingRef.current = false;
+            if (state.playing && state.sceneId !== sceneIdRef.current) {
+                resetOff();
+                return;
+            }
             resetOff(state.lastError === "unavailable" ? AUDIO_UNAVAILABLE_COPY : "");
             return;
         }
@@ -93,6 +117,12 @@ export function useSanctuaryAmbient(sceneId: string) {
             await getSharedSanctuaryAmbientController().setVolume(volumeRef.current);
         }
         if (epoch !== uiEpochRef.current) return;
+        const latest = getSharedSanctuaryAmbientController().getState();
+        pendingRef.current = false;
+        if (!latest.playing || latest.sceneId !== sceneIdRef.current) {
+            resetOff(latest.lastError === "unavailable" ? AUDIO_UNAVAILABLE_COPY : "");
+            return;
+        }
         setAmbientOn(true);
     }, [ambientOn, available, resetOff]);
 

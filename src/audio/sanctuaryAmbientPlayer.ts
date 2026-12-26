@@ -7,6 +7,7 @@ import {
 import type { SanctuaryAmbientStopReason } from "./sanctuaryAmbientLifecycle";
 
 export type SanctuaryAmbientHandle = {
+    play: () => Promise<void>;
     stop: () => Promise<void>;
     unload: () => Promise<void>;
     setVolume: (volume: number) => Promise<void>;
@@ -51,9 +52,12 @@ function createExpoAvAdapter(): SanctuaryAmbientAdapter {
             const { sound } = await Audio.Sound.createAsync(moduleId, {
                 isLooping: true,
                 volume,
-                shouldPlay: true,
+                shouldPlay: false,
             });
             return {
+                async play() {
+                    await sound.playAsync();
+                },
                 async stop() {
                     await sound.stopAsync();
                 },
@@ -93,6 +97,8 @@ export class SanctuaryAmbientController {
     private handle: SanctuaryAmbientHandle | null = null;
     private generation = 0;
     private configured = false;
+    private listeners = new Set<() => void>();
+    private volumeWrite: Promise<void> = Promise.resolve();
     private state: SanctuaryAmbientState = {
         playing: false,
         sceneId: null,
@@ -109,6 +115,17 @@ export class SanctuaryAmbientController {
 
     getState(): SanctuaryAmbientState {
         return { ...this.state };
+    }
+
+    subscribe(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    private emit(): void {
+        for (const listener of this.listeners) listener();
     }
 
     async play(sceneId: string, volume = this.state.volume): Promise<boolean> {
@@ -144,14 +161,6 @@ export class SanctuaryAmbientController {
             }
             this.handle = handle;
             const latestVolume = this.state.volume;
-            this.state = {
-                playing: true,
-                sceneId,
-                loopId: loop.id,
-                volume: latestVolume,
-                lastError: null,
-                lastStopReason: null,
-            };
             if (latestVolume !== nextVolume) {
                 await handle.setVolume(latestVolume);
             }
@@ -160,10 +169,26 @@ export class SanctuaryAmbientController {
                 if (this.handle === handle) this.handle = null;
                 return false;
             }
+            await handle.play();
+            if (generation !== this.generation) {
+                await unloadHandle(handle);
+                if (this.handle === handle) this.handle = null;
+                return false;
+            }
+            this.state = {
+                playing: true,
+                sceneId,
+                loopId: loop.id,
+                volume: this.state.volume,
+                lastError: null,
+                lastStopReason: null,
+            };
+            this.emit();
             return true;
         } catch {
             if (generation !== this.generation) return false;
             await this.unloadCurrent();
+            if (generation !== this.generation) return false;
             this.state = {
                 ...this.state,
                 playing: false,
@@ -172,6 +197,7 @@ export class SanctuaryAmbientController {
                 lastError: "unavailable",
                 lastStopReason: "audio_error",
             };
+            this.emit();
             return false;
         }
     }
@@ -182,12 +208,19 @@ export class SanctuaryAmbientController {
         const handle = this.handle;
         const generation = this.generation;
         if (!handle) return;
+        const write = this.volumeWrite.then(async () => {
+            if (generation !== this.generation || this.handle !== handle) return;
+            await handle.setVolume(this.state.volume);
+        });
+        this.volumeWrite = write.catch(() => undefined);
         try {
-            await handle.setVolume(nextVolume);
+            await write;
         } catch {
             if (generation !== this.generation || this.handle !== handle) return;
             await this.stop("audio_error");
+            if (this.state.playing) return;
             this.state = { ...this.state, lastError: "unavailable" };
+            this.emit();
         }
     }
 
@@ -201,6 +234,7 @@ export class SanctuaryAmbientController {
             lastStopReason: reason,
         };
         await this.unloadCurrent();
+        this.emit();
     }
 
     private async unloadCurrent(): Promise<void> {
