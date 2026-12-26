@@ -73,12 +73,12 @@ test("opting out of gamification keeps private mood check-ins available", async 
 
 test("wellness chart never fabricates or pads mood records", () => {
     expect(recentAuroraMoodPoints([])).toEqual([]);
-    expect(recentAuroraMoodPoints([{emotion:"Happy", timestamp:2}, {emotion:"Sad", timestamp:1}, {emotion:"unknown", timestamp:3}])).toEqual([{timestamp:1,value:0},{timestamp:2,value:3}]);
+    expect(recentAuroraMoodPoints([{emotion:"Happy", timestamp:2}, {emotion:"Sad", timestamp:1}, {emotion:"unknown", timestamp:3}])).toEqual([{timestamp:1,value:0},{timestamp:2,value:4}]);
 });
 
 test("quick check-in labels map onto the validated Aurora mood API", () => {
-    expect([0, 1, 2, 3, 4].map(auroraEmotionForQuickMood)).toEqual(["Sad", "Neutral", "Calm", "Happy", "Inspired"]);
-    expect(auroraEmotionForQuickMood(5)).toBeUndefined();
+    expect([0, 1, 2, 3, 4, 5].map(auroraEmotionForQuickMood)).toEqual(["Tired", "Happy", "Energized", "Calm", "Thoughtful", "Stressed"]);
+    expect(auroraEmotionForQuickMood(6)).toBeUndefined();
 });
 
 test("Home and Wellness read account data and never seed demo Sparks or Days Together", () => {

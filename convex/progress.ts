@@ -18,6 +18,7 @@ import {
     type RestPeriod,
 } from "./lib/progress";
 import { getDormantEntitlementSnapshot, prepareDormantRewardHook } from "./lib/rewardsContracts";
+import { isAcceptedMoodEmotion, mapMoodToCanonical } from "./lib/moods";
 
 const MAX_OFFLINE_SYNC_BATCH = 10;
 
@@ -344,33 +345,39 @@ export const recordAuroraCheckin = mutation({
     args: {
         eventId: v.string(),
         timeZone: v.optional(v.string()),
-        emotion: v.union(v.literal("Sad"), v.literal("Neutral"), v.literal("Calm"), v.literal("Happy"), v.literal("Inspired")),
+        emotion: v.union(
+            v.literal("Tired"), v.literal("Happy"), v.literal("Energized"), v.literal("Calm"),
+            v.literal("Thoughtful"), v.literal("Stressed"),
+            v.literal("Sad"), v.literal("Neutral"), v.literal("Inspired"),
+        ),
         intensity: v.number(),
     },
     handler: async (ctx, args) => {
         const user = await requireBetaUser(ctx);
         const userId = user.clerkId;
-        if (!isValidEventId(args.eventId) || !Number.isInteger(args.intensity) || args.intensity < 1 || args.intensity > 5) {
+        const emotion = mapMoodToCanonical(args.emotion);
+        if (!emotion || !isAcceptedMoodEmotion(args.emotion) || !isValidEventId(args.eventId) || !Number.isInteger(args.intensity) || args.intensity < 1 || args.intensity > 5) {
             throw new ConvexError("Choose a valid mood and intensity.");
         }
         const prior = await ctx.db.query("moods").withIndex("by_user_checkin_event", q =>
             q.eq("userId", userId).eq("checkinEventId", args.eventId)).first();
         if (prior) {
-            if (prior.emotion !== args.emotion || prior.intensity !== args.intensity) {
+            if (mapMoodToCanonical(prior.emotion) !== emotion || prior.intensity !== args.intensity) {
                 throw new ConvexError("This check-in was already saved with a different mood.");
             }
-            return { saved: true, progressStatus: "duplicate_event" as const };
+            return { saved: true, progressStatus: "duplicate_event" as const, timestamp: prior.timestamp };
         }
         const progress = await ctx.db.query("userProgress").withIndex("by_userId", q => q.eq("userId", userId)).first();
         const result = progress?.gamificationEnabled === false
             ? null
             : await recordCheckinForUser(ctx, userId, { eventId: args.eventId, timeZone: args.timeZone });
+        const timestamp = Date.now();
         await ctx.db.insert("moods", {
-            userId, emotion: args.emotion, intensity: args.intensity,
-            timestamp: Date.now(), checkinEventId: args.eventId,
+            userId, emotion, intensity: args.intensity,
+            timestamp, checkinEventId: args.eventId,
         });
         // No Sparks are awarded by the daily check-in contract. Journey rewards are separate.
-        return { saved: true, progressStatus: result?.status ?? "disabled" as const };
+        return { saved: true, progressStatus: result?.status ?? "disabled" as const, timestamp };
     },
 });
 

@@ -19,7 +19,7 @@ import { useQuery } from 'convex/react';
 import { useAuth } from '@clerk/clerk-expo';
 import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
-import { recentAuroraMoodPoints } from '@/lib/auroraMood';
+import { AURORA_MOOD_CHART_MAX, recentAuroraMoodPoints } from '@/lib/auroraMood';
 import { tabBarScrollPadding } from '@/constants/layout';
 import { HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
@@ -74,8 +74,8 @@ const generateSmoothPath = (data: number[], chartWidth: number, chartHeight: num
 
   const points: [number, number][] = data.map((val, i) => {
     const x = data.length === 1 ? chartWidth / 2 : 5 + (i / (data.length - 1)) * (chartWidth - 10);
-    const clamped = Math.max(0, Math.min(4, val));
-    const y = chartHeight - (clamped / 4) * (chartHeight - 16) - 8;
+    const clamped = Math.max(0, Math.min(AURORA_MOOD_CHART_MAX, val));
+    const y = chartHeight - (clamped / AURORA_MOOD_CHART_MAX) * (chartHeight - 16) - 8;
     return [x, y];
   });
 

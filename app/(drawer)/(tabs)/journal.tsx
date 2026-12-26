@@ -16,12 +16,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { useMutation, useQuery } from 'convex/react';
+import { useConvexConnectionState, useMutation, useQuery } from 'convex/react';
 import { useIsFocused } from '@react-navigation/native';
+import * as Crypto from 'expo-crypto';
 
 import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
+import { useTheme } from '@/context/AppTheme';
 import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
+import { latestMappedCheckinToday, latestMappedMood, moodLocalDate, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
+import {
+  applyConfirmedMoodSave,
+  beginMoodSave,
+  confirmMoodSave,
+  createMoodCheckinState,
+  isolateMoodCheckinState,
+  syncMoodCheckinFromHistory,
+  visibleMoodNotice,
+} from '@/lib/moodCheckin';
 import type { Id } from '../../../convex/_generated/dataModel';
 import { tabBarScrollPadding } from '@/constants/layout';
 import {
@@ -34,6 +46,9 @@ import {
   SanctuaryTopHeader,
   SANCTUARY_HEADER_HEIGHT,
 } from '@/components/home/SanctuaryTopHeader';
+import { MoodCheckInSlider } from '@/components/mood/MoodCheckInSlider';
+
+const JOURNAL_CTA_GRADIENT = ['#0878A8', '#2563EB', '#6D28D9'] as const;
 
 const PROMPTS = [
   'What felt heavy today, and what felt unexpectedly gentle?',
@@ -52,12 +67,18 @@ function AccountJournal({ userId }: { userId: string }) {
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
   const isFocused = useIsFocused();
+  const { theme } = useTheme();
+  const light = theme.mode === 'light';
+  const account = useAuroraAccountData();
+  const { isWebSocketConnected } = useConvexConnectionState();
 
   const entries = useQuery(api.reflections.journal);
+  const moodRows = useQuery(api.reflections.recentMoods);
   const isAuthenticated = true;
   const create = useMutation(api.reflections.createEntry);
   const edit = useMutation(api.reflections.editEntry);
   const remove = useMutation(api.reflections.deleteEntry);
+  const saveCheckin = useMutation(api.progress.recordAuroraCheckin);
 
   const [editing, setEditing] = useState<Id<'journals'> | 'new' | null>(null);
   const [draft, setDraft] = useState('');
@@ -71,6 +92,104 @@ function AccountJournal({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
+  const [clock, setClock] = useState(() => Date.now());
+  const ownedMoods = moodRows?.filter(row => row.userId === userId);
+  const restoredToday = latestMappedCheckinToday(ownedMoods, account.timeZone, Date.now());
+  const lastMood = latestMappedMood(ownedMoods);
+  const localDate = moodLocalDate(Date.now(), account.timeZone);
+  const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood, localDate));
+  const moodStateRef = useRef(moodState);
+  const moodLock = useRef(false);
+  const moodHistoryRef = useRef({ ownedMoods, timeZone: account.timeZone });
+  moodStateRef.current = moodState;
+  moodHistoryRef.current = { ownedMoods, timeZone: account.timeZone };
+
+  useEffect(() => {
+    setClock(Date.now());
+    const timer = setInterval(() => setClock(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isFocused]);
+
+  useEffect(() => {
+    setMoodState(current => isolateMoodCheckinState(current, userId, restoredToday, lastMood, localDate));
+  }, [userId, restoredToday, lastMood, localDate]);
+
+  useEffect(() => {
+    if (moodRows === undefined) return;
+    setMoodState(current => {
+      if (current.accountId !== userId) return current;
+      const next = syncMoodCheckinFromHistory(current, restoredToday, lastMood, localDate);
+      moodStateRef.current = next;
+      return next;
+    });
+  }, [moodRows, restoredToday, lastMood, userId, clock, localDate]);
+
+  async function chooseMood(mood: AuroraEmotion) {
+    if (moodLock.current) return;
+    let current = moodStateRef.current;
+    if (current.status === 'error' && restoredToday && restoredToday === current.pendingMood && mood !== current.pendingMood) {
+      current = syncMoodCheckinFromHistory(current, restoredToday, lastMood, localDate);
+      moodStateRef.current = current;
+      setMoodState(current);
+    }
+    const startedLocalDate = moodLocalDate(Date.now(), account.timeZone);
+    const started = beginMoodSave(current, mood, Crypto.randomUUID(), startedLocalDate);
+    moodStateRef.current = started.state;
+    setMoodState(started.state);
+    if (!started.shouldWrite) return;
+    if (!isWebSocketConnected) {
+      const failed = confirmMoodSave(started.state, false, startedLocalDate);
+      moodStateRef.current = failed;
+      setMoodState(failed);
+      return;
+    }
+    moodLock.current = true;
+    try {
+      const result = await saveCheckin({
+        eventId: started.state.pendingEventId!,
+        timeZone: account.timeZone,
+        emotion: mood,
+        intensity: QUICK_CHECKIN_INTENSITY,
+      });
+      const now = Date.now();
+      const currentLocalDate = moodLocalDate(now, account.timeZone);
+      const savedLocalDate = typeof result?.timestamp === "number"
+        ? moodLocalDate(result.timestamp, account.timeZone)
+        : startedLocalDate;
+      const latestHistory = moodHistoryRef.current;
+      const restoredNow = latestMappedCheckinToday(latestHistory.ownedMoods, latestHistory.timeZone, now);
+      const lastMoodNow = latestMappedMood(latestHistory.ownedMoods);
+      setMoodState(currentState => {
+        if (currentState.accountId !== userId) return currentState;
+        const confirmed = applyConfirmedMoodSave(
+          currentState,
+          Boolean(result?.saved),
+          savedLocalDate,
+          currentLocalDate,
+          restoredNow,
+          lastMoodNow,
+        );
+        const next = syncMoodCheckinFromHistory(confirmed, restoredNow, lastMoodNow, currentLocalDate);
+        moodStateRef.current = next;
+        return next;
+      });
+    } catch {
+      const now = Date.now();
+      const currentLocalDate = moodLocalDate(now, account.timeZone);
+      const latestHistory = moodHistoryRef.current;
+      const restoredNow = latestMappedCheckinToday(latestHistory.ownedMoods, latestHistory.timeZone, now);
+      const lastMoodNow = latestMappedMood(latestHistory.ownedMoods);
+      setMoodState(currentState => {
+        if (currentState.accountId !== userId) return currentState;
+        const failed = confirmMoodSave(currentState, false, startedLocalDate);
+        const next = syncMoodCheckinFromHistory(failed, restoredNow, lastMoodNow, currentLocalDate);
+        moodStateRef.current = next;
+        return next;
+      });
+    } finally {
+      moodLock.current = false;
+    }
+  }
 
   const filteredEntries = useMemo(() => ownMatchingJournalRows(entries, userId, query), [entries, userId, query]);
 
@@ -156,9 +275,9 @@ function AccountJournal({ userId }: { userId: string }) {
   }
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" />
-      <SanctuaryAuroraBackdrop />
+    <View style={[styles.root, light && styles.rootLight]}>
+      <StatusBar style={light ? 'dark' : 'light'} />
+      {light ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F6F8FF' }]} /> : <SanctuaryAuroraBackdrop />}
       <SanctuaryTopHeader />
 
       <ScrollView
@@ -175,28 +294,12 @@ function AccountJournal({ userId }: { userId: string }) {
         <View style={[styles.container, isWide ? styles.maxWide : styles.maxMobile]}>
           <View style={styles.headerRow}>
             <View style={styles.flex1}>
-              <Text style={styles.kicker}>PRIVATE REFLECTIONS</Text>
-              <Text style={styles.title}>
+              <Text style={[styles.kicker, light && styles.kickerLight]}>PRIVATE REFLECTIONS</Text>
+              <Text style={[styles.title, light && styles.titleLight]}>
                 {editing ? 'Journal Entry' : 'Your Journal'}
-                <Text style={{ color: SANCTUARY_TOKENS.cyan }}>.</Text>
+                <Text style={{ color: light ? '#0878A8' : SANCTUARY_TOKENS.cyan }}>.</Text>
               </Text>
             </View>
-            {!editing && (
-              <Pressable
-                onPress={() => open('new')}
-                style={({ pressed }) => [styles.newBtnWrap, pressed && styles.pressed]}
-              >
-                <LinearGradient
-                  colors={SANCTUARY_TOKENS.ctaGradient}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.newBtnGrad}
-                >
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
-                  <Text style={styles.newBtnText}>New Entry</Text>
-                </LinearGradient>
-              </Pressable>
-            )}
           </View>
 
           {editing ? (
@@ -325,27 +428,53 @@ function AccountJournal({ userId }: { userId: string }) {
                 </Pressable>
               </LuminousGlass>
 
-              {/* Search */}
-              <View style={styles.searchWrap}>
-                <Ionicons name="search" size={16} color="rgba(166, 202, 226, 0.7)" />
-                <TextInput
-                  value={query}
-                  onChangeText={changeSearch}
-                  accessibilityLabel="Search journal entries"
-                  placeholder="Search past reflections..."
-                  placeholderTextColor="rgba(166, 202, 226, 0.5)"
-                  style={styles.searchInput}
-                />
-                {query.length > 0 && (
-                  <Pressable onPress={() => changeSearch('')} accessibilityRole="button" accessibilityLabel="Clear journal search" hitSlop={8}>
-                    <Ionicons name="close-circle" size={18} color="rgba(166, 202, 226, 0.7)" />
+              <MoodCheckInSlider
+                selected={moodState.selected}
+                confirmed={moodState.confirmed}
+                disabled={moodState.status === 'saving'}
+                light={light}
+                onChoose={(mood) => void chooseMood(mood)}
+              />
+              {!isWebSocketConnected && (
+                <Text style={[styles.moodHint, light && styles.moodHintLight]}>Connect to save your mood. It is not saved offline.</Text>
+              )}
+              {!!visibleMoodNotice(moodState) && (
+                <Text style={[styles.moodHint, light && styles.moodHintLight]}>{visibleMoodNotice(moodState)}</Text>
+              )}
+              {moodState.status === 'error' && !!moodState.error && (
+                <View style={styles.moodErrorBox}>
+                  <Text accessibilityRole="alert" style={[styles.moodError, light && styles.moodErrorLight]}>{moodState.error}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry saving mood"
+                    onPress={() => moodState.selected && void chooseMood(moodState.selected)}
+                    style={({ pressed }) => [styles.retryMoodBtn, light && styles.retryMoodBtnLight, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.retryMoodText, light && styles.retryMoodTextLight]}>Retry save</Text>
                   </Pressable>
-                )}
-              </View>
+                </View>
+              )}
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="New Entry"
+                onPress={() => open('new')}
+                style={({ pressed }) => [styles.fullCtaWrap, pressed && styles.pressed]}
+              >
+                <LinearGradient
+                  colors={JOURNAL_CTA_GRADIENT}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.fullCtaGrad}
+                >
+                  <Ionicons name="add" size={20} color="#FFFFFF" />
+                  <Text style={styles.fullCtaText}>New Entry</Text>
+                </LinearGradient>
+              </Pressable>
 
               {/* Sharing is local and opt-in. Never include entries outside the visible search. */}
-              <LuminousGlass radius={22} contentStyle={styles.promptCard}>
-                {exportConfirmation && confirmedMessage !== null && isFocused ? (
+              {exportConfirmation && confirmedMessage !== null && isFocused ? (
+                <LuminousGlass radius={22} contentStyle={styles.promptCard}>
                   <View style={styles.confirmBox}>
                     <Text accessibilityRole="header" style={styles.confirmTitle}>
                       Share {exportConfirmation.rows.length} shown {exportConfirmation.rows.length === 1 ? 'entry' : 'entries'}?
@@ -363,18 +492,39 @@ function AccountJournal({ userId }: { userId: string }) {
                       </Pressable>
                     </View>
                   </View>
-                ) : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ disabled: !filteredEntries.length || exporting }}
-                    disabled={!filteredEntries.length || exporting}
-                    onPress={beginExport}
-                    style={[styles.secondaryBtn, { flex: 0 }, (!filteredEntries.length || exporting) && { opacity: 0.45 }]}
-                  >
-                    <Text style={styles.secondaryBtnText}>{exporting ? 'Opening sharing…' : `Export ${filteredEntries.length} shown`}</Text>
+                </LuminousGlass>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !filteredEntries.length || exporting }}
+                  disabled={!filteredEntries.length || exporting}
+                  onPress={beginExport}
+                  style={[styles.exportPill, light && styles.exportPillLight, (!filteredEntries.length || exporting) && { opacity: 0.45 }]}
+                >
+                  <Ionicons name="share-outline" size={18} color={light ? '#0878A8' : '#9DF6FF'} />
+                  <Text style={[styles.exportPillText, light && styles.exportPillTextLight]}>
+                    {exporting ? 'Opening sharing…' : `Export ${filteredEntries.length} shown`}
+                  </Text>
+                </Pressable>
+              )}
+
+              {/* Search sits directly above the journal entries list. */}
+              <View style={[styles.searchWrap, light && styles.searchWrapLight]}>
+                <Ionicons name="search" size={16} color={light ? '#3D4A5C' : 'rgba(166, 202, 226, 0.7)'} />
+                <TextInput
+                  value={query}
+                  onChangeText={changeSearch}
+                  accessibilityLabel="Search journal entries"
+                  placeholder="Search past reflections..."
+                  placeholderTextColor={light ? '#3D4A5C' : 'rgba(166, 202, 226, 0.5)'}
+                  style={[styles.searchInput, light && styles.searchInputLight]}
+                />
+                {query.length > 0 && (
+                  <Pressable onPress={() => changeSearch('')} accessibilityRole="button" accessibilityLabel="Clear journal search" hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color={light ? '#3D4A5C' : 'rgba(166, 202, 226, 0.7)'} />
                   </Pressable>
                 )}
-              </LuminousGlass>
+              </View>
 
               {/* Entries List */}
               {entries === undefined && isAuthenticated ? (
@@ -448,6 +598,80 @@ function AccountJournal({ userId }: { userId: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: SANCTUARY_TOKENS.bgBase },
+  rootLight: { backgroundColor: '#F6F8FF' },
+  kickerLight: { color: '#0878A8' },
+  titleLight: { color: '#0F2A44' },
+  moodHint: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: SANCTUARY_TOKENS.textMuted,
+    textAlign: 'center',
+  },
+  moodHintLight: { color: '#3D4A5C' },
+  moodErrorBox: { gap: 8, alignItems: 'center' },
+  moodError: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 13,
+    color: '#FDE68A',
+    textAlign: 'center',
+  },
+  moodErrorLight: { color: '#9A3412' },
+  retryMoodBtn: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(92, 235, 255, 0.45)',
+  },
+  retryMoodBtnLight: { borderColor: '#0878A8', backgroundColor: '#FFFFFF' },
+  retryMoodText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 14,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  retryMoodTextLight: { color: '#0F2A44' },
+  fullCtaWrap: { width: '100%', borderRadius: 999, overflow: 'hidden' },
+  fullCtaGrad: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  fullCtaText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '800',
+    fontSize: 17,
+    color: '#FFFFFF',
+  },
+  exportPill: {
+    width: '100%',
+    minHeight: 56,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 235, 255, 0.45)',
+    backgroundColor: 'rgba(13, 27, 56, 0.82)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  exportPillLight: { backgroundColor: '#FFFFFF', borderColor: '#0878A8' },
+  exportPillText: {
+    fontFamily: SANCTUARY_FONTS.sans,
+    fontWeight: '700',
+    fontSize: 17,
+    color: SANCTUARY_TOKENS.textPrimary,
+  },
+  exportPillTextLight: { color: '#0F2A44' },
+  searchWrapLight: { backgroundColor: '#FFFFFF', borderColor: 'rgba(35,150,224,0.4)' },
+  searchInputLight: { color: '#0F2A44' },
   flex1: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   container: { alignSelf: 'center', width: '100%', gap: 16 },
