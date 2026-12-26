@@ -49,6 +49,9 @@ export function MoodCheckInSlider({
   const [reduceMotion, setReduceMotion] = useState(false);
   const [trackWidth, setTrackWidth] = useState(358);
   const dragX = useRef(0);
+  const chooseRef = useRef<(index: number) => void>(() => undefined);
+  const centerRef = useRef(center);
+  centerRef.current = center;
 
   useEffect(() => {
     if (selectedIndex >= 0) setCenter(selectedIndex);
@@ -72,6 +75,7 @@ export function MoodCheckInSlider({
     setCenter(next);
     onChoose(AURORA_EMOTIONS[next]);
   };
+  chooseRef.current = chooseIndex;
 
   const pan = useMemo(
     () =>
@@ -84,10 +88,10 @@ export function MoodCheckInSlider({
           const dx = gesture.dx || dragX.current;
           dragX.current = 0;
           if (Math.abs(dx) < 36) return;
-          chooseIndex(stepMoodIndex(center, dx < 0 ? 1 : -1));
+          chooseRef.current(stepMoodIndex(centerRef.current, dx < 0 ? 1 : -1));
         },
       }),
-    [center, disabled],
+    [],
   );
 
   const animate = shouldAnimateMoodChange(reduceMotion);

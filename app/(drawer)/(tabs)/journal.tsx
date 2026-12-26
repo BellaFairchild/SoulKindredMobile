@@ -24,12 +24,13 @@ import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { useTheme } from '@/context/AppTheme';
 import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
-import { latestMappedMood, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
+import { latestMappedMood, latestMappedMoodToday, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
 import {
   beginMoodSave,
   confirmMoodSave,
   createMoodCheckinState,
   isolateMoodCheckinState,
+  reconcileConfirmedMood,
   visibleMoodNotice,
 } from '@/lib/moodCheckin';
 import type { Id } from '../../../convex/_generated/dataModel';
@@ -90,24 +91,40 @@ function AccountJournal({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lock = useRef(false);
-  const restoredMood = latestMappedMood(moodRows?.filter(row => row.userId === userId));
-  const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredMood));
+  const ownedMoods = moodRows?.filter(row => row.userId === userId);
+  const restoredToday = latestMappedMoodToday(ownedMoods, account.timeZone);
+  const lastMood = latestMappedMood(ownedMoods);
+  const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood));
   const moodStateRef = useRef(moodState);
   const moodLock = useRef(false);
   moodStateRef.current = moodState;
 
   useEffect(() => {
-    setMoodState(current => isolateMoodCheckinState(current, userId, restoredMood));
-  }, [userId, restoredMood]);
+    setMoodState(current => isolateMoodCheckinState(current, userId, restoredToday, lastMood));
+  }, [userId, restoredToday, lastMood]);
 
   useEffect(() => {
     if (moodRows === undefined) return;
     setMoodState(current => {
-      if (current.accountId !== userId || current.status === 'saving' || current.status === 'error') return current;
-      if (current.confirmed || !restoredMood) return current;
-      return createMoodCheckinState(userId, restoredMood);
+      if (current.accountId !== userId || current.status === 'saving') return current;
+      if (current.status === 'error' && restoredToday && (restoredToday === current.pendingMood || restoredToday === current.selected)) {
+        const next = reconcileConfirmedMood(current, restoredToday);
+        moodStateRef.current = next;
+        return next;
+      }
+      if (current.confirmed || !restoredToday) {
+        if (!current.selected && lastMood) {
+          const next = { ...current, selected: lastMood };
+          moodStateRef.current = next;
+          return next;
+        }
+        return current;
+      }
+      const next = createMoodCheckinState(userId, restoredToday, lastMood);
+      moodStateRef.current = next;
+      return next;
     });
-  }, [moodRows, restoredMood, userId]);
+  }, [moodRows, restoredToday, lastMood, userId]);
 
   async function chooseMood(mood: AuroraEmotion) {
     if (moodLock.current) return;
@@ -397,14 +414,14 @@ function AccountJournal({ userId }: { userId: string }) {
               )}
               {moodState.status === 'error' && !!moodState.error && (
                 <View style={styles.moodErrorBox}>
-                  <Text accessibilityRole="alert" style={styles.moodError}>{moodState.error}</Text>
+                  <Text accessibilityRole="alert" style={[styles.moodError, light && styles.moodErrorLight]}>{moodState.error}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Retry saving mood"
                     onPress={() => moodState.selected && void chooseMood(moodState.selected)}
-                    style={({ pressed }) => [styles.retryMoodBtn, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.retryMoodBtn, light && styles.retryMoodBtnLight, pressed && styles.pressed]}
                   >
-                    <Text style={styles.retryMoodText}>Retry save</Text>
+                    <Text style={[styles.retryMoodText, light && styles.retryMoodTextLight]}>Retry save</Text>
                   </Pressable>
                 </View>
               )}
@@ -571,6 +588,7 @@ const styles = StyleSheet.create({
     color: '#FDE68A',
     textAlign: 'center',
   },
+  moodErrorLight: { color: '#9A3412' },
   retryMoodBtn: {
     minHeight: 44,
     minWidth: 44,
@@ -581,12 +599,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(92, 235, 255, 0.45)',
   },
+  retryMoodBtnLight: { borderColor: '#0878A8', backgroundColor: '#FFFFFF' },
   retryMoodText: {
     fontFamily: SANCTUARY_FONTS.sans,
     fontWeight: '700',
     fontSize: 14,
     color: SANCTUARY_TOKENS.textPrimary,
   },
+  retryMoodTextLight: { color: '#0F2A44' },
   fullCtaWrap: { width: '100%', borderRadius: 999, overflow: 'hidden' },
   fullCtaGrad: {
     minHeight: 56,

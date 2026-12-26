@@ -16,11 +16,16 @@ export type MoodCheckinState = {
 export const MOOD_SAVED_NOTICE = "Mood saved. Thanks for checking in with yourself.";
 export const MOOD_SAVE_ERROR = "Could not save your mood. Your selection is still here. Try again when you are ready.";
 
-export function createMoodCheckinState(accountId: string, restored?: string | null): MoodCheckinState {
-    const confirmed = restored ? mapMoodToCanonical(restored) ?? null : null;
+export function createMoodCheckinState(
+    accountId: string,
+    restoredToday?: string | null,
+    lastMood?: string | null,
+): MoodCheckinState {
+    const confirmed = restoredToday ? mapMoodToCanonical(restoredToday) ?? null : null;
+    const selected = confirmed ?? (lastMood ? mapMoodToCanonical(lastMood) ?? null : null);
     return {
         accountId,
-        selected: confirmed,
+        selected,
         confirmed,
         pendingEventId: null,
         pendingMood: null,
@@ -30,9 +35,14 @@ export function createMoodCheckinState(accountId: string, restored?: string | nu
     };
 }
 
-export function isolateMoodCheckinState(state: MoodCheckinState, accountId: string, restored?: string | null): MoodCheckinState {
+export function isolateMoodCheckinState(
+    state: MoodCheckinState,
+    accountId: string,
+    restoredToday?: string | null,
+    lastMood?: string | null,
+): MoodCheckinState {
     if (state.accountId === accountId) return state;
-    return createMoodCheckinState(accountId, restored);
+    return createMoodCheckinState(accountId, restoredToday, lastMood);
 }
 
 export function beginMoodSave(
@@ -66,7 +76,9 @@ export function beginMoodSave(
             },
         };
     }
-    const reusePending = state.status === "error" && state.pendingMood === canonical && state.pendingEventId;
+    // Keep the unresolved event id after a failed save so a lost response cannot
+    // create a second mood row if the first write already landed.
+    const reusePending = state.status === "error" && !!state.pendingEventId;
     return {
         shouldWrite: true,
         state: {
@@ -78,6 +90,22 @@ export function beginMoodSave(
             notice: "",
             error: "",
         },
+    };
+}
+
+export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: string | null): MoodCheckinState {
+    const confirmed = todayMood ? mapMoodToCanonical(todayMood) ?? null : null;
+    if (!confirmed || state.status === "saving") return state;
+    if (state.confirmed === confirmed && state.status === "saved") return state;
+    return {
+        ...state,
+        selected: state.selected ?? confirmed,
+        confirmed,
+        pendingEventId: null,
+        pendingMood: null,
+        status: "saved",
+        notice: state.status === "error" ? MOOD_SAVED_NOTICE : state.notice,
+        error: "",
     };
 }
 

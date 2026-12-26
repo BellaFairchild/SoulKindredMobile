@@ -836,7 +836,7 @@ function AuroraHome() {
                     onPress={() => setSelectedMood(m.value)}
                     style={[styles.moodChip, active && styles.moodChipActive]}
                   >
-                    <Text style={[styles.moodChipLabel, active && styles.moodChipLabelActive]}>
+                    <Text numberOfLines={1} style={[styles.moodChipLabel, active && styles.moodChipLabelActive]}>
                       {m.label}
                     </Text>
                   </Pressable>
@@ -1687,14 +1687,19 @@ const styles = StyleSheet.create({
   },
   moodGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 8,
     marginTop: 18,
   },
   moodChip: {
-    flex: 1,
+    width: '31%',
+    minHeight: 44,
+    flexGrow: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(92, 235, 255, 0.2)',

@@ -8,6 +8,7 @@ import {
   DEFAULT_MOOD_INDEX,
   auroraEmotionForQuickMood,
   latestMappedMood,
+  latestMappedMoodToday,
   mapMoodToCanonical,
   recentAuroraMoodPoints,
   shouldAnimateMoodChange,
@@ -19,6 +20,7 @@ import {
   confirmMoodSave,
   createMoodCheckinState,
   isolateMoodCheckinState,
+  reconcileConfirmedMood,
   visibleMoodNotice,
   visibleMoodReward,
 } from "../src/lib/moodCheckin";
@@ -60,6 +62,9 @@ test("legacy saved moods map onto the canonical six without disappearing", () =>
     { timestamp: 4, value: 1 },
   ]);
   expect(latestMappedMood([{ emotion: "Sad", timestamp: 9 }])).toBe("Stressed");
+  const noonUtc = Date.UTC(2026, 11, 26, 12, 0, 0);
+  expect(latestMappedMoodToday([{ emotion: "Calm", timestamp: noonUtc - 36 * 60 * 60 * 1000 }], "UTC", noonUtc)).toBeUndefined();
+  expect(latestMappedMoodToday([{ emotion: "Happy", timestamp: noonUtc }], "UTC", noonUtc)).toBe("Happy");
 });
 
 test("slider arrows, dots, side capsules, and reduced motion stay deterministic", () => {
@@ -80,6 +85,14 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(slider).toContain("chooseIndex(index)");
   expect(slider).toContain("shouldAnimateMoodChange(reduceMotion)");
   expect(slider).toContain("Swipe, or tap a side mood to choose it");
+  expect(slider).toContain("chooseRef.current");
+  const home = readFileSync(new URL("../app/(drawer)/(tabs)/index.tsx", import.meta.url), "utf8");
+  expect(home).toContain("flexWrap: 'wrap'");
+  const journalLight = readFileSync(new URL("../app/(drawer)/(tabs)/journal.tsx", import.meta.url), "utf8");
+  expect(journalLight).toContain("moodErrorLight");
+  expect(journalLight).toContain("retryMoodTextLight");
+  expect(journalLight).toContain("latestMappedMoodToday");
+  expect(journalLight).toContain("restoredToday === current.pendingMood || restoredToday === current.selected");
 });
 
 test("journal layout places the slider above New Entry, Export, then search", () => {
@@ -120,6 +133,11 @@ test("saved notice and reward stay hidden until the write is confirmed", () => {
   expect(failed.error).toMatch(/still here/);
   const retry = beginMoodSave(failed, "Happy", "event-happy-2");
   expect(retry.state.pendingEventId).toBe("event-happy-1");
+  const switchedAfterFail = beginMoodSave(failed, "Calm", "event-calm-lost");
+  expect(switchedAfterFail.state.pendingEventId).toBe("event-happy-1");
+  expect(reconcileConfirmedMood(failed, "Happy").confirmed).toBe("Happy");
+  const laterMoodFailed = { ...failed, selected: "Calm", pendingMood: "Calm" };
+  expect(laterMoodFailed.pendingMood).not.toBe("Happy");
   const saved = confirmMoodSave(retry.state, true);
   expect(saved.status).toBe("saved");
   expect(visibleMoodNotice(saved)).toMatch(/Mood saved/);
@@ -139,6 +157,10 @@ test("duplicate taps, reselecting the same mood, and account switches do not dou
   expect(switched.confirmed).toBeNull();
   expect(switched.notice).toBe("");
   expect(createMoodCheckinState("acct-a", "Calm").confirmed).toBe("Calm");
+  const yesterday = createMoodCheckinState("acct-a", null, "Calm");
+  expect(yesterday.confirmed).toBeNull();
+  expect(yesterday.selected).toBe("Calm");
+  expect(beginMoodSave(yesterday, "Calm", "event-today-calm").shouldWrite).toBe(true);
 });
 
 test("all six moods persist, legacy writes map, and accounts stay isolated", async () => {

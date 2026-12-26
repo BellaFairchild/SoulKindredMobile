@@ -44,3 +44,27 @@ export function latestMappedMood(rows: readonly { emotion: string; timestamp: nu
     const latest = [...rows].sort((a, b) => b.timestamp - a.timestamp)[0];
     return latest ? mapMoodToCanonical(latest.emotion) : undefined;
 }
+
+export function moodLocalDate(timestamp: number, timeZone: string) {
+    try {
+        return new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        }).format(new Date(timestamp));
+    } catch {
+        return new Date(timestamp).toISOString().slice(0, 10);
+    }
+}
+
+export function latestMappedMoodToday(
+    rows: readonly { emotion: string; timestamp: number }[] | undefined,
+    timeZone: string,
+    now = Date.now(),
+) {
+    if (!rows?.length) return undefined;
+    const today = moodLocalDate(now, timeZone);
+    const todays = rows.filter(row => moodLocalDate(row.timestamp, timeZone) === today);
+    return latestMappedMood(todays);
+}
