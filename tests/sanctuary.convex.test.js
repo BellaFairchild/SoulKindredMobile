@@ -26,6 +26,23 @@ import {
     resolveSanctuaryCameraRig,
 } from "../src/sanctuary/focusHearthAssets";
 import {
+    WORRY_FIRE_STILL_ORDER,
+    WORRY_FIRE_STILLS,
+    pickWorryFireStill,
+    resolveWorryFireFallbackStill,
+} from "../src/sanctuary/worryFireAssets";
+import {
+    WORRY_FIRE_EMBER_COUNT,
+    WORRY_FIRE_EMBER_DRAW_CALLS,
+    WORRY_FIRE_EMBER_FADE_Y,
+    WORRY_FIRE_EMBER_SPAWN,
+    WORRY_FIRE_FLAME_PIVOT_NAME,
+    applyWorryFireFlameFlicker,
+    createWorryFireEmberSystem,
+    resolveWorryFireFlameFlicker,
+    shouldAnimateWorryFireCampfire,
+} from "../src/sanctuary/worryFireCampfireMotion";
+import {
     clampCameraSwayDegrees,
     decideSanctuaryRenderer,
     manifestHasBundledGlb,
@@ -450,4 +467,163 @@ test("cozy-cabin resolves the Focus Hearth camera during Quiet Together and expo
     expect(pickFocusHearthStill(12).timeOfDay).toBe("day");
     expect(pickFocusHearthStill(18).timeOfDay).toBe("dusk");
     expect(pickFocusHearthStill(22).timeOfDay).toBe("night");
+});
+
+function readJpegSize(bytes) {
+    let offset = 2;
+    while (offset + 9 < bytes.length) {
+        if (bytes[offset] !== 0xff) break;
+        const marker = bytes[offset + 1];
+        const length = bytes.readUInt16BE(offset + 2);
+        if (marker >= 0xc0 && marker <= 0xc3) {
+            return {
+                height: bytes.readUInt16BE(offset + 5),
+                width: bytes.readUInt16BE(offset + 7),
+            };
+        }
+        offset += 2 + length;
+    }
+    throw new Error("JPEG size marker not found");
+}
+
+test("Worry Fire stills cover dawn, day, dusk, and night 2D fallbacks", () => {
+    expect(WORRY_FIRE_STILL_ORDER).toEqual(["dawn", "day", "dusk", "night"]);
+    expect(Object.keys(WORRY_FIRE_STILLS)).toEqual(["dawn", "day", "dusk", "night"]);
+    expect(WORRY_FIRE_STILLS.dawn.assetRef).toBe(
+        "assets/images/sanctuaries/worry-fire/worry_fire_dawn.jpg"
+    );
+    expect(WORRY_FIRE_STILLS.day.assetRef).toBe(
+        "assets/images/sanctuaries/worry-fire/worry_fire_day.jpg"
+    );
+    expect(WORRY_FIRE_STILLS.dusk.assetRef).toBe(
+        "assets/images/sanctuaries/worry-fire/worry_fire_dusk.jpg"
+    );
+    expect(WORRY_FIRE_STILLS.night.assetRef).toBe(
+        "assets/images/sanctuaries/worry-fire/worry_fire_night.jpg"
+    );
+    expect(pickWorryFireStill("dawn").timeOfDay).toBe("dawn");
+    expect(pickWorryFireStill("day").assetRef).toBe(
+        "assets/images/sanctuaries/worry-fire/worry_fire_day.jpg"
+    );
+    expect(pickWorryFireStill(6).timeOfDay).toBe("dawn");
+    expect(pickWorryFireStill(12).timeOfDay).toBe("day");
+    expect(pickWorryFireStill(18).timeOfDay).toBe("dusk");
+    expect(pickWorryFireStill(22).timeOfDay).toBe("night");
+
+    expect(resolveWorryFireFallbackStill("worry_fire", "dusk")).toMatchObject({
+        timeOfDay: "dusk",
+        assetRef: "assets/images/sanctuaries/worry-fire/worry_fire_dusk.jpg",
+        width: 1080,
+        height: 1920,
+        format: "JPEG",
+    });
+    expect(resolveWorryFireFallbackStill("worry_fire", 7)?.timeOfDay).toBe("dawn");
+    expect(resolveWorryFireFallbackStill("cabin_plate", "night")).toBeNull();
+    expect(resolveWorryFireFallbackStill("reflection_lake", 22)).toBeNull();
+
+    const stillModules = readFileSync(resolve("src/sanctuary/worryFireStillModules.ts"), "utf8");
+    const canvas = readFileSync(resolve("src/sanctuary/LivingSanctuaryCanvas.tsx"), "utf8");
+    const viewport = readFileSync(resolve("src/sanctuary/LivingSanctuaryViewport.tsx"), "utf8");
+    expect(canvas).toContain("resolveWorryFireStillModule(timeOfDay)");
+    expect(canvas).toContain('kind === "worry_fire"');
+    expect(canvas).toContain("showingWorryFireStill");
+    expect(canvas).toContain("!hideBackdrop && manifest.backdropKind === \"worry_fire\"");
+    expect(canvas).toContain("{!showingWorryFireStill && (");
+    expect(canvas).toContain('resizeMode="contain"');
+    expect(canvas).toContain("stagePortrait");
+    expect(canvas).toContain("setClockHour(new Date().getHours())");
+    expect(viewport).toContain("WORRY_FIRE_STILL_MODULES");
+
+    for (const timeOfDay of WORRY_FIRE_STILL_ORDER) {
+        const still = WORRY_FIRE_STILLS[timeOfDay];
+        const bytes = readFileSync(resolve(still.assetRef));
+        expect(bytes.subarray(0, 3).toString("hex")).toBe("ffd8ff");
+        expect(readJpegSize(bytes)).toEqual({ width: 1080, height: 1920 });
+        expect(stillModules).toContain(
+            `require("../../assets/images/sanctuaries/worry-fire/worry_fire_${timeOfDay}.jpg")`
+        );
+        expect(statSync(resolve(still.assetRef)).size).toBeGreaterThan(200_000);
+    }
+});
+
+test("Worry Fire campfire motion stays gentle and freezes in low power or reduced motion", () => {
+    expect(shouldAnimateWorryFireCampfire({})).toBe(true);
+    expect(shouldAnimateWorryFireCampfire({ lowPowerMode: true })).toBe(false);
+    expect(shouldAnimateWorryFireCampfire({ reducedMotion: true })).toBe(false);
+    expect(
+        shouldAnimateWorryFireCampfire({ lowPowerMode: true, reducedMotion: true })
+    ).toBe(false);
+
+    expect(resolveWorryFireFlameFlicker(1.4, false)).toEqual({
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+        swayX: 0,
+        swayZ: 0,
+    });
+    const flicker = resolveWorryFireFlameFlicker(1.4, true);
+    const laterFlicker = resolveWorryFireFlameFlicker(2.6, true);
+    expect(Math.abs(flicker.scaleX - 1)).toBeLessThan(0.04);
+    expect(Math.abs(flicker.scaleY - 1)).toBeLessThan(0.05);
+    expect(Math.abs(flicker.scaleZ - 1)).toBeLessThan(0.04);
+    expect(Math.abs(flicker.swayX)).toBeLessThan(0.03);
+    expect(Math.abs(flicker.swayZ)).toBeLessThan(0.03);
+    expect(flicker).not.toEqual(resolveWorryFireFlameFlicker(1.4, false));
+    expect(laterFlicker).not.toEqual(flicker);
+
+    const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.16), new THREE.MeshBasicMaterial());
+    fire.name = "Fire";
+    fire.position.set(0.01, 0.02, -0.01);
+    const root = new THREE.Group();
+    root.add(fire);
+    root.updateMatrixWorld(true);
+    const worldBefore = new THREE.Vector3();
+    fire.getWorldPosition(worldBefore);
+    applyWorryFireFlameFlicker(root, 0, false);
+    const pivot = root.getObjectByName(WORRY_FIRE_FLAME_PIVOT_NAME);
+    expect(pivot).toBeTruthy();
+    expect(pivot.position.y).toBeCloseTo(0.15);
+    expect(fire.parent).toBe(pivot);
+    root.updateMatrixWorld(true);
+    const worldAfter = new THREE.Vector3();
+    fire.getWorldPosition(worldAfter);
+    expect(worldAfter.x).toBeCloseTo(worldBefore.x);
+    expect(worldAfter.y).toBeCloseTo(worldBefore.y);
+    expect(worldAfter.z).toBeCloseTo(worldBefore.z);
+    applyWorryFireFlameFlicker(root, 1.4, true);
+    applyWorryFireFlameFlicker(root, 1.4, false);
+    expect(pivot.scale.x).toBe(1);
+    expect(pivot.scale.y).toBe(1);
+    expect(pivot.rotation.z).toBe(0);
+
+    expect(WORRY_FIRE_EMBER_COUNT).toBeGreaterThanOrEqual(14);
+    expect(WORRY_FIRE_EMBER_COUNT).toBeLessThanOrEqual(18);
+    expect(WORRY_FIRE_EMBER_DRAW_CALLS).toBe(1);
+
+    const embers = createWorryFireEmberSystem();
+    expect(embers.mesh.isInstancedMesh).toBe(true);
+    expect(embers.mesh.count).toBe(WORRY_FIRE_EMBER_COUNT);
+    const frozen = Float32Array.from(embers.positions);
+    embers.update(2.5, 0.016, false);
+    expect(Array.from(embers.positions)).toEqual(Array.from(frozen));
+
+    embers.positions[1] = WORRY_FIRE_EMBER_SPAWN[1];
+    embers.update(2.5, 0.016, true);
+    expect(embers.positions[1]).toBeGreaterThan(WORRY_FIRE_EMBER_SPAWN[1]);
+
+    embers.positions[1] = WORRY_FIRE_EMBER_FADE_Y - 0.001;
+    embers.speeds[0] = 1;
+    embers.update(3.1, 0.05, true);
+    expect(embers.positions[1]).toBeLessThan(WORRY_FIRE_EMBER_FADE_Y);
+    expect(embers.positions[1]).toBeGreaterThanOrEqual(WORRY_FIRE_EMBER_SPAWN[1]);
+
+    const canvas3d = readFileSync(resolve("src/sanctuary/LivingSanctuary3DCanvas.tsx"), "utf8");
+    expect(canvas3d).toContain("WorryFireCampfireFx");
+    expect(canvas3d).toContain("animate={!reducedMotion}");
+    expect(canvas3d).toContain("const calmMotion = reducedMotion || lowPowerMode");
+    expect(canvas3d).toContain("reducedMotion={calmMotion}");
+
+    embers.dispose();
+    fire.geometry.dispose();
+    fire.material.dispose();
 });
