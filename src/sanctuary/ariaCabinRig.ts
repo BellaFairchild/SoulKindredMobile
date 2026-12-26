@@ -195,6 +195,7 @@ function freezeAction(action: THREE.AnimationAction | null, time = 0) {
     if (!action) return;
     action.enabled = true;
     action.reset();
+    action.setEffectiveWeight(1);
     action.play();
     action.paused = true;
     action.time = time;
@@ -308,6 +309,7 @@ function startAriaAnimatedPlayback(playback: AriaRigPlayback) {
     }
     loopAction.reset();
     loopAction.enabled = true;
+    loopAction.setEffectiveWeight(1);
     loopAction.setLoop(
         loopAction === greetingAction && !seatedAction ? THREE.LoopOnce : THREE.LoopRepeat,
         loopAction === greetingAction && !seatedAction ? 1 : Infinity

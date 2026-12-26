@@ -383,6 +383,20 @@ test("Aria greeting resolves to a seated idle cross-fade and freezes in reduced 
     expect(playback.animate).toBe(false);
     expect(playback.mixer.time).toBe(frozenTime);
     expect(playback.seatedAction?.paused || playback.clips.fallback == null).toBe(true);
+    expect(playback.seatedAction?.getEffectiveWeight()).toBe(1);
+
+    const interrupted = createAriaRigPlayback({
+        root: makeRigRoot(),
+        clips: [greeting, seated],
+        animate: true,
+    });
+    interrupted.update(0.05);
+    expect(interrupted.greetingAction?.isRunning()).toBe(true);
+    expect(interrupted.seatedAction?.getEffectiveWeight()).toBe(0);
+    interrupted.setAnimate(false);
+    expect(interrupted.seatedAction?.getEffectiveWeight()).toBe(1);
+    expect(interrupted.seatedAction?.paused).toBe(true);
+    interrupted.dispose();
 
     playback.dispose();
 
