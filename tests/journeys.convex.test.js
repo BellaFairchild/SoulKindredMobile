@@ -287,6 +287,18 @@ test("Quiet Together co-presence, Keepsakes, distress guard, cross-user isolatio
     expect(finished.sparksGranted).toBe(12);
     expect(finished.unlockedKeepsakeId).toBe("soft_starlight_bell");
 
+    const duplicateFinish = await userA.mutation(api.journeys.completeCoPresence, {
+        sessionId: started.sessionId,
+        completedSeconds: 900,
+        timeZone: "UTC",
+        finishEventId: "evt_cp_end_dup_1",
+    });
+    expect(duplicateFinish.alreadyFinalized).toBe(true);
+    expect(duplicateFinish.sparksGranted).toBe(0);
+    expect(duplicateFinish.unlockedKeepsakeId).toBe(null);
+    const hubAfterDup = await userA.query(api.journeys.getHubSummary, { timeZone: "UTC" });
+    expect(hubAfterDup.wallet.balance).toBe(finished.balance);
+
     // Distress guard: safetyFlags on conversation suppresses Boutique prompts
     await t.run(async (ctx) => {
         await ctx.db.patch(convA, { safetyFlags: ["self_harm"] });
