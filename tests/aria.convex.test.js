@@ -363,6 +363,13 @@ test("Aria greeting resolves to a seated idle cross-fade and freezes in reduced 
     expect(playback.greetingAction?.isRunning()).toBe(true);
     expect(playback.clips.seated).toBe(seated);
 
+    // The Cabin companion mount path can re-apply animate=true. That must not
+    // skip the greeting and jump straight to the seated idle loop.
+    playback.setAnimate(true);
+    playback.update(0.016);
+    expect(playback.greetingAction?.isRunning()).toBe(true);
+    expect(playback.seatedAction?.isRunning()).toBe(false);
+
     for (let step = 0; step < 20; step += 1) {
         playback.update(0.05);
     }

@@ -105,6 +105,7 @@ export type AriaRigPlayback = {
     clips: AriaClipResolution;
     animate: boolean;
     greetingPlayed: boolean;
+    started: boolean;
     setAnimate: (animate: boolean) => void;
     update: (delta: number) => void;
     dispose: () => void;
@@ -231,8 +232,14 @@ export function createAriaRigPlayback(options: {
         clips,
         animate: Boolean(options.animate),
         greetingPlayed: false,
+        started: false,
         setAnimate(animate: boolean) {
-            playback.animate = Boolean(animate);
+            const next = Boolean(animate);
+            if (playback.started && playback.animate === next) {
+                return;
+            }
+            playback.started = true;
+            playback.animate = next;
             if (!playback.animate) {
                 applyAriaRestingSeatedPose(mixer, clips);
                 return;

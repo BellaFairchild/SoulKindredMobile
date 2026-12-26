@@ -46,7 +46,9 @@ function AriaModel({ moduleId, animate }: { moduleId: number; animate: boolean }
     }, [gltf.animations, runtimeScene]);
 
     useEffect(() => {
-        playbackRef.current?.setAnimate(animate);
+        const playback = playbackRef.current;
+        if (!playback || playback.animate === animate) return;
+        playback.setAnimate(animate);
     }, [animate]);
 
     useFrame((_, delta) => {
