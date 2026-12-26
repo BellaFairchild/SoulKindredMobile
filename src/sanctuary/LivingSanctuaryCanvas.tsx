@@ -240,6 +240,8 @@ export function LivingSanctuaryCanvas({
     const activeLighting: TimeOfDayLighting =
         lightingOverride ?? resolveTimeOfDay(new Date().getHours());
     const palette = manifest.lighting[activeLighting];
+    const showingWorryFireStill =
+        !hideBackdrop && manifest.backdropKind === "worry_fire";
 
     const hearthAnim = useRef(new Animated.Value(0)).current;
     const breathAnim = useRef(new Animated.Value(0)).current;
@@ -397,8 +399,8 @@ export function LivingSanctuaryCanvas({
                     />
                 )}
 
-                {/* Atmospheric time-of-day lighting tint */}
-                {manifest.backdropKind !== "worry_fire" && (
+                {/* Atmospheric time-of-day lighting tint. Keep it on the 3D overlay. */}
+                {!showingWorryFireStill && (
                     <LinearGradient
                         pointerEvents="none"
                         colors={[palette.topTint, palette.bottomTint]}
@@ -407,7 +409,7 @@ export function LivingSanctuaryCanvas({
                 )}
 
                 {/* Soft animated sanctuary glow */}
-                {manifest.anchors.hearthGlow && manifest.backdropKind !== "worry_fire" && (
+                {manifest.anchors.hearthGlow && !showingWorryFireStill && (
                     <Animated.View
                         pointerEvents="none"
                         style={[

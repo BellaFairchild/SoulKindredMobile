@@ -523,6 +523,9 @@ test("Worry Fire stills cover dawn, day, dusk, and night 2D fallbacks", () => {
     const viewport = readFileSync(resolve("src/sanctuary/LivingSanctuaryViewport.tsx"), "utf8");
     expect(canvas).toContain("resolveWorryFireStillModule(timeOfDay)");
     expect(canvas).toContain('kind === "worry_fire"');
+    expect(canvas).toContain("showingWorryFireStill");
+    expect(canvas).toContain("!hideBackdrop && manifest.backdropKind === \"worry_fire\"");
+    expect(canvas).toContain("{!showingWorryFireStill && (");
     expect(viewport).toContain("WORRY_FIRE_STILL_MODULES");
 
     for (const timeOfDay of WORRY_FIRE_STILL_ORDER) {
