@@ -41,6 +41,27 @@ import {
     shouldAnimateWorryFireCampfire,
 } from "../src/sanctuary/worryFireCampfireMotion";
 import {
+    CABIN_EMBER_COUNT,
+    CABIN_EMBER_DRAW_CALLS,
+    CABIN_EMBER_FADE_Y,
+    CABIN_EMBER_SPAWN,
+    CABIN_FIREPLACE_NODE,
+    CABIN_FLAME_NODE,
+    CABIN_FLAME_PIVOT,
+    CABIN_FLAME_PIVOT_NAME,
+    CABIN_HEARTH_GLOW_MAX_OPACITY,
+    CABIN_HEARTH_GLOW_NAME,
+    CABIN_HEARTH_GLOW_RADIUS,
+    CABIN_HEARTH_GLOW_REST_OPACITY,
+    applyCabinFlameFlicker,
+    createCabinEmberSystem,
+    createCabinHearthGlow,
+    resolveCabinFlameFlicker,
+    resolveCabinHearthGlowOpacity,
+    sceneHasVisibleLivingFire,
+    shouldAnimateCabinFireplace,
+} from "../src/sanctuary/cabinFireplaceMotion";
+import {
     clampCameraSwayDegrees,
     decideSanctuaryRenderer,
     manifestHasBundledGlb,
@@ -618,4 +639,164 @@ test("Worry Fire campfire motion stays gentle and freezes in low power or reduce
     embers.dispose();
     fire.geometry.dispose();
     fire.material.dispose();
+});
+
+test("living fire FX stay limited to Cabin and Worry Fire", () => {
+    expect(sceneHasVisibleLivingFire("companion_cabin")).toBe(true);
+    expect(sceneHasVisibleLivingFire("worry_fire")).toBe(true);
+    expect(sceneHasVisibleLivingFire("reflection_lake")).toBe(false);
+    expect(sceneHasVisibleLivingFire("resting_room")).toBe(false);
+    expect(sceneHasVisibleLivingFire("serenity_garden")).toBe(false);
+
+    const canvas3d = readFileSync(resolve("src/sanctuary/LivingSanctuary3DCanvas.tsx"), "utf8");
+    expect(canvas3d).toContain("sceneHasVisibleLivingFire(sceneId)");
+    expect(canvas3d).toContain('sceneId === "companion_cabin"');
+    expect(canvas3d).toContain("CabinFireplaceFx");
+    expect(canvas3d).toContain('sceneId === "worry_fire"');
+    expect(canvas3d).toContain("WorryFireCampfireFx");
+    expect(canvas3d).not.toContain("pulseFlameMaterial");
+    expect(canvas3d).not.toContain("reflection_lake");
+    expect(canvas3d).not.toContain("resting_room");
+    expect(canvas3d).not.toContain("serenity_garden");
+});
+
+test("Cabin fireplace motion stays gentle, keeps the mantel still, and freezes in low power or reduced motion", () => {
+    expect(shouldAnimateCabinFireplace({})).toBe(true);
+    expect(shouldAnimateCabinFireplace({ lowPowerMode: true })).toBe(false);
+    expect(shouldAnimateCabinFireplace({ reducedMotion: true })).toBe(false);
+    expect(
+        shouldAnimateCabinFireplace({ lowPowerMode: true, reducedMotion: true })
+    ).toBe(false);
+
+    expect(resolveCabinFlameFlicker(1.4, false)).toEqual({
+        scaleX: 1,
+        scaleY: 1,
+        scaleZ: 1,
+        swayX: 0,
+        swayZ: 0,
+    });
+    const flicker = resolveCabinFlameFlicker(1.4, true);
+    const laterFlicker = resolveCabinFlameFlicker(2.6, true);
+    expect(Math.abs(flicker.scaleX - 1)).toBeLessThan(0.04);
+    expect(Math.abs(flicker.scaleY - 1)).toBeLessThan(0.05);
+    expect(Math.abs(flicker.scaleZ - 1)).toBeLessThan(0.04);
+    expect(Math.abs(flicker.swayX)).toBeLessThan(0.03);
+    expect(Math.abs(flicker.swayZ)).toBeLessThan(0.03);
+    expect(flicker).not.toEqual(resolveCabinFlameFlicker(1.4, false));
+    expect(laterFlicker).not.toEqual(flicker);
+
+    const flame = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.1), new THREE.MeshBasicMaterial());
+    flame.name = CABIN_FLAME_NODE;
+    flame.position.set(CABIN_FLAME_PIVOT[0], 0.75, CABIN_FLAME_PIVOT[2]);
+    const fireplace = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.8, 0.4), new THREE.MeshBasicMaterial());
+    fireplace.name = CABIN_FIREPLACE_NODE;
+    fireplace.position.set(-0.86, 1.4, -2.9);
+    const root = new THREE.Group();
+    root.add(flame);
+    root.add(fireplace);
+    root.updateMatrixWorld(true);
+
+    const flameWorldBefore = new THREE.Vector3();
+    flame.getWorldPosition(flameWorldBefore);
+    const mantelScaleBefore = fireplace.scale.clone();
+    const mantelRotationBefore = fireplace.rotation.clone();
+    const mantelPositionBefore = fireplace.position.clone();
+
+    applyCabinFlameFlicker(root, 0, false);
+    const pivot = root.getObjectByName(CABIN_FLAME_PIVOT_NAME);
+    expect(pivot).toBeTruthy();
+    expect(pivot.position.x).toBeCloseTo(CABIN_FLAME_PIVOT[0]);
+    expect(pivot.position.y).toBeCloseTo(CABIN_FLAME_PIVOT[1]);
+    expect(pivot.position.z).toBeCloseTo(CABIN_FLAME_PIVOT[2]);
+    expect(flame.parent).toBe(pivot);
+    expect(fireplace.parent).toBe(root);
+    root.updateMatrixWorld(true);
+    const flameWorldAfter = new THREE.Vector3();
+    flame.getWorldPosition(flameWorldAfter);
+    expect(flameWorldAfter.x).toBeCloseTo(flameWorldBefore.x);
+    expect(flameWorldAfter.y).toBeCloseTo(flameWorldBefore.y);
+    expect(flameWorldAfter.z).toBeCloseTo(flameWorldBefore.z);
+
+    applyCabinFlameFlicker(root, 1.4, true);
+    expect(fireplace.scale.equals(mantelScaleBefore)).toBe(true);
+    expect(fireplace.rotation.x).toBeCloseTo(mantelRotationBefore.x);
+    expect(fireplace.rotation.y).toBeCloseTo(mantelRotationBefore.y);
+    expect(fireplace.rotation.z).toBeCloseTo(mantelRotationBefore.z);
+    expect(fireplace.position.equals(mantelPositionBefore)).toBe(true);
+    applyCabinFlameFlicker(root, 1.4, false);
+    expect(pivot.scale.x).toBe(1);
+    expect(pivot.scale.y).toBe(1);
+    expect(pivot.rotation.z).toBe(0);
+
+    expect(CABIN_EMBER_COUNT).toBeGreaterThanOrEqual(14);
+    expect(CABIN_EMBER_COUNT).toBeLessThanOrEqual(18);
+    expect(CABIN_EMBER_DRAW_CALLS).toBe(1);
+
+    const embers = createCabinEmberSystem();
+    expect(embers.mesh.isInstancedMesh).toBe(true);
+    expect(embers.mesh.count).toBe(CABIN_EMBER_COUNT);
+    const frozen = Float32Array.from(embers.positions);
+    embers.update(2.5, 0.016, false);
+    expect(Array.from(embers.positions)).toEqual(Array.from(frozen));
+
+    embers.positions[1] = CABIN_EMBER_SPAWN[1];
+    embers.update(2.5, 0.016, true);
+    expect(embers.positions[1]).toBeGreaterThan(CABIN_EMBER_SPAWN[1]);
+
+    embers.positions[1] = CABIN_EMBER_FADE_Y - 0.001;
+    embers.speeds[0] = 1;
+    embers.update(3.1, 0.05, true);
+    expect(embers.positions[1]).toBeLessThan(CABIN_EMBER_FADE_Y);
+    expect(embers.positions[1]).toBeGreaterThanOrEqual(CABIN_EMBER_SPAWN[1]);
+
+    const canvas3d = readFileSync(resolve("src/sanctuary/LivingSanctuary3DCanvas.tsx"), "utf8");
+    expect(canvas3d).toContain("CabinFireplaceFx");
+    expect(canvas3d).toContain("animate={!reducedMotion}");
+    expect(canvas3d).toContain("const calmMotion = reducedMotion || lowPowerMode");
+    expect(canvas3d).toContain("reducedMotion={calmMotion}");
+
+    const cabinGlb = readGlbJson(resolve(COZY_CABIN_GLB_REF));
+    const cabinNodeNames = (cabinGlb.nodes ?? []).map((node) => node.name);
+    expect(cabinNodeNames).toContain(CABIN_FLAME_NODE);
+    expect(cabinNodeNames).toContain(CABIN_FIREPLACE_NODE);
+
+    embers.dispose();
+    flame.geometry.dispose();
+    flame.material.dispose();
+    fireplace.geometry.dispose();
+    fireplace.material.dispose();
+});
+
+test("Cabin 3D uses a localized hearth glow instead of the mantel-obscuring overlay circle", () => {
+    expect(CABIN_HEARTH_GLOW_RADIUS).toBeLessThanOrEqual(0.18);
+    expect(resolveCabinHearthGlowOpacity(0, false)).toBe(CABIN_HEARTH_GLOW_REST_OPACITY);
+    const glowOpacity = resolveCabinHearthGlowOpacity(1.4, true);
+    expect(glowOpacity).toBeGreaterThanOrEqual(0.12);
+    expect(glowOpacity).toBeLessThanOrEqual(CABIN_HEARTH_GLOW_MAX_OPACITY);
+    expect(CABIN_HEARTH_GLOW_MAX_OPACITY).toBeLessThan(0.28);
+
+    const glow = createCabinHearthGlow();
+    expect(glow.mesh.name).toBe(CABIN_HEARTH_GLOW_NAME);
+    expect(glow.mesh.material.opacity).toBe(CABIN_HEARTH_GLOW_REST_OPACITY);
+    glow.update(1.4, true);
+    expect(glow.mesh.material.opacity).toBeGreaterThanOrEqual(0.12);
+    expect(glow.mesh.material.opacity).toBeLessThanOrEqual(CABIN_HEARTH_GLOW_MAX_OPACITY);
+    glow.update(1.4, false);
+    expect(glow.mesh.material.opacity).toBe(CABIN_HEARTH_GLOW_REST_OPACITY);
+    glow.dispose();
+
+    const canvas2d = readFileSync(resolve("src/sanctuary/LivingSanctuaryCanvas.tsx"), "utf8");
+    expect(canvas2d).toContain(
+        "!hideBackdrop && !artwork && manifest.anchors.hearthGlow && !showingWorryFireStill"
+    );
+    expect(canvas2d).toContain("width: 112");
+    expect(canvas2d).toContain("height: 112");
+
+    const canvas3d = readFileSync(resolve("src/sanctuary/LivingSanctuary3DCanvas.tsx"), "utf8");
+    expect(canvas3d).toContain("hideBackdrop");
+    expect(canvas3d).toContain("CabinFireplaceFx");
+
+    const cabinFx = readFileSync(resolve("src/sanctuary/CabinFireplaceFx.tsx"), "utf8");
+    expect(cabinFx).toContain("createCabinHearthGlow");
+    expect(cabinFx).toContain("glow.mesh");
 });

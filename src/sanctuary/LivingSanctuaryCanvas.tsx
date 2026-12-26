@@ -432,8 +432,8 @@ export function LivingSanctuaryCanvas({
                     <LinearGradient pointerEvents="none" colors={[palette.topTint, palette.bottomTint]} style={StyleSheet.absoluteFill} />
                 )}
 
-                {/* Soft animated sanctuary glow */}
-                {!artwork && manifest.anchors.hearthGlow && !showingWorryFireStill && (
+                {/* Soft 2D sanctuary glow. Live 3D uses a localized hearth light instead of this overlay. */}
+                {!hideBackdrop && !artwork && manifest.anchors.hearthGlow && !showingWorryFireStill && (
                     <Animated.View
                         pointerEvents="none"
                         style={[
