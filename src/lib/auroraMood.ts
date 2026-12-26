@@ -1,7 +1,24 @@
 // Emotional category is distinct from intensity. The quick check-in doesn't ask
 // for intensity, so it uses an explicitly disclosed midpoint default.
-export const AURORA_EMOTIONS = ["Sad", "Neutral", "Calm", "Happy", "Inspired"] as const;
-export const QUICK_CHECKIN_INTENSITY = 3;
+export {
+    AURORA_EMOTIONS,
+    AURORA_MOOD_CHART_MAX,
+    DEFAULT_MOOD_INDEX,
+    QUICK_CHECKIN_INTENSITY,
+    auroraMoodChartValue,
+    mapMoodToCanonical,
+    shouldAnimateMoodChange,
+    sliderNeighborIndex,
+    stepMoodIndex,
+    wrapMoodIndex,
+    type AuroraEmotion,
+} from "../../convex/lib/moods";
+
+import {
+    AURORA_EMOTIONS,
+    auroraMoodChartValue,
+    mapMoodToCanonical,
+} from "../../convex/lib/moods";
 
 export function auroraEmotionForQuickMood(index: number): (typeof AURORA_EMOTIONS)[number] | undefined {
     return AURORA_EMOTIONS[index];
@@ -9,11 +26,21 @@ export function auroraEmotionForQuickMood(index: number): (typeof AURORA_EMOTION
 
 export function recentAuroraMoodPoints(rows: readonly { emotion: string; timestamp: number }[]) {
     return [...rows]
-        .filter(row => AURORA_EMOTIONS.some(emotion => emotion === row.emotion))
+        .map(row => {
+            const value = auroraMoodChartValue(row.emotion);
+            return value === undefined ? null : { timestamp: row.timestamp, value, emotion: mapMoodToCanonical(row.emotion) };
+        })
+        .filter((row): row is { timestamp: number; value: number; emotion: NonNullable<ReturnType<typeof mapMoodToCanonical>> } => row !== null)
         .sort((a, b) => a.timestamp - b.timestamp)
         .slice(-7)
         .map(row => ({
             timestamp: row.timestamp,
-            value: AURORA_EMOTIONS.findIndex(emotion => emotion === row.emotion),
+            value: row.value,
         }));
+}
+
+export function latestMappedMood(rows: readonly { emotion: string; timestamp: number }[] | undefined) {
+    if (!rows?.length) return undefined;
+    const latest = [...rows].sort((a, b) => b.timestamp - a.timestamp)[0];
+    return latest ? mapMoodToCanonical(latest.emotion) : undefined;
 }

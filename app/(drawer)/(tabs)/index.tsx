@@ -50,11 +50,12 @@ const AMBIENT_SPARKS = [
 ] as const;
 
 const CHECKIN_MOODS = [
-  { label: 'Heavy', value: 0, emoji: '😔' },
-  { label: 'Quiet', value: 1, emoji: '😐' },
-  { label: 'Grounded', value: 2, emoji: '🙂' },
-  { label: 'Warm', value: 3, emoji: '😊' },
-  { label: 'Inspired', value: 4, emoji: '✨' },
+  { label: 'Tired', value: 0 },
+  { label: 'Happy', value: 1 },
+  { label: 'Energized', value: 2 },
+  { label: 'Calm', value: 3 },
+  { label: 'Thoughtful', value: 4 },
+  { label: 'Stressed', value: 5 },
 ] as const;
 
 const KINDRED_WORLDS = [
@@ -111,7 +112,7 @@ function AuroraHome() {
   const [activitiesOpen, setActivitiesOpen] = useState(true);
   const [immersiveOpen, setImmersiveOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
-  const [selectedMood, setSelectedMood] = useState<number>(2);
+  const [selectedMood, setSelectedMood] = useState<number>(3);
 
   const [checkinBusy, setCheckinBusy] = useState(false);
   const [checkinError, setCheckinError] = useState(false);
@@ -835,7 +836,6 @@ function AuroraHome() {
                     onPress={() => setSelectedMood(m.value)}
                     style={[styles.moodChip, active && styles.moodChipActive]}
                   >
-                    <Text style={styles.moodChipEmoji}>{m.emoji}</Text>
                     <Text style={[styles.moodChipLabel, active && styles.moodChipLabelActive]}>
                       {m.label}
                     </Text>

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Action, Copy, Screen } from "@/components/beta/Parts";
+import { mapMoodToCanonical } from "@/lib/auroraMood";
 
 export default function Insights() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function Insights() {
       <>
         <Copy>Your check-ins over the past seven days</Copy>
         {thisWeek.map((row) => <View key={row._id} style={{ paddingVertical: 8 }}>
-          <Copy>{new Date(row.timestamp).toLocaleDateString()} · {row.emotion} · {row.intensity} of 5</Copy>
+          <Copy>{new Date(row.timestamp).toLocaleDateString()} · {mapMoodToCanonical(row.emotion) ?? row.emotion} · {row.intensity} of 5</Copy>
         </View>)}
       </>}
     <Action label="Log a mood" onPress={() => router.push("/(drawer)/mood")} />

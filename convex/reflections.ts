@@ -1,8 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { requireBetaUser } from "./lib/auth";
-
-const moods = ["Sad", "Neutral", "Calm", "Happy", "Inspired"] as const;
+import { isAcceptedMoodEmotion, mapMoodToCanonical } from "./lib/moods";
 const journalFields = { text: v.string() };
 function entry(text: string) {
     const trimmed = text.trim();
@@ -52,10 +51,11 @@ export const logMood = mutation({
     args: { emotion: v.string(), intensity: v.number(), note: v.optional(v.string()) },
     handler: async (ctx, args) => {
         const user = await requireBetaUser(ctx);
-        if (!moods.some((m) => m === args.emotion) || !Number.isInteger(args.intensity) ||
+        const emotion = mapMoodToCanonical(args.emotion);
+        if (!emotion || !isAcceptedMoodEmotion(args.emotion) || !Number.isInteger(args.intensity) ||
             args.intensity < 1 || args.intensity > 5 || (args.note?.length ?? 0) > 500) {
             throw new ConvexError("Choose a mood and an intensity from 1 to 5.");
         }
-        await ctx.db.insert("moods", { ...args, note: args.note?.trim() || undefined, userId: user.clerkId, timestamp: Date.now() });
+        await ctx.db.insert("moods", { emotion, intensity: args.intensity, note: args.note?.trim() || undefined, userId: user.clerkId, timestamp: Date.now() });
     },
 });

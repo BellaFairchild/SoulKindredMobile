@@ -43,7 +43,7 @@ export default defineSchema({
     // Moods: Daily emotional logs
     moods: defineTable({
         userId: v.string(), // clerkId
-        emotion: v.string(), // e.g. "Joy", "Anxious"
+        emotion: v.string(), // canonical Tired/Happy/Energized/Calm/Thoughtful/Stressed; legacy Sad/Neutral/Inspired remain readable
         intensity: v.number(), // 1-10
         note: v.optional(v.string()),
         sceneId: v.optional(v.string()), // Context of where it was logged
