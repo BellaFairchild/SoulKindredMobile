@@ -526,6 +526,9 @@ test("Worry Fire stills cover dawn, day, dusk, and night 2D fallbacks", () => {
     expect(canvas).toContain("showingWorryFireStill");
     expect(canvas).toContain("!hideBackdrop && manifest.backdropKind === \"worry_fire\"");
     expect(canvas).toContain("{!showingWorryFireStill && (");
+    expect(canvas).toContain('resizeMode="contain"');
+    expect(canvas).toContain("stagePortrait");
+    expect(canvas).toContain("setClockHour(new Date().getHours())");
     expect(viewport).toContain("WORRY_FIRE_STILL_MODULES");
 
     for (const timeOfDay of WORRY_FIRE_STILL_ORDER) {
@@ -556,22 +559,35 @@ test("Worry Fire campfire motion stays gentle and freezes in low power or reduce
         swayZ: 0,
     });
     const flicker = resolveWorryFireFlameFlicker(1.4, true);
+    const laterFlicker = resolveWorryFireFlameFlicker(2.6, true);
     expect(Math.abs(flicker.scaleX - 1)).toBeLessThan(0.04);
     expect(Math.abs(flicker.scaleY - 1)).toBeLessThan(0.05);
     expect(Math.abs(flicker.scaleZ - 1)).toBeLessThan(0.04);
     expect(Math.abs(flicker.swayX)).toBeLessThan(0.03);
     expect(Math.abs(flicker.swayZ)).toBeLessThan(0.03);
+    expect(flicker).not.toEqual(resolveWorryFireFlameFlicker(1.4, false));
+    expect(laterFlicker).not.toEqual(flicker);
 
     const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.16), new THREE.MeshBasicMaterial());
     fire.name = "Fire";
-    fire.position.set(0, 0, 0);
+    fire.position.set(0.01, 0.02, -0.01);
     const root = new THREE.Group();
     root.add(fire);
-    applyWorryFireFlameFlicker(root, 1.4, true);
+    root.updateMatrixWorld(true);
+    const worldBefore = new THREE.Vector3();
+    fire.getWorldPosition(worldBefore);
+    applyWorryFireFlameFlicker(root, 0, false);
     const pivot = root.getObjectByName(WORRY_FIRE_FLAME_PIVOT_NAME);
     expect(pivot).toBeTruthy();
     expect(pivot.position.y).toBeCloseTo(0.15);
     expect(fire.parent).toBe(pivot);
+    root.updateMatrixWorld(true);
+    const worldAfter = new THREE.Vector3();
+    fire.getWorldPosition(worldAfter);
+    expect(worldAfter.x).toBeCloseTo(worldBefore.x);
+    expect(worldAfter.y).toBeCloseTo(worldBefore.y);
+    expect(worldAfter.z).toBeCloseTo(worldBefore.z);
+    applyWorryFireFlameFlicker(root, 1.4, true);
     applyWorryFireFlameFlicker(root, 1.4, false);
     expect(pivot.scale.x).toBe(1);
     expect(pivot.scale.y).toBe(1);

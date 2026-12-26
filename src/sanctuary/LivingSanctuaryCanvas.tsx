@@ -95,7 +95,7 @@ function SanctuaryBackdropPlate({
         return (
             <Image
                 source={resolveWorryFireStillModule(timeOfDay)}
-                resizeMode="cover"
+                resizeMode="contain"
                 accessibilityIgnoresInvertColors
                 accessibilityLabel={`Worry Fire ${timeOfDay} campfire`}
                 style={styles.plateImage}
@@ -230,6 +230,7 @@ export function LivingSanctuaryCanvas({
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
+    const [clockHour, setClockHour] = useState(() => new Date().getHours());
     const [lightingOverride, setLightingOverride] = useState<TimeOfDayLighting | null>(null);
     const [visualState, setVisualState] = useState<CompanionVisualState>("idle");
     const [quietTogether, setQuietTogether] = useState(false);
@@ -238,7 +239,7 @@ export function LivingSanctuaryCanvas({
 
     const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion;
     const activeLighting: TimeOfDayLighting =
-        lightingOverride ?? resolveTimeOfDay(new Date().getHours());
+        lightingOverride ?? resolveTimeOfDay(clockHour);
     const palette = manifest.lighting[activeLighting];
     const showingWorryFireStill =
         !hideBackdrop && manifest.backdropKind === "worry_fire";
@@ -261,6 +262,27 @@ export function LivingSanctuaryCanvas({
             mounted = false;
             sub.remove();
             if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout> | null = null;
+        const scheduleNextHour = () => {
+            const now = new Date();
+            const msUntilNextHour =
+                (60 - now.getMinutes()) * 60_000 -
+                now.getSeconds() * 1000 -
+                now.getMilliseconds() +
+                50;
+            timeout = setTimeout(() => {
+                setClockHour(new Date().getHours());
+                scheduleNextHour();
+            }, Math.max(msUntilNextHour, 250));
+        };
+        setClockHour(new Date().getHours());
+        scheduleNextHour();
+        return () => {
+            if (timeout) clearTimeout(timeout);
         };
     }, []);
 
@@ -391,7 +413,13 @@ export function LivingSanctuaryCanvas({
 
     return (
         <View style={[styles.container, fillParent && styles.containerFill, hideBackdrop && styles.containerOverlay]}>
-            <View style={[styles.stage, fillParent && styles.stageFill]}>
+            <View
+                style={[
+                    styles.stage,
+                    fillParent && styles.stageFill,
+                    showingWorryFireStill && styles.stagePortrait,
+                ]}
+            >
                 {!hideBackdrop && (
                     <SanctuaryBackdropPlate
                         kind={manifest.backdropKind ?? "cabin_plate"}
@@ -538,6 +566,12 @@ const styles = StyleSheet.create({
         minHeight: 276,
         position: "relative",
         justifyContent: "space-between",
+    },
+    stagePortrait: {
+        width: "100%",
+        aspectRatio: 9 / 16,
+        minHeight: 420,
+        backgroundColor: "#0D132B",
     },
     stageFill: {
         flex: 1,

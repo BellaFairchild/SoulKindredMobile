@@ -98,20 +98,19 @@ export function ensureWorryFireFlamePivot(root: THREE.Object3D): THREE.Object3D 
     const fire = root.getObjectByName(WORRY_FIRE_FLAME_NODE);
     if (!fire?.parent) return null;
 
+    root.updateMatrixWorld(true);
+    const parent = fire.parent;
     const pivot = new THREE.Group();
     pivot.name = WORRY_FIRE_FLAME_PIVOT_NAME;
-    pivot.position.set(
+    const pivotLocal = new THREE.Vector3(
         WORRY_FIRE_FLAME_PIVOT[0],
         WORRY_FIRE_FLAME_PIVOT[1],
         WORRY_FIRE_FLAME_PIVOT[2]
     );
-    fire.parent.add(pivot);
-    pivot.add(fire);
-    fire.position.set(
-        -WORRY_FIRE_FLAME_PIVOT[0],
-        -WORRY_FIRE_FLAME_PIVOT[1],
-        -WORRY_FIRE_FLAME_PIVOT[2]
-    );
+    parent.worldToLocal(pivotLocal);
+    pivot.position.copy(pivotLocal);
+    parent.add(pivot);
+    pivot.attach(fire);
     return pivot;
 }
 
