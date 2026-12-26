@@ -105,6 +105,12 @@ function createFakeAdapter(options = {}) {
                     load.unloaded = true;
                 },
                 async setVolume(nextVolume) {
+                    if (options.holdVolume) {
+                        await options.holdVolume;
+                    }
+                    if (options.failVolume) {
+                        throw new Error("volume failed");
+                    }
                     load.volume = nextVolume;
                 },
             };
@@ -186,6 +192,58 @@ test("switching tracks stops the previous loop so only one owner plays", async (
     expect(loads[0].unloaded).toBe(true);
     expect(loads[1].unloaded).toBe(false);
     expect(controller.getState().sceneId).toBe("worry_fire");
+});
+
+test("cancelled play does not record an audio error", async () => {
+    let release;
+    const hold = new Promise((resolveHold) => {
+        release = resolveHold;
+    });
+    const { adapter, loads } = createFakeAdapter({ hold });
+    const controller = new SanctuaryAmbientController(adapter, () => 1);
+
+    const playPromise = controller.play("companion_cabin");
+    for (let i = 0; i < 20 && loads.length === 0; i += 1) {
+        await Promise.resolve();
+    }
+    await controller.stop("scene_exit");
+    release();
+    expect(await playPromise).toBe(false);
+    expect(controller.getState()).toMatchObject({
+        playing: false,
+        lastError: null,
+        lastStopReason: "scene_exit",
+    });
+});
+
+test("stale volume failure does not stop a newer loop", async () => {
+    let releaseVolume;
+    const holdVolume = new Promise((resolveHold) => {
+        releaseVolume = resolveHold;
+    });
+    const { adapter, loads } = createFakeAdapter({ holdVolume, failVolume: true });
+    const controller = new SanctuaryAmbientController(adapter, () => 1);
+
+    expect(await controller.play("companion_cabin")).toBe(true);
+    const staleVolume = controller.setVolume(0.4);
+    expect(await controller.play("worry_fire")).toBe(true);
+    releaseVolume();
+    await staleVolume;
+    expect(controller.getState()).toMatchObject({
+        playing: true,
+        sceneId: "worry_fire",
+        lastError: null,
+    });
+    expect(loads[1].unloaded).toBe(false);
+});
+
+test("volume set before playback is kept for the next opt-in", async () => {
+    const { adapter, loads } = createFakeAdapter();
+    const controller = new SanctuaryAmbientController(adapter, () => 1);
+    await controller.setVolume(0.4);
+    expect(controller.getState().volume).toBe(0.4);
+    expect(await controller.play("reflection_lake")).toBe(true);
+    expect(loads[0].volume).toBe(0.4);
 });
 
 test("stop during an in-flight load cancels stale playback", async () => {
@@ -272,7 +330,11 @@ test("Journeys, Get Help, auth, and app layout wire silence-by-default lifecycle
     expect(layoutSource).toContain("SanctuaryAmbientLifecycle");
     expect(scenesSource).toContain("rainlight-study");
     expect(scenesSource).toContain("cozy_desk");
+    const hookSource = readFileSync(resolve("src/hooks/useSanctuaryAmbient.ts"), "utf8");
+    expect(hookSource).toContain('lastError === "unavailable"');
+    expect(hookSource).toContain("getState().playing");
     expect(playerSource).toContain("generation");
+    expect(playerSource).toContain("this.handle !== handle");
     expect(playerSource).toContain("staysActiveInBackground: false");
     expect(playerSource).toContain("allowsRecordingIOS: false");
     expect(catalogSource).not.toMatch(/https?:\/\/freesound\.org\/.*\.mp3/);

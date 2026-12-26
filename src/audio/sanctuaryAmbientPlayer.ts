@@ -143,14 +143,23 @@ export class SanctuaryAmbientController {
                 return false;
             }
             this.handle = handle;
+            const latestVolume = this.state.volume;
             this.state = {
                 playing: true,
                 sceneId,
                 loopId: loop.id,
-                volume: nextVolume,
+                volume: latestVolume,
                 lastError: null,
                 lastStopReason: null,
             };
+            if (latestVolume !== nextVolume) {
+                await handle.setVolume(latestVolume);
+            }
+            if (generation !== this.generation) {
+                await unloadHandle(handle);
+                if (this.handle === handle) this.handle = null;
+                return false;
+            }
             return true;
         } catch {
             if (generation !== this.generation) return false;
@@ -170,10 +179,13 @@ export class SanctuaryAmbientController {
     async setVolume(volume: number): Promise<void> {
         const nextVolume = clampSanctuaryAmbientVolume(volume);
         this.state = { ...this.state, volume: nextVolume };
-        if (!this.handle) return;
+        const handle = this.handle;
+        const generation = this.generation;
+        if (!handle) return;
         try {
-            await this.handle.setVolume(nextVolume);
+            await handle.setVolume(nextVolume);
         } catch {
+            if (generation !== this.generation || this.handle !== handle) return;
             await this.stop("audio_error");
             this.state = { ...this.state, lastError: "unavailable" };
         }

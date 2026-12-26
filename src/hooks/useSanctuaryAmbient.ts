@@ -22,6 +22,7 @@ export function useSanctuaryAmbient(sceneId: string) {
     volumeRef.current = volume;
     const sceneIdRef = useRef(sceneId);
     sceneIdRef.current = sceneId;
+    const uiEpochRef = useRef(0);
 
     const resetOff = useCallback((message = "") => {
         setAmbientOn(false);
@@ -30,13 +31,17 @@ export function useSanctuaryAmbient(sceneId: string) {
 
     const stopAndReset = useCallback(
         async (reason: "scene_exit" | "app_background" | "account_switch" | "sign_out" = "scene_exit") => {
+            const epoch = uiEpochRef.current;
             await stopSanctuaryAmbient(reason);
+            if (epoch !== uiEpochRef.current) return;
+            if (getSharedSanctuaryAmbientController().getState().playing) return;
             resetOff();
         },
         [resetOff],
     );
 
     useEffect(() => {
+        uiEpochRef.current += 1;
         resetOff();
         void stopSanctuaryAmbient("scene_exit");
     }, [sceneId, resetOff]);
@@ -66,32 +71,40 @@ export function useSanctuaryAmbient(sceneId: string) {
             return;
         }
         if (ambientOn) {
+            uiEpochRef.current += 1;
             await stopSanctuaryAmbient("scene_exit");
             resetOff();
             return;
         }
         setError("");
+        const epoch = ++uiEpochRef.current;
         const played = await getSharedSanctuaryAmbientController().play(
             sceneIdRef.current,
             volumeRef.current,
         );
+        if (epoch !== uiEpochRef.current) return;
+        const state = getSharedSanctuaryAmbientController().getState();
         if (!played) {
-            resetOff(AUDIO_UNAVAILABLE_COPY);
+            if (state.playing) return;
+            resetOff(state.lastError === "unavailable" ? AUDIO_UNAVAILABLE_COPY : "");
             return;
         }
+        if (volumeRef.current !== state.volume) {
+            await getSharedSanctuaryAmbientController().setVolume(volumeRef.current);
+        }
+        if (epoch !== uiEpochRef.current) return;
         setAmbientOn(true);
     }, [ambientOn, available, resetOff]);
 
     const setVolume = useCallback(async (nextVolume: number) => {
         setVolumeState(nextVolume);
         volumeRef.current = nextVolume;
-        if (!ambientOn) return;
         await getSharedSanctuaryAmbientController().setVolume(nextVolume);
         const state = getSharedSanctuaryAmbientController().getState();
-        if (!state.playing) {
+        if (state.lastError === "unavailable" && !state.playing) {
             resetOff(AUDIO_UNAVAILABLE_COPY);
         }
-    }, [ambientOn, resetOff]);
+    }, [resetOff]);
 
     return {
         available,
