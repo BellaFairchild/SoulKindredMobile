@@ -8,17 +8,25 @@ const config = getDefaultConfig(__dirname);
 config.resolver.assetExts.push('glb', 'gltf', 'png', 'jpg');
 config.resolver.sourceExts.push('jsx', 'js', 'ts', 'tsx', 'cjs', 'mjs');
 
-const PRIVATE_GIZMO_REQUEST = 'soulkindred-private-gizmo';
-const PRIVATE_GIZMO_FILE = path.resolve(__dirname, 'assets/private-local/gizmo.glb');
-const PRIVATE_GIZMO_STUB = path.resolve(__dirname, 'src/sanctuary/privateGizmoUnavailable.js');
+const PRIVATE_LOCAL_ASSETS = {
+    'soulkindred-private-gizmo': {
+        file: path.resolve(__dirname, 'assets/private-local/gizmo.glb'),
+        stub: path.resolve(__dirname, 'src/sanctuary/privateGizmoUnavailable.js'),
+    },
+    'soulkindred-private-warm-hearth-ember': {
+        file: path.resolve(__dirname, 'assets/private-local/warm_hearth_ember.glb'),
+        stub: path.resolve(__dirname, 'src/sanctuary/privateWarmHearthEmberUnavailable.js'),
+    },
+};
 
 const upstreamResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-    if (moduleName === PRIVATE_GIZMO_REQUEST) {
-        if (fs.existsSync(PRIVATE_GIZMO_FILE)) {
-            return { type: 'sourceFile', filePath: PRIVATE_GIZMO_FILE };
+    const privateAsset = PRIVATE_LOCAL_ASSETS[moduleName];
+    if (privateAsset) {
+        if (fs.existsSync(privateAsset.file)) {
+            return { type: 'sourceFile', filePath: privateAsset.file };
         }
-        return { type: 'sourceFile', filePath: PRIVATE_GIZMO_STUB };
+        return { type: 'sourceFile', filePath: privateAsset.stub };
     }
     if (typeof upstreamResolveRequest === 'function') {
         return upstreamResolveRequest(context, moduleName, platform);

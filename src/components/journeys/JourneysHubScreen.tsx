@@ -16,6 +16,7 @@ import { useTheme } from "@/context/AppTheme";
 import { Action, Copy, Screen } from "@/components/beta/Parts";
 import { getDeviceTimeZone } from "@/lib/checkinQueue";
 import { LivingSanctuaryViewport } from "@/sanctuary/LivingSanctuaryViewport";
+import { useAuroraAccountData } from "@/hooks/useAuroraAccountData";
 import {
     getSceneManifest,
     type CompanionVisualState,
@@ -48,6 +49,7 @@ export function JourneysHubScreen() {
     const profile = useQuery(api.users.getUser);
     const activeCompanion = useQuery(api.companions.getActive);
     const hub = useQuery(api.journeys.getHubSummary, { timeZone });
+    const account = useAuroraAccountData();
 
     const recordRitual = useMutation(api.journeys.recordJourneyRitual);
     const startCoPresence = useMutation(api.journeys.startCoPresence);
@@ -252,6 +254,9 @@ export function JourneysHubScreen() {
                 equippedPropIds={
                     hub?.boutique.filter((item) => item.equipped).map((item) => item.id) ?? []
                 }
+                signedInUserId={account.userId}
+                hubUserId={account.hub?.userId ?? null}
+                ownedKeepsakes={account.hub?.keepsakes ?? null}
                 externalStateCue={cue}
             />
 

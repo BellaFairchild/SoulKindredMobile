@@ -13,6 +13,9 @@ import { WORRY_FIRE_STILL_MODULES } from "./worryFireStillModules";
 export type LivingSanctuaryViewportProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
     quietTogether?: boolean;
+    signedInUserId?: string | null;
+    hubUserId?: string | null;
+    ownedKeepsakes?: readonly { id: string; earned?: boolean; equipped?: boolean }[] | null;
 };
 
 export function LivingSanctuaryViewport({
@@ -21,6 +24,9 @@ export function LivingSanctuaryViewport({
     lowPowerMode = false,
     equippedPropIds,
     quietTogether = false,
+    signedInUserId,
+    hubUserId,
+    ownedKeepsakes,
     ...rest
 }: LivingSanctuaryViewportProps) {
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
@@ -79,6 +85,9 @@ export function LivingSanctuaryViewport({
             lowPowerMode={lowPowerMode}
             equippedPropIds={equippedPropIds}
             quietTogether={quietTogether}
+            signedInUserId={signedInUserId}
+            hubUserId={hubUserId}
+            ownedKeepsakes={ownedKeepsakes}
             onFatalFallback={() => setWebglFailed(true)}
         />
     );
