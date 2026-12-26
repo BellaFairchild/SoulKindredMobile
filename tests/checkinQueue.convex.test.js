@@ -4,6 +4,7 @@ import schema from "../convex/schema";
 import { api } from "../convex/_generated/api";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 const modules = import.meta.glob("../convex/**/*.{ts,js}");
 
 const { storage, records } = vi.hoisted(() => {
@@ -231,7 +232,7 @@ test("development sync stays on the local Convex test harness and never deploys"
     const workflowsDir = new URL("../.github/workflows", import.meta.url);
     if (existsSync(workflowsDir)) {
         for (const name of readdirSync(workflowsDir)) {
-            const body = readFileSync(join(workflowsDir.pathname, name), "utf8");
+            const body = readFileSync(join(fileURLToPath(workflowsDir), name), "utf8");
             expect(body).not.toMatch(/convex\s+deploy|npx convex deploy/i);
         }
     }

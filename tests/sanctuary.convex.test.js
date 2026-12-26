@@ -27,7 +27,6 @@ import {
 } from "../src/sanctuary/focusHearthAssets";
 import {
     clampCameraSwayDegrees,
-    clampSanctuaryDpr,
     decideSanctuaryRenderer,
     manifestHasBundledGlb,
     resolveBoutiqueMarkerRadius,
@@ -368,10 +367,14 @@ test("Quiet Together battery-saver stays in 3D at 30 fps instead of dropping to 
     expect(resolveSanctuaryFrameRate({ batterySaver: true })).toBe(30);
 });
 
-test("pixel ratio, camera sway, and Quiet Together frame-rate caps stay inside mobile limits", () => {
-    expect(clampSanctuaryDpr(3)).toBe(1.5);
-    expect(clampSanctuaryDpr(0.5)).toBe(1);
-    expect(clampSanctuaryDpr(1.25)).toBe(1.25);
+test("native sanctuary leaves fixed Expo GL drawing-buffer sizing to Fiber", () => {
+    const source = readFileSync(resolve("src/sanctuary/LivingSanctuary3DCanvas.tsx"), "utf8");
+    expect(source).toContain('from "@react-three/fiber/native"');
+    // Never apply a web-style DPR override to the fixed native buffer.
+    expect(source).not.toMatch(/\b(?:setPixelRatio|setDpr)\s*\(|\bdpr\s*=/);
+});
+
+test("camera sway and Quiet Together frame-rate caps stay inside mobile limits", () => {
     expect(clampCameraSwayDegrees(4)).toBe(2);
     expect(clampCameraSwayDegrees(1.5)).toBe(1.5);
     expect(resolveSanctuaryFrameRate({ quietTogether: true })).toBe(30);
