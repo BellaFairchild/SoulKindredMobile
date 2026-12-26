@@ -44,9 +44,12 @@ export function formatQuietTogetherClock(totalSeconds: number): string {
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-export function timerCueLabel(phase: QuietTogetherPhase): "Tap to start" | "Tap to pause" | "Tap to resume" {
+export function timerCueLabel(
+    phase: QuietTogetherPhase,
+    remaining = 1,
+): "Tap to start" | "Tap to pause" | "Tap to resume" | "Tap to finish" {
     if (phase === "running") return "Tap to pause";
-    if (phase === "paused") return "Tap to resume";
+    if (phase === "paused") return remaining <= 0 ? "Tap to finish" : "Tap to resume";
     return "Tap to start";
 }
 

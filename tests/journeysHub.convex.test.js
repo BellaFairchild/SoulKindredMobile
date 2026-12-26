@@ -110,6 +110,7 @@ test("Quiet Together widget shows the countdown, pause cues, duration radios, an
     expect(timerCueLabel("ready")).toBe("Tap to start");
     expect(timerCueLabel("running")).toBe("Tap to pause");
     expect(timerCueLabel("paused")).toBe("Tap to resume");
+    expect(timerCueLabel("paused", 0)).toBe("Tap to finish");
     expect(primarySessionLabel("ready")).toBe("Start");
     expect(primarySessionLabel("running")).toBe("End gently");
     expect(primarySessionLabel("paused")).toBe("End gently");
@@ -282,6 +283,7 @@ test("failed completion at the planned duration stays paused and does not auto-r
     expect(restored.completeInFlight).toBe(false);
     expect(restored.elapsedSeconds).toBe(15 * 60);
     expect(remainingSeconds(restored)).toBe(0);
+    expect(timerCueLabel(restored.phase, remainingSeconds(restored))).toBe("Tap to finish");
     expect(shouldAutoComplete(restored)).toBe(false);
     expect(tickTimer(restored).elapsedSeconds).toBe(15 * 60);
 
@@ -324,4 +326,6 @@ test("Journeys hub copy stays free of em-dashes and keeps account-backed sanctua
     expect(hubSource).toContain("timerResultBelongsToAccount");
     const ambient = readFileSync(resolve("src/services/voice/livekitTransport.ts"), "utf8");
     expect(ambient).toContain("playGeneration");
+    expect(ambient).toContain("const generation = ++this.playGeneration");
+    expect(ambient).toContain("unloadCurrentSound");
 });

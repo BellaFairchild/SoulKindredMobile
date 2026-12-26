@@ -49,8 +49,9 @@ export class AmbientSoundscapePlayer {
     private playGeneration = 0;
 
     async play(track: AmbientSoundscape, volume = 0.25): Promise<boolean> {
-        await this.stop();
-        const generation = this.playGeneration;
+        const generation = ++this.playGeneration;
+        await this.unloadCurrentSound();
+        if (generation !== this.playGeneration) return false;
         this.activeTrack = track;
         if (track === "none") return true;
         if (track !== "beach_waves") {
@@ -82,6 +83,10 @@ export class AmbientSoundscapePlayer {
     async stop(): Promise<void> {
         this.playGeneration += 1;
         this.activeTrack = "none";
+        await this.unloadCurrentSound();
+    }
+
+    private async unloadCurrentSound(): Promise<void> {
         if (!this.sound) return;
         const current = this.sound;
         this.sound = null;

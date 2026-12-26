@@ -48,7 +48,7 @@ export function QuietTogetherWidget({
     onToggleAmbient,
 }: QuietTogetherWidgetProps) {
     const palette = livingSanctuaryPalette(isDark);
-    const cue = timerCueLabel(timer.phase);
+    const cue = timerCueLabel(timer.phase, remainingSeconds(timer));
     const primaryLabel = primarySessionLabel(timer.phase);
     const clock = formatQuietTogetherClock(remainingSeconds(timer));
     const sessionLocked = timer.phase !== "ready" || timer.startInFlight || busy;
