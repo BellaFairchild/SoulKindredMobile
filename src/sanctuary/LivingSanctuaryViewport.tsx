@@ -8,6 +8,7 @@ import { LivingSanctuary3DCanvas } from "./LivingSanctuary3DCanvas";
 import { COMPANION_CABIN_MANIFEST } from "./sceneManifest";
 import { decideSanctuaryRenderer, manifestHasBundledGlb } from "./sanctuaryRenderer";
 import { FOCUS_HEARTH_STILL_MODULES } from "./focusHearthStillModules";
+import { WORRY_FIRE_STILL_MODULES } from "./worryFireStillModules";
 
 export type LivingSanctuaryViewportProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -55,8 +56,9 @@ export function LivingSanctuaryViewport({
         quietTogether,
     });
 
-    // Keep Focus Hearth stills in the Metro graph for 2D fallbacks and share cards.
+    // Keep Focus Hearth and Worry Fire stills in the Metro graph for 2D fallbacks.
     void FOCUS_HEARTH_STILL_MODULES;
+    void WORRY_FIRE_STILL_MODULES;
 
     if (!decision.useSpatial3D) {
         return (

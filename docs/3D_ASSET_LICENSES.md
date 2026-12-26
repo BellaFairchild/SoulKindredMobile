@@ -20,7 +20,16 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | :--- | :--- |
 | Owner / public name | Geekett |
 | Source | Custom 3D scenes commissioned via Fiverr artist with commercial rights owned by Geekett; baked lighting from artist source GLBs, optimized with `gltf-transform` + JPEG/PNG textures (no Draco/KTX2/WebP). 1.52 MB, 22,061 triangles, 7 draw calls. |
-| Runtime notes | Worry Fire camping night sanctuary. JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. |
+| Runtime notes | Worry Fire camping night sanctuary. JPEG for opaque maps, PNG for maps with real transparency; all 1024×1024. Loads with standard `useGLTF` on `expo-gl`. Gentle runtime flame flicker and a single-draw-call ember effect are added in the app, not inside this GLB. |
+
+## Worry Fire stills (`assets/images/sanctuaries/worry-fire/`)
+
+| Field | Record |
+| :--- | :--- |
+| Files | `worry_fire_dawn.jpg`, `worry_fire_day.jpg`, `worry_fire_dusk.jpg`, `worry_fire_night.jpg` |
+| Owner / public name | Geekett |
+| Source | 1080×1920 portrait JPEG stills of the Worry Fire camping scene. Commercial rights owned by Geekett. Dawn, day, and dusk were derived by recolouring the Fiverr artist's original camping scene sky texture. Night is unchanged from that original scene. No AI art used. |
+| Runtime notes | Time-of-day 2D fallbacks for weak phones, reduced motion, web, and WebGL error recovery. No companion, journal, mood, or account data is present in the stills. |
 
 ## `assets/models/sanctuaries/reflection_lake_logcabin_jpeg.glb`
 

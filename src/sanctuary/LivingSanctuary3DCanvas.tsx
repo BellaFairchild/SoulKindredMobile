@@ -32,6 +32,7 @@ import {
     resolveSanctuaryFrameRate,
 } from "./sanctuaryRenderer";
 import { convertSanctuaryMaterialsToUnlit } from "./sanctuaryMaterials";
+import { WorryFireCampfireFx } from "./WorryFireCampfireFx";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -211,9 +212,11 @@ function pulseFlameMaterial(root: THREE.Object3D, reducedMotion: boolean, elapse
 function SanctuaryModel({
     moduleId,
     reducedMotion,
+    sceneId,
 }: {
     moduleId: number;
     reducedMotion: boolean;
+    sceneId: string;
 }) {
     const gltf = useGLTF(moduleId as unknown as string, false, false);
     const runtimeScene = useMemo(() => cloneSceneForRuntime(gltf.scene), [gltf.scene]);
@@ -228,7 +231,14 @@ function SanctuaryModel({
         pulseFlameMaterial(runtimeScene, reducedMotion, clock.elapsedTime);
     });
 
-    return <primitive object={runtimeScene} />;
+    return (
+        <>
+            <primitive object={runtimeScene} />
+            {sceneId === "worry_fire" ? (
+                <WorryFireCampfireFx scene={runtimeScene} animate={!reducedMotion} />
+            ) : null}
+        </>
+    );
 }
 
 function CompanionAnchor({ position }: { position: Vec3 }) {
@@ -334,7 +344,12 @@ function SanctuaryScene({
             <ContextLossGuard onLost={onLost} />
             <ManifestCamera key={manifest.sceneId} rig={rig} reducedMotion={reducedMotion} />
             <SceneLights lighting={lighting} />
-            <SanctuaryModel key={moduleId} moduleId={moduleId} reducedMotion={reducedMotion} />
+            <SanctuaryModel
+                key={moduleId}
+                moduleId={moduleId}
+                reducedMotion={reducedMotion}
+                sceneId={manifest.sceneId}
+            />
             <CompanionAnchor position={anchors.companion} />
             <BoutiquePropAnchors
                 anchors={anchors.boutiqueProps}

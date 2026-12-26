@@ -21,6 +21,7 @@ import {
     type TimeOfDayLighting,
 } from "@/sanctuary/sceneManifest";
 import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/companionCatalog";
+import { resolveWorryFireStillModule } from "./worryFireStillModules";
 
 const CABIN_PLATE = require("../../assets/images/cabin_final.png");
 
@@ -44,7 +45,13 @@ type Props = LivingSanctuaryCanvasProps;
 
 const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
 
-function SanctuaryBackdropPlate({ kind }: { kind: SceneBackdropKind }) {
+function SanctuaryBackdropPlate({
+    kind,
+    timeOfDay,
+}: {
+    kind: SceneBackdropKind;
+    timeOfDay: TimeOfDayLighting;
+}) {
     if (kind === "cabin_plate") {
         return (
             <Image
@@ -86,37 +93,13 @@ function SanctuaryBackdropPlate({ kind }: { kind: SceneBackdropKind }) {
 
     if (kind === "worry_fire") {
         return (
-            <View style={styles.plateImage}>
-                <LinearGradient
-                    colors={["#090D1F", "#1A1636", "#311B2E", "#1A1216"]}
-                    style={StyleSheet.absoluteFill}
-                />
-                <Svg
-                    width="100%"
-                    height="100%"
-                    viewBox="0 0 360 280"
-                    preserveAspectRatio="none"
-                    style={StyleSheet.absoluteFill}
-                >
-                    <Circle cx={62} cy={46} r={1.8} fill="#E2E8F0" />
-                    <Circle cx={142} cy={32} r={1.4} fill="#FDE68A" />
-                    <Circle cx={245} cy={52} r={2} fill="#E2E8F0" />
-                    <Circle cx={308} cy={38} r={1.5} fill="#C4B5FD" />
-                    <Path
-                        d="M0 165 Q95 130 190 158 T360 150 L360 280 L0 280 Z"
-                        fill="rgba(15, 13, 24, 0.86)"
-                    />
-                    <Ellipse cx={124} cy={196} rx={48} ry={16} fill="rgba(251, 146, 60, 0.22)" />
-                    <Path
-                        d="M124 134 C138 154 148 168 140 186 C134 196 114 196 108 186 C100 168 112 152 124 134 Z"
-                        fill="rgba(251, 146, 60, 0.78)"
-                    />
-                    <Path
-                        d="M124 154 C132 166 135 176 131 184 C127 190 121 190 117 184 C113 176 116 166 124 154 Z"
-                        fill="rgba(254, 240, 138, 0.88)"
-                    />
-                </Svg>
-            </View>
+            <Image
+                source={resolveWorryFireStillModule(timeOfDay)}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+                accessibilityLabel={`Worry Fire ${timeOfDay} campfire`}
+                style={styles.plateImage}
+            />
         );
     }
 
@@ -407,17 +390,24 @@ export function LivingSanctuaryCanvas({
     return (
         <View style={[styles.container, fillParent && styles.containerFill, hideBackdrop && styles.containerOverlay]}>
             <View style={[styles.stage, fillParent && styles.stageFill]}>
-                {!hideBackdrop && <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />}
+                {!hideBackdrop && (
+                    <SanctuaryBackdropPlate
+                        kind={manifest.backdropKind ?? "cabin_plate"}
+                        timeOfDay={activeLighting}
+                    />
+                )}
 
                 {/* Atmospheric time-of-day lighting tint */}
-                <LinearGradient
-                    pointerEvents="none"
-                    colors={[palette.topTint, palette.bottomTint]}
-                    style={StyleSheet.absoluteFill}
-                />
+                {manifest.backdropKind !== "worry_fire" && (
+                    <LinearGradient
+                        pointerEvents="none"
+                        colors={[palette.topTint, palette.bottomTint]}
+                        style={StyleSheet.absoluteFill}
+                    />
+                )}
 
                 {/* Soft animated sanctuary glow */}
-                {manifest.anchors.hearthGlow && (
+                {manifest.anchors.hearthGlow && manifest.backdropKind !== "worry_fire" && (
                     <Animated.View
                         pointerEvents="none"
                         style={[
