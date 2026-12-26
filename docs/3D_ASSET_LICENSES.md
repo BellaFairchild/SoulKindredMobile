@@ -69,3 +69,12 @@ The tiny-first-download target ships only the optimized Cabin and static fallbac
 The seven sets under `assets/images/sanctuaries/artwork/` are AI-generated illustrations created for Soul Kindred from Geekett Studio's approved art direction, with no interface baked into the pixels. They are illustrations, not screenshots or replacements for a 3D world, its camera, or the selected companion. Keep this distinction in marketing and in the app.
 
 Each world has a 1280 × 720 hero, 640 × 360 desktop card and 480 × 600 mobile card. The local, URL-free JPEGs total approximately 2.25 MB. Home uses Cabin and Journey cover art; World Map shows all seven sets and opens each hero. Moonflower Nook, Rainlight Study, Beach Bungalow, and Lake Cabin appear as artwork only, without new live entry points. Existing 3D scene files and static fallback posters are unchanged.
+
+
+## Kindred Critters Meshy models
+
+The five approved Critters models were generated using Meshy's paid private generation setting from SoulKindred's approved concept direction on December 23, 2026. See [Meshy model ownership](https://help.meshy.ai/en/articles/10137554-what-is-the-ownership-of-the-generated-models) for the applicable input-rights conditions.
+
+Only the [rendered JPEG previews and asset guide](../assets/images/critters/) are included here. The private archive retains the original and optimized asset data separately; no additional third-party reuse or redistribution license is granted. All five mobile copies were imported and rendered in Blender, are under 2 MB each, and have no rig or animation. Android rendering, placement and performance remain unverified.
+
+**Private asset policy:** For new SoulKindred 3D assets, keep full-resolution sources, editable model files, and optimized GLBs in the owner's private archive. Put only approved previews, filenames, measurements and integration notes in the public repository. Never publish private download or access links. Public distribution of a specific model requires separate owner approval. Do not automatically remove legacy tracked files or compromise existing app behavior.
