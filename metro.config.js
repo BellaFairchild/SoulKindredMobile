@@ -17,6 +17,10 @@ const PRIVATE_LOCAL_ASSETS = {
         file: path.resolve(__dirname, 'assets/private-local/warm_hearth_ember.glb'),
         stub: path.resolve(__dirname, 'src/sanctuary/privateWarmHearthEmberUnavailable.js'),
     },
+    'soulkindred-private-aria-cabin': {
+        file: path.resolve(__dirname, 'assets/private-local/aria_cabin.glb'),
+        stub: path.resolve(__dirname, 'src/sanctuary/privateAriaCabinUnavailable.js'),
+    },
 };
 
 const upstreamResolveRequest = config.resolver.resolveRequest;

@@ -60,7 +60,7 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 
 ## Private local overlay (`assets/private-local/`)
 
-Optional private models, starting with Gizmo and Warm Hearth Ember, stay on Geekett's machine in `assets/private-local/`. Public GitHub keeps only the README and `manifest.json` stub. Private GLBs, archives, credentials, and download locations are gitignored and must not be committed. Missing files skip safely in CI and public `expo export` builds. Warm Hearth Ember uses the gitignored local file `warm_hearth_ember.glb` and appears on the Cabin mantel only after confirmed account ownership of `warm_ember_ash`.
+Optional private models, starting with Gizmo, Warm Hearth Ember, and Aria, stay on Geekett's machine in `assets/private-local/`. Public GitHub keeps only the README and `manifest.json` stub. Private GLBs, archives, credentials, and download locations are gitignored and must not be committed. Missing files skip safely in CI and public `expo export` builds. Warm Hearth Ember uses the gitignored local file `warm_hearth_ember.glb` and appears on the Cabin mantel only after confirmed account ownership of `warm_ember_ash`. Aria uses the gitignored local file `aria_cabin.glb`, stays hidden until Show Aria is chosen, and sits in the approved Cabin armchair without moving the chair, mantel, or camera.
 
 ## Distribution and sound assets (growth plan)
 

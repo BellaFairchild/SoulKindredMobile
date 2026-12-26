@@ -47,6 +47,12 @@ import {
     type WarmHearthEmberAccountSnapshot,
     type WarmHearthEmberKeepsakeRecord,
 } from "./warmHearthEmberCabin";
+import { AriaCabinCompanion } from "./AriaCabinCompanion";
+import {
+    ARIA_DEFAULT_VISIBLE,
+    resolveAriaCabinPreview,
+} from "./ariaCabinRig";
+import { resolvePrivateAriaCabinGlbModule } from "./privateAriaCabinModule";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
     equippedPropIds?: readonly string[];
@@ -326,6 +332,9 @@ function SanctuaryScene({
     gizmoVisible,
     warmHearthEmberModuleId,
     warmHearthEmberVisible,
+    ariaModuleId,
+    ariaVisible,
+    ariaAnimate,
 }: {
     manifest: SceneManifest;
     cameraRig: CameraRig;
@@ -340,6 +349,9 @@ function SanctuaryScene({
     gizmoVisible: boolean;
     warmHearthEmberModuleId: number | null;
     warmHearthEmberVisible: boolean;
+    ariaModuleId: number | null;
+    ariaVisible: boolean;
+    ariaAnimate: boolean;
 }) {
     const rig = cameraRig;
     const anchors = manifest.worldAnchors!;
@@ -357,6 +369,11 @@ function SanctuaryScene({
                 sceneId={manifest.sceneId}
             />
             <CompanionAnchor position={anchors.companion} />
+            <AriaCabinCompanion
+                moduleId={ariaModuleId}
+                visible={ariaVisible}
+                animate={ariaAnimate}
+            />
             <GizmoCabinPet moduleId={gizmoModuleId} visible={gizmoVisible} />
             <WarmHearthEmberKeepsake
                 moduleId={warmHearthEmberModuleId}
@@ -407,6 +424,13 @@ export function LivingSanctuary3DCanvas({
         assetAvailable: gizmoModuleId != null,
         visible: gizmoVisible,
     });
+    const ariaModuleId = resolvePrivateAriaCabinGlbModule();
+    const [ariaVisible, setAriaVisible] = useState(ARIA_DEFAULT_VISIBLE);
+    const ariaPreview = resolveAriaCabinPreview({
+        sceneId: manifest.sceneId,
+        assetAvailable: ariaModuleId != null,
+        visible: ariaVisible,
+    });
     const warmHearthEmberModuleId = resolvePrivateWarmHearthEmberGlbModule();
     const warmHearthEmberAccount: WarmHearthEmberAccountSnapshot = {
         signedInUserId,
@@ -442,6 +466,7 @@ export function LivingSanctuary3DCanvas({
         fallbackOnce.current = false;
         setWebglFailed(false);
         setGizmoVisible(GIZMO_DEFAULT_VISIBLE);
+        setAriaVisible(ARIA_DEFAULT_VISIBLE);
     }, [manifest.sceneId]);
 
     useEffect(() => {
@@ -536,6 +561,9 @@ export function LivingSanctuary3DCanvas({
                                 warmHearthEmberVisible={shouldRenderWarmHearthEmberInCabin(
                                     warmHearthEmberDisplay
                                 )}
+                                ariaModuleId={ariaModuleId}
+                                ariaVisible={ariaPreview.visible}
+                                ariaAnimate={!calmMotion}
                             />
                         </Canvas>
                         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
@@ -555,6 +583,13 @@ export function LivingSanctuary3DCanvas({
                                 onToggleGizmo={
                                     gizmoPreview.showToggle
                                         ? () => setGizmoVisible((current) => !current)
+                                        : undefined
+                                }
+                                ariaPreviewAvailable={ariaPreview.showToggle}
+                                ariaVisible={ariaPreview.visible}
+                                onToggleAria={
+                                    ariaPreview.showToggle
+                                        ? () => setAriaVisible((current) => !current)
                                         : undefined
                                 }
                             />

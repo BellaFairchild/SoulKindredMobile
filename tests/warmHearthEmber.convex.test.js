@@ -406,6 +406,7 @@ test("private Warm Hearth Ember overlay fails safely when the GLB is missing and
     expect(manifest.assets.map((asset) => asset.localFileName)).toEqual([
         "gizmo.glb",
         "warm_hearth_ember.glb",
+        "aria_cabin.glb",
     ]);
     expect(manifest.assets[1].canonicalKeepsakeId).toBe("warm_ember_ash");
     expect(JSON.stringify(manifest)).not.toMatch(/https?:\/\//);

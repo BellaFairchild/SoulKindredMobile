@@ -39,6 +39,9 @@ export type LivingSanctuaryCanvasProps = {
     gizmoPreviewAvailable?: boolean;
     gizmoVisible?: boolean;
     onToggleGizmo?: () => void;
+    ariaPreviewAvailable?: boolean;
+    ariaVisible?: boolean;
+    onToggleAria?: () => void;
     externalStateCue?: {
         state: CompanionVisualState;
         copy: string;
@@ -234,6 +237,9 @@ export function LivingSanctuaryCanvas({
     gizmoPreviewAvailable = false,
     gizmoVisible = false,
     onToggleGizmo,
+    ariaPreviewAvailable = false,
+    ariaVisible = false,
+    onToggleAria,
     externalStateCue = null,
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
@@ -491,6 +497,19 @@ export function LivingSanctuaryCanvas({
                         >
                             <Text style={styles.hudChipText}>
                                 {gizmoVisible ? "Hide Gizmo" : "Show Gizmo"}
+                            </Text>
+                        </Pressable>
+                    ) : null}
+                    {ariaPreviewAvailable && onToggleAria ? (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: ariaVisible }}
+                            accessibilityLabel={ariaVisible ? "Hide Aria" : "Show Aria"}
+                            onPress={onToggleAria}
+                            style={[styles.hudChip, ariaVisible && styles.hudChipActive]}
+                        >
+                            <Text style={styles.hudChipText}>
+                                {ariaVisible ? "Hide Aria" : "Show Aria"}
                             </Text>
                         </Pressable>
                     ) : null}

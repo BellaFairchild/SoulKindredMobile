@@ -13,8 +13,11 @@ export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE = "warm_hearth_ember.glb";
 export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_REQUEST = "soulkindred-private-warm-hearth-ember";
 export const PRIVATE_LOCAL_WARM_HEARTH_EMBER_STUB =
     "src/sanctuary/privateWarmHearthEmberUnavailable.js";
+export const PRIVATE_LOCAL_ARIA_CABIN_FILE = "aria_cabin.glb";
+export const PRIVATE_LOCAL_ARIA_CABIN_REQUEST = "soulkindred-private-aria-cabin";
+export const PRIVATE_LOCAL_ARIA_CABIN_STUB = "src/sanctuary/privateAriaCabinUnavailable.js";
 
-export type PrivateLocalAssetId = "gizmo" | "warm_hearth_ember";
+export type PrivateLocalAssetId = "gizmo" | "warm_hearth_ember" | "aria_cabin";
 
 export type PrivateLocalAssetProbe = {
     assetId: PrivateLocalAssetId;
@@ -54,6 +57,12 @@ const PRIVATE_LOCAL_ASSETS: readonly PrivateLocalAssetSpec[] = [
         localFileName: PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE,
         request: PRIVATE_LOCAL_WARM_HEARTH_EMBER_REQUEST,
         stub: PRIVATE_LOCAL_WARM_HEARTH_EMBER_STUB,
+    },
+    {
+        assetId: "aria_cabin",
+        localFileName: PRIVATE_LOCAL_ARIA_CABIN_FILE,
+        request: PRIVATE_LOCAL_ARIA_CABIN_REQUEST,
+        stub: PRIVATE_LOCAL_ARIA_CABIN_STUB,
     },
 ];
 
@@ -100,6 +109,10 @@ export function privateLocalWarmHearthEmberAbsolutePath(rootDir: string): string
     return privateLocalAssetAbsolutePath(rootDir, PRIVATE_LOCAL_WARM_HEARTH_EMBER_FILE);
 }
 
+export function privateLocalAriaCabinAbsolutePath(rootDir: string): string {
+    return privateLocalAssetAbsolutePath(rootDir, PRIVATE_LOCAL_ARIA_CABIN_FILE);
+}
+
 function probeSpec(options: {
     spec: PrivateLocalAssetSpec;
     rootDir: string;
@@ -143,6 +156,16 @@ export function probePrivateLocalWarmHearthEmber(options: {
     return probePrivateLocalAsset({
         ...options,
         assetId: "warm_hearth_ember",
+    });
+}
+
+export function probePrivateLocalAriaCabin(options: {
+    rootDir: string;
+    fileExists?: FileExists;
+}): PrivateLocalAssetProbe {
+    return probePrivateLocalAsset({
+        ...options,
+        assetId: "aria_cabin",
     });
 }
 

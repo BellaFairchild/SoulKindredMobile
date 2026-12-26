@@ -20,6 +20,15 @@
       "sceneId": "companion_cabin",
       "optional": true,
       "requiresAccountOwnership": true
+    },
+    {
+      "id": "aria_cabin",
+      "kind": "kindred-rig",
+      "displayName": "Aria",
+      "localFileName": "aria_cabin.glb",
+      "sceneId": "companion_cabin",
+      "optional": true,
+      "defaultVisible": false
     }
   ]
 }
