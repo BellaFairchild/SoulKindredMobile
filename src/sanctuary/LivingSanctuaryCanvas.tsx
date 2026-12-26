@@ -23,6 +23,7 @@ import {
     type TimeOfDayLighting,
 } from "@/sanctuary/sceneManifest";
 import { getAppearancePreset, type AppearancePreset } from "../../convex/lib/companionCatalog";
+import { resolveWorryFireStillModule } from "./worryFireStillModules";
 
 const CABIN_PLATE = require("../../assets/images/cabin_final.png");
 
@@ -46,7 +47,13 @@ type Props = LivingSanctuaryCanvasProps;
 
 const LIGHTING_ORDER: readonly TimeOfDayLighting[] = ["dawn", "day", "dusk", "night"];
 
-function SanctuaryBackdropPlate({ kind }: { kind: SceneBackdropKind }) {
+function SanctuaryBackdropPlate({
+    kind,
+    timeOfDay,
+}: {
+    kind: SceneBackdropKind;
+    timeOfDay: TimeOfDayLighting;
+}) {
     if (kind === "cabin_plate") {
         return (
             <Image
@@ -88,37 +95,13 @@ function SanctuaryBackdropPlate({ kind }: { kind: SceneBackdropKind }) {
 
     if (kind === "worry_fire") {
         return (
-            <View style={styles.plateImage}>
-                <LinearGradient
-                    colors={["#090D1F", "#1A1636", "#311B2E", "#1A1216"]}
-                    style={StyleSheet.absoluteFill}
-                />
-                <Svg
-                    width="100%"
-                    height="100%"
-                    viewBox="0 0 360 280"
-                    preserveAspectRatio="none"
-                    style={StyleSheet.absoluteFill}
-                >
-                    <Circle cx={62} cy={46} r={1.8} fill="#E2E8F0" />
-                    <Circle cx={142} cy={32} r={1.4} fill="#FDE68A" />
-                    <Circle cx={245} cy={52} r={2} fill="#E2E8F0" />
-                    <Circle cx={308} cy={38} r={1.5} fill="#C4B5FD" />
-                    <Path
-                        d="M0 165 Q95 130 190 158 T360 150 L360 280 L0 280 Z"
-                        fill="rgba(15, 13, 24, 0.86)"
-                    />
-                    <Ellipse cx={124} cy={196} rx={48} ry={16} fill="rgba(251, 146, 60, 0.22)" />
-                    <Path
-                        d="M124 134 C138 154 148 168 140 186 C134 196 114 196 108 186 C100 168 112 152 124 134 Z"
-                        fill="rgba(251, 146, 60, 0.78)"
-                    />
-                    <Path
-                        d="M124 154 C132 166 135 176 131 184 C127 190 121 190 117 184 C113 176 116 166 124 154 Z"
-                        fill="rgba(254, 240, 138, 0.88)"
-                    />
-                </Svg>
-            </View>
+            <Image
+                source={resolveWorryFireStillModule(timeOfDay)}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+                accessibilityLabel={`Worry Fire ${timeOfDay} campfire`}
+                style={styles.plateImage}
+            />
         );
     }
 
@@ -249,6 +232,7 @@ export function LivingSanctuaryCanvas({
 }: Props) {
     const preset = useMemo(() => getAppearancePreset(appearancePresetId), [appearancePresetId]);
     const [systemReducedMotion, setSystemReducedMotion] = useState(false);
+    const [clockHour, setClockHour] = useState(() => new Date().getHours());
     const [lightingOverride, setLightingOverride] = useState<TimeOfDayLighting | null>(null);
     const [visualState, setVisualState] = useState<CompanionVisualState>("idle");
     const [quietTogether, setQuietTogether] = useState(false);
@@ -258,8 +242,10 @@ export function LivingSanctuaryCanvas({
     const artwork = manifest.previewArtworkId ? SANCTUARY_ARTWORK[manifest.previewArtworkId] : null;
     const reducedMotion = forceReducedMotion || lowPowerMode || systemReducedMotion || Boolean(artwork);
     const activeLighting: TimeOfDayLighting =
-        lightingOverride ?? resolveTimeOfDay(new Date().getHours());
+        lightingOverride ?? resolveTimeOfDay(clockHour);
     const palette = manifest.lighting[activeLighting];
+    const showingWorryFireStill =
+        !hideBackdrop && manifest.backdropKind === "worry_fire";
 
     const hearthAnim = useRef(new Animated.Value(0)).current;
     const breathAnim = useRef(new Animated.Value(0)).current;
@@ -279,6 +265,27 @@ export function LivingSanctuaryCanvas({
             mounted = false;
             sub.remove();
             if (timerRef.current) clearTimeout(timerRef.current);
+        };
+    }, []);
+
+    useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout> | null = null;
+        const scheduleNextHour = () => {
+            const now = new Date();
+            const msUntilNextHour =
+                (60 - now.getMinutes()) * 60_000 -
+                now.getSeconds() * 1000 -
+                now.getMilliseconds() +
+                50;
+            timeout = setTimeout(() => {
+                setClockHour(new Date().getHours());
+                scheduleNextHour();
+            }, Math.max(msUntilNextHour, 250));
+        };
+        setClockHour(new Date().getHours());
+        scheduleNextHour();
+        return () => {
+            if (timeout) clearTimeout(timeout);
         };
     }, []);
 
@@ -409,19 +416,24 @@ export function LivingSanctuaryCanvas({
 
     return (
         <View style={[styles.container, fillParent && styles.containerFill, hideBackdrop && styles.containerOverlay]}>
-            <View style={[styles.stage, artwork && styles.artworkStage, fillParent && styles.stageFill]}>
+            <View style={[
+                styles.stage,
+                artwork && styles.artworkStage,
+                showingWorryFireStill && styles.stagePortrait,
+                fillParent && styles.stageFill,
+            ]}>
                 {!hideBackdrop && (artwork ? (
                     <ExpoImage source={artwork.mobile} contentFit="cover" style={styles.plateImage}
                         accessible accessibilityRole="image" accessibilityLabel={artwork.description} />
-                ) : <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} />)}
+                ) : <SanctuaryBackdropPlate kind={manifest.backdropKind ?? "cabin_plate"} timeOfDay={activeLighting} />)}
 
-                {/* Atmospheric time-of-day lighting tint */}
-                {!artwork && (
+                {/* Skip tint on approved artwork and Worry Fire stills; preserve the live 3D overlay. */}
+                {!artwork && !showingWorryFireStill && (
                     <LinearGradient pointerEvents="none" colors={[palette.topTint, palette.bottomTint]} style={StyleSheet.absoluteFill} />
                 )}
 
                 {/* Soft animated sanctuary glow */}
-                {!artwork && manifest.anchors.hearthGlow && (
+                {!artwork && manifest.anchors.hearthGlow && !showingWorryFireStill && (
                     <Animated.View
                         pointerEvents="none"
                         style={[
@@ -559,6 +571,12 @@ const styles = StyleSheet.create({
         width: "100%",
         aspectRatio: 9 / 16,
         minHeight: 420,
+    },
+    stagePortrait: {
+        width: "100%",
+        aspectRatio: 9 / 16,
+        minHeight: 420,
+        backgroundColor: "#0D132B",
     },
     stageFill: {
         flex: 1,
