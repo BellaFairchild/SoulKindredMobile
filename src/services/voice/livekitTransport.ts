@@ -46,9 +46,12 @@ export async function requestVoiceMicrophonePermission(): Promise<"granted" | "d
 export class AmbientSoundscapePlayer {
     private sound: Audio.Sound | null = null;
     private activeTrack: AmbientSoundscape = "none";
+    private playGeneration = 0;
 
     async play(track: AmbientSoundscape, volume = 0.25): Promise<boolean> {
-        await this.stop();
+        const generation = ++this.playGeneration;
+        await this.unloadCurrentSound();
+        if (generation !== this.playGeneration) return false;
         this.activeTrack = track;
         if (track === "none") return true;
         if (track !== "beach_waves") {
@@ -61,6 +64,15 @@ export class AmbientSoundscapePlayer {
                 volume,
                 shouldPlay: true,
             });
+            if (generation !== this.playGeneration) {
+                try {
+                    await sound.stopAsync();
+                    await sound.unloadAsync();
+                } catch {
+                    // Ignore cleanup if stop raced with sound creation.
+                }
+                return false;
+            }
             this.sound = sound;
             return true;
         } catch {
@@ -69,10 +81,15 @@ export class AmbientSoundscapePlayer {
     }
 
     async stop(): Promise<void> {
+        this.playGeneration += 1;
+        this.activeTrack = "none";
+        await this.unloadCurrentSound();
+    }
+
+    private async unloadCurrentSound(): Promise<void> {
         if (!this.sound) return;
         const current = this.sound;
         this.sound = null;
-        this.activeTrack = "none";
         try {
             await current.stopAsync();
             await current.unloadAsync();

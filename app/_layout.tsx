@@ -77,6 +77,7 @@ import { Acme_400Regular } from '@expo-google-fonts/acme';
 import { CarterOne_400Regular } from '@expo-google-fonts/carter-one';
 import { Lora_400Regular } from '@expo-google-fonts/lora';
 import { Angkor_400Regular } from '@expo-google-fonts/angkor';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito';
 
 import { AuthProvider } from '@/context/AuthContext';
 import { OverlayProvider } from '@/context/OverlayContext';
@@ -100,6 +101,7 @@ function RootLayout() {
         CarterOne: CarterOne_400Regular,
         Georgia: Lora_400Regular,
         Angkor: Angkor_400Regular,
+        Nunito_700Bold,
     });
 
     useEffect(() => {

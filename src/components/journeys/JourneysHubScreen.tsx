@@ -6,10 +6,8 @@ import { ConvexError } from "convex/values";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
 import {
-    ALLOWED_COPRESENCE_MINUTES,
     JOURNEY_DESTINATION_IDS,
     JOURNEY_DESTINATIONS,
-    type CoPresencePresetMinutes,
     type JourneyDestinationId,
 } from "../../../convex/lib/journeys";
 import { useTheme } from "@/context/AppTheme";
@@ -22,16 +20,31 @@ import {
     type CompanionVisualState,
 } from "@/sanctuary/sceneManifest";
 import { AmbientSoundscapePlayer } from "@/services/voice/livekitTransport";
+import { LivingSanctuaryPills } from "@/components/journeys/LivingSanctuaryPills";
+import { QuietTogetherWidget } from "@/components/journeys/QuietTogetherWidget";
+import {
+    canShowCompletionRewards,
+    confirmComplete,
+    confirmStart,
+    createQuietTogetherTimer,
+    failComplete,
+    failStart,
+    isQuietTogetherSessionActive,
+    isolateQuietTogetherAccount,
+    pauseTimer,
+    remainingSeconds,
+    requestComplete,
+    requestStart,
+    resumeTimer,
+    selectPresetMinutes,
+    shouldAutoComplete,
+    tickTimer,
+    timerResultBelongsToAccount,
+    type QuietTogetherTimerState,
+} from "@/lib/quietTogetherTimer";
 
 function makeEventId(prefix: string): string {
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function formatTimer(totalSeconds: number): string {
-    const safe = Math.max(0, Math.floor(totalSeconds));
-    const m = Math.floor(safe / 60);
-    const s = safe % 60;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 function destinationCueState(destinationId: JourneyDestinationId): CompanionVisualState {
@@ -61,19 +74,32 @@ export function JourneysHubScreen() {
     const [ephemeralWorry, setEphemeralWorry] = useState("");
     const [cue, setCue] = useState<{ state: CompanionVisualState; copy: string; seq: number } | null>(null);
 
-    // Quiet Together / Focus Co-Presence local timer state
-    const [presetMinutes, setPresetMinutes] = useState<CoPresencePresetMinutes>(15);
     const [lowPowerMode, setLowPowerMode] = useState(true);
     const [ambientOn, setAmbientOn] = useState(false);
-    const [activeSessionId, setActiveSessionId] = useState<Id<"coPresenceSessions"> | null>(null);
-    const [elapsedSeconds, setElapsedSeconds] = useState(0);
-    const [timerRunning, setTimerRunning] = useState(false);
+    const [timer, setTimer] = useState<QuietTogetherTimerState>(() =>
+        createQuietTogetherTimer(account.userId ?? null),
+    );
+    const timerRef = useRef(timer);
+    timerRef.current = timer;
+    const accountUserIdRef = useRef(account.userId ?? null);
+    accountUserIdRef.current = account.userId ?? null;
 
     const [busy, setBusy] = useState(false);
+    const busyRef = useRef(false);
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
 
     const ambientRef = useRef<AmbientSoundscapePlayer | null>(null);
+
+    function setBusyState(next: boolean) {
+        busyRef.current = next;
+        setBusy(next);
+    }
+
+    function commitTimer(next: QuietTogetherTimerState) {
+        timerRef.current = next;
+        setTimer(next);
+    }
 
     useEffect(() => {
         ambientRef.current = new AmbientSoundscapePlayer();
@@ -83,22 +109,32 @@ export function JourneysHubScreen() {
     }, []);
 
     useEffect(() => {
-        if (!timerRunning) return;
-        const interval = setInterval(() => {
-            setElapsedSeconds((prev) => prev + 1);
-        }, 1000);
-        return () => clearInterval(interval);
-    }, [timerRunning]);
+        const isolated = isolateQuietTogetherAccount(timerRef.current, account.userId ?? null);
+        if (isolated === timerRef.current) return;
+        commitTimer(isolated);
+        setAmbientOn(false);
+        void ambientRef.current?.stop();
+        setNotice("");
+        setError("");
+        setCue(null);
+    }, [account.userId]);
 
     useEffect(() => {
-        if (timerRunning && activeSessionId && elapsedSeconds >= presetMinutes * 60) {
-            void handleFinishCoPresence();
-        }
-    }, [elapsedSeconds, timerRunning, activeSessionId, presetMinutes]);
+        if (timer.phase !== "running") return;
+        const interval = setInterval(() => {
+            const ticked = tickTimer(timerRef.current);
+            commitTimer(ticked);
+            if (shouldAutoComplete(ticked)) {
+                void handleFinishCoPresence();
+            }
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [timer.phase]);
 
     const companionName = activeCompanion?.name || profile?.companion?.name || "Kindred";
     const manifest = useMemo(() => getSceneManifest(selectedDest), [selectedDest]);
     const destination = JOURNEY_DESTINATIONS[selectedDest];
+    const sessionActive = isQuietTogetherSessionActive(timer);
 
     const isDark = theme.mode === "dark";
     const cardStyle = [
@@ -121,8 +157,8 @@ export function JourneysHubScreen() {
     }
 
     async function handleCompleteRitual() {
-        if (busy) return;
-        setBusy(true);
+        if (busyRef.current) return;
+        setBusyState(true);
         setError("");
         setNotice("");
         try {
@@ -141,7 +177,7 @@ export function JourneysHubScreen() {
             const totalEarned = res.routineSparksGranted + res.discoverySparksGranted;
             const cueCopy =
                 selectedDest === "worry_fire"
-                    ? "Released into warm embers — nothing was saved."
+                    ? "Released into warm embers. Nothing was saved."
                     : selectedDest === "reflection_lake"
                       ? "Your pebble sent quiet ripples across the water."
                       : selectedDest === "serenity_garden"
@@ -156,7 +192,7 @@ export function JourneysHubScreen() {
 
             const parts: string[] = [cueCopy];
             if (totalEarned > 0) parts.push(`+${totalEarned} earned Sparks.`);
-            else if (res.cappedToday) parts.push("Daily Sparks cap (40) reached — rituals remain open anytime.");
+            else if (res.cappedToday) parts.push("Daily Sparks cap (40) reached. Rituals remain open anytime.");
             if (res.unlockedKeepsakeId) parts.push("New Keepsake unlocked in Soul Vault!");
             setNotice(parts.join(" "));
         } catch (e) {
@@ -166,28 +202,33 @@ export function JourneysHubScreen() {
                     : "Couldn’t record that calm moment. Try again."
             );
         } finally {
-            setBusy(false);
+            setBusyState(false);
         }
     }
 
     async function handleStartCoPresence() {
-        if (busy || timerRunning) return;
-        setBusy(true);
+        if (busyRef.current) return;
+        const started = requestStart(timerRef.current);
+        if (!started.shouldStart) return;
+        commitTimer(started.state);
+        setBusyState(true);
         setError("");
         setNotice("");
+        const requestOwnerUserId = accountUserIdRef.current;
         try {
             const res = await startCoPresence({
                 destinationId: selectedDest,
-                plannedMinutes: presetMinutes,
+                plannedMinutes: started.state.presetMinutes,
                 lowPowerMode,
                 eventId: makeEventId("copresence_start"),
             });
-            setActiveSessionId(res.sessionId);
-            setElapsedSeconds(0);
-            setTimerRunning(true);
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
+            commitTimer(confirmStart(timerRef.current, res.sessionId, requestOwnerUserId));
             setCue({
                 state: "rest",
-                copy: `Quiet Together started (${presetMinutes} min) — no need to type.`,
+                copy: `Quiet Together started (${started.state.presetMinutes} min). No need to type.`,
                 seq: Date.now(),
             });
             setNotice(
@@ -196,49 +237,108 @@ export function JourneysHubScreen() {
                     : "Quiet Together started."
             );
         } catch (e) {
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
+            commitTimer(failStart(timerRef.current));
             setError(
                 e instanceof ConvexError && typeof e.data === "string"
                     ? e.data
                     : "Couldn’t start Quiet Together right now."
             );
         } finally {
-            setBusy(false);
+            setBusyState(false);
         }
     }
 
+    function handlePauseCoPresence() {
+        if (busyRef.current || timerRef.current.completeInFlight) return;
+        commitTimer(pauseTimer(timerRef.current));
+    }
+
+    function handleResumeCoPresence() {
+        if (busyRef.current || timerRef.current.completeInFlight) return;
+        commitTimer(resumeTimer(timerRef.current));
+    }
+
     async function handleFinishCoPresence() {
-        if (!activeSessionId || busy) return;
-        setBusy(true);
-        setTimerRunning(false);
+        if (busyRef.current) return;
+        const before = timerRef.current;
+        const finishing = requestComplete(before);
+        if (!finishing.shouldComplete || !finishing.sessionId) return;
+        commitTimer(finishing.state);
+        setBusyState(true);
         setError("");
+        const requestOwnerUserId = accountUserIdRef.current;
         try {
             const res = await completeCoPresence({
-                sessionId: activeSessionId,
-                completedSeconds: elapsedSeconds,
+                sessionId: finishing.sessionId as Id<"coPresenceSessions">,
+                completedSeconds: finishing.completedSeconds,
                 timeZone,
                 finishEventId: makeEventId("copresence_end"),
             });
-            setActiveSessionId(null);
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
+            commitTimer(confirmComplete(timerRef.current));
             const msgParts = [
-                res.status === "completed"
-                    ? "Quiet Together session complete."
-                    : "Ended gently — no pressure or penalty.",
+                res.alreadyFinalized
+                    ? "Quiet Together session already saved."
+                    : res.status === "completed"
+                      ? "Quiet Together session complete."
+                      : "Ended gently. No pressure or penalty.",
             ];
-            if (res.sparksGranted > 0) msgParts.push(`+${res.sparksGranted} earned Sparks.`);
-            if (res.unlockedKeepsakeId) msgParts.push("Earned the Quiet Starlight Bell keepsake!");
+            if (
+                canShowCompletionRewards({
+                    alreadyFinalized: Boolean(res.alreadyFinalized),
+                    sparksGranted: res.sparksGranted,
+                    unlockedKeepsakeId: res.unlockedKeepsakeId,
+                })
+            ) {
+                if (res.sparksGranted > 0) msgParts.push(`+${res.sparksGranted} earned Sparks.`);
+                if (res.unlockedKeepsakeId) msgParts.push("Earned the Quiet Starlight Bell keepsake!");
+            }
             setNotice(msgParts.join(" "));
         } catch (e) {
+            if (!timerResultBelongsToAccount(requestOwnerUserId, accountUserIdRef.current)) {
+                return;
+            }
+            commitTimer(failComplete(timerRef.current, finishing.previousPhase));
             setError(
                 e instanceof ConvexError && typeof e.data === "string"
                     ? e.data
                     : "Couldn’t finish that session cleanly."
             );
         } finally {
-            setBusy(false);
+            setBusyState(false);
         }
     }
 
-    const remainingTimerSec = Math.max(0, presetMinutes * 60 - elapsedSeconds);
+    function handleTimerBoxPress() {
+        if (timerRef.current.phase === "ready") {
+            void handleStartCoPresence();
+            return;
+        }
+        if (timerRef.current.phase === "running") {
+            handlePauseCoPresence();
+            return;
+        }
+        if (timerRef.current.phase === "paused") {
+            if (remainingSeconds(timerRef.current) <= 0) {
+                void handleFinishCoPresence();
+                return;
+            }
+            handleResumeCoPresence();
+        }
+    }
+
+    function handlePrimarySessionPress() {
+        if (timerRef.current.phase === "ready") {
+            void handleStartCoPresence();
+            return;
+        }
+        void handleFinishCoPresence();
+    }
 
     return (
         <Screen title="Calm Journeys">
@@ -249,8 +349,8 @@ export function JourneysHubScreen() {
                 }
                 personaPreset={activeCompanion?.personaPreset ?? profile?.companion?.personaPreset}
                 manifest={manifest}
-                lowPowerMode={lowPowerMode && timerRunning}
-                quietTogether={timerRunning}
+                lowPowerMode={lowPowerMode && sessionActive}
+                quietTogether={sessionActive}
                 equippedPropIds={
                     hub?.boutique.filter((item) => item.equipped).map((item) => item.id) ?? []
                 }
@@ -265,24 +365,15 @@ export function JourneysHubScreen() {
                 <Text style={[styles.eyebrow, { color: theme.accentText }]}>
                     LIVING SANCTUARIES
                 </Text>
-                <View style={styles.chipRow}>
-                    {JOURNEY_DESTINATION_IDS.map((id) => {
-                        const dest = JOURNEY_DESTINATIONS[id];
-                        return (
-                            <Action
-                                key={id}
-                                subtle={selectedDest !== id}
-                                selected={selectedDest === id}
-                                label={dest.title}
-                                onPress={() => {
-                                    router.setParams({ destination: id });
-                                    setNotice("");
-                                    setError("");
-                                }}
-                            />
-                        );
-                    })}
-                </View>
+                <LivingSanctuaryPills
+                    selectedId={selectedDest}
+                    isDark={isDark}
+                    onSelect={(id) => {
+                        router.setParams({ destination: id });
+                        setNotice("");
+                        setError("");
+                    }}
+                />
             </View>
 
             {/* Interactive Ritual Card */}
@@ -300,7 +391,7 @@ export function JourneysHubScreen() {
                 {selectedDest === "worry_fire" ? (
                     <TextInput
                         accessibilityLabel="Ephemeral worry note, never saved"
-                        placeholder="Type what you want to let go of… (stays only on this screen)"
+                        placeholder="Type what you want to let go of. Stays only on this screen."
                         placeholderTextColor={theme.secondaryText}
                         value={ephemeralWorry}
                         onChangeText={setEphemeralWorry}
@@ -331,64 +422,21 @@ export function JourneysHubScreen() {
                 <Text style={[styles.body, { color: theme.secondaryText }]}>
                     Sit quietly beside {companionName} while studying, resting, or winding down. No typing required.
                 </Text>
-
-                {!timerRunning ? (
-                    <>
-                        <View style={styles.chipRow}>
-                            {ALLOWED_COPRESENCE_MINUTES.map((mins) => (
-                                <Action
-                                    key={mins}
-                                    subtle={presetMinutes !== mins}
-                                    selected={presetMinutes === mins}
-                                    label={`${mins} min`}
-                                    onPress={() => {
-                                        setPresetMinutes(mins);
-                                        if (mins >= 15) setLowPowerMode(true);
-                                    }}
-                                />
-                            ))}
-                        </View>
-                        <View style={styles.chipRow}>
-                            <Action
-                                subtle
-                                selected={lowPowerMode}
-                                label={
-                                    lowPowerMode
-                                        ? "Battery saver motion: On"
-                                        : "Battery saver motion: Off"
-                                }
-                                onPress={() => setLowPowerMode((v) => !v)}
-                            />
-                            <Action
-                                subtle
-                                selected={ambientOn}
-                                label={ambientOn ? "Ambient waves: On" : "Ambient waves: Off"}
-                                onPress={() => void handleToggleAmbient()}
-                            />
-                        </View>
-                        <Action
-                            disabled={busy}
-                            label={`Start ${presetMinutes}-min Quiet Together`}
-                            onPress={() => void handleStartCoPresence()}
-                        />
-                    </>
-                ) : (
-                    <>
-                        <Text style={[styles.timerReadout, { color: theme.primaryText }]}>
-                            {formatTimer(remainingTimerSec)}
-                        </Text>
-                        <Text style={[styles.meta, { color: theme.secondaryText }]}>
-                            Elapsed: {formatTimer(elapsedSeconds)} •{" "}
-                            {lowPowerMode ? "Battery saver active" : "Gentle motion active"}
-                        </Text>
-                        <Action
-                            subtle
-                            disabled={busy}
-                            label="End session gently"
-                            onPress={() => void handleFinishCoPresence()}
-                        />
-                    </>
-                )}
+                <QuietTogetherWidget
+                    timer={timer}
+                    isDark={isDark}
+                    busy={busy}
+                    lowPowerMode={lowPowerMode}
+                    ambientOn={ambientOn}
+                    onTimerPress={handleTimerBoxPress}
+                    onPrimaryPress={handlePrimarySessionPress}
+                    onSelectMinutes={(mins) => {
+                        commitTimer(selectPresetMinutes(timerRef.current, mins));
+                        if (mins >= 15) setLowPowerMode(true);
+                    }}
+                    onToggleBatterySaver={() => setLowPowerMode((v) => !v)}
+                    onToggleAmbient={() => void handleToggleAmbient()}
+                />
             </View>
 
             {!!notice && <Copy>{notice}</Copy>}
@@ -420,15 +468,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         lineHeight: 20,
     },
-    meta: {
-        fontSize: 13,
-        lineHeight: 19,
-    },
-    chipRow: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-    },
     worryInput: {
         borderWidth: 1,
         borderRadius: 12,
@@ -437,10 +476,4 @@ const styles = StyleSheet.create({
         fontSize: 15,
         textAlignVertical: "top",
     },
-    timerReadout: {
-        fontSize: 34,
-        fontWeight: "700",
-        letterSpacing: 1.5,
-    },
-
 });

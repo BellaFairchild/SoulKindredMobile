@@ -155,7 +155,7 @@ export const JOURNEY_DESTINATIONS: Record<JourneyDestinationId, JourneyDestinati
         title: "Resting Room",
         subtitle: "Low-stimulation sanctuary for quiet company",
         ritualTitle: "Rest Together",
-        ritualPrompt: "Dim the light and sit quietly—no typing, no goals, no pressure.",
+        ritualPrompt: "Dim the light and sit quietly. No typing, no goals, no pressure.",
         activityType: "mindful_moment",
         keepsakeId: "soft_starlight_bell",
         discoveryBonusEligible: true,
