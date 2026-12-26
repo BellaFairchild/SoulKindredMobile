@@ -120,7 +120,7 @@ Dec 18, 2026–Mar 17, 2027: the deliverable is a trustworthy, installable **pri
 
 | Gate | Target | Evidence and work |
 |---|---|---|
-| Days 1–30 | Stable baseline | SK-001 Aurora account-backed data and SK-002 offline queue fixes merged; SK-003 checklist still needs physical-device sign-off. Resolve build/CI, auth & Creator, actual email delivery, real saved text chat, privacy, deletion, help, accessibility and account isolation. Review #41 against #37 before changes; reversible private asset inventory/rights review and documentation can proceed in parallel. |
+| Days 1–30 | Stable baseline | SK-001 Aurora account-backed data and SK-002 offline queue fixes merged; SK-003 checklist still needs physical-device sign-off. Resolve build/CI, auth & Creator, actual email delivery, real saved text chat, privacy, deletion, help, accessibility and account isolation. GS-BASE-01 candidate: retain #41 account/CI fixes, take only the confirmed Journal export and billing safeguards from #37, and defer its wider Figma redesign. Review and test the exact candidate; reversible private asset inventory/rights review and documentation can proceed in parallel. |
 | Days 31–60 | One beautiful sanctuary + one Journey | After baseline sign-off, benchmark a single 3D renderer; optimize the Cabin and one rig, then first meaningful Journey (prefer Worry Fire if viable; Reflection Lake is a fallback). Prove static fallback and 15-minute thermal/battery behavior; add opt-in Quiet Together audio when ready. Optional first integration slice: one validated 3D Kindred, real Worry Fire reward → Warm Hearth Ember displayed on cedar shelf, then physical Amber Hearth Lantern preview/redemption/equip. |
 | Days 61–90 | Private pilot and handoff | Verify memory choices, review privacy/security, optionally run separately approved voice or billing sandbox experiments only after preceding gates. Invite 5–10 adult private testers only after owner approval; record exact build, real-device results and rollback. If prior gates pass and combined budgets hold, spike optional static Ember pet; otherwise defer Growing Sanctuary additions to V2.5 and ship only the approved baseline. |
 
@@ -128,7 +128,7 @@ Current candidate contains `src/sanctuary/sceneManifest.ts`, `LivingSanctuary3DC
 
 **3D renderer status on this branch:** Step 1 (merged — PR #30) bundled the Cozy Cabin GLB and native `spatial-3d` runtime with 2D fallback. Focus Hearth (merged — PR #34) replaced that cabin mesh with `cozy_cabin_baked_jpeg_v3.glb` and added Quiet Together 30 FPS plus time-of-day stills. Step 2 (merged — PR #32) bundles Worry Fire (`worry_fire_camping_jpeg.glb`), Reflection Lake (`reflection_lake_logcabin_jpeg.glb`), and Resting Room (`resting_room_porch_jpeg.glb`) with verified camera rigs and world anchors. Real-device Android FPS, thermal, and SK-003 phone QA remain **Not run**.
 
-**Next:** complete SK-003 on an approved development Android phone using [Android checklist](docs/ANDROID-BETA-TEST-CHECKLIST.md). A device gate that fails or remains blocked delays the next release milestone; it does not prevent reversible documentation or isolated prototype work. No public launch, production voice/billing, store submission, or tester outreach is authorized by this roadmap.
+**Next:** review the GS-BASE-01 candidate, then complete SK-003 on an approved development Android phone using [Android checklist](docs/ANDROID-BETA-TEST-CHECKLIST.md). A device gate that fails or remains blocked delays the next release milestone; it does not prevent reversible documentation or isolated prototype work. No public launch, production voice/billing, store submission, or tester outreach is authorized by this roadmap.
 
 ### 6.1 Growing Sanctuary integration sequence (v4.1, Dec 24, 2026)
 
@@ -136,7 +136,7 @@ Keep the existing Phase 0–9 and SK mission IDs. These new workstream IDs are a
 
 | Workstream / phase | Planned slice | Gate |
 |---|---|---|
-| GS-BASE-01 / Phase 0 | Account/privacy/CI reconciliation (#41 and #37), then SK-003 | Approved physical Android checklist and exact candidate evidence; no production voice or billing |
+| GS-BASE-01 / Phase 0 | Proposed narrow beta candidate: #41 account/privacy/CI changes, selected #37 Journal export/billing guard, account-matched age and Creator screens; defer wider redesign | Candidate review and approved physical Android checklist; exact commit evidence; voice and billing off |
 | GS-01 / Phase 0–2 | Review private asset inventory/rights and approved delivery; no runtime or binary upload by this plan | Authorized model copy, provenance/hash, device-compatible manifest + still |
 | AV-01 / Phase 2 | One verified model in Creator and Cabin, idle only if real clip verified | Same active companion ID/chat/memory across look edits, safe fallback, measured phone budgets |
 | KS-01 + BO-01 / Phase 6 | First genuine Worry Fire Keepsake on cedar shelf; separately equip owned Lantern (30 Sparks) | Canonical grant, server price, idempotent earn/spend, A/B ownership, static parity |

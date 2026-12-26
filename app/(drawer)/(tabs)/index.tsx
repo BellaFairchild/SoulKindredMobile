@@ -96,7 +96,7 @@ function AuroraHome() {
   const { width } = useWindowDimensions();
 
   const isWide = width >= 900;
-  const isCompactPhone = width < 390;
+  const isCompactPhone = width < 440;
 
   const { userId, ready, timeZone, profile, progress, hub } = useAuroraAccountData();
   const activeCompanion = useQuery(api.companions.getActive, ready ? {} : 'skip');
@@ -223,7 +223,7 @@ function AuroraHome() {
                 style={[styles.brandWordmark, isCompactPhone && styles.brandWordmarkCompact]}
                 numberOfLines={1}
               >
-                SoulKindred<Text style={styles.cyanAccent}>.</Text>
+                SK<Text style={styles.cyanAccent}>.</Text>
               </Text>
             </Pressable>
           </View>

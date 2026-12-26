@@ -7,11 +7,19 @@ import { useAuth } from "@/auth/useAuth";
 import { useTheme } from "@/context/AppTheme";
 import { ADULTS_ONLY_MESSAGE, birthDateStatus } from "@/constants/age";
 import { clearAgePass, hasAgePass } from "@/auth/ageAttestation";
+import { accountOwnedRecord } from "@/lib/accountScope";
 
 export default function Index() {
+  const { user } = useAuth();
+  return <AccountIndex key={user?.id ?? "signed-out"} />;
+}
+
+function AccountIndex() {
   const { user, loading, logout } = useAuth();
   const { isLoading, isAuthenticated } = useConvexAuth();
-  const profile = useQuery(api.users.getUser, user && isAuthenticated ? {} : "skip");
+  const userId = user?.id;
+  const observedProfile = useQuery(api.users.getUser, !loading && userId && isAuthenticated ? {} : "skip");
+  const profile = accountOwnedRecord(observedProfile, !loading && isAuthenticated ? userId : undefined, row => row.clerkId);
   const storeUser = useMutation(api.users.storeUser);
   const attest = useMutation(api.users.attestAdult);
   const { theme } = useTheme();
@@ -19,7 +27,6 @@ export default function Index() {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const [saving, setSaving] = useState(false);
-  const userId = user?.id;
   const pending = Boolean(userId && hasAgePass(userId) && !profile?.adultConfirmed);
 
   useEffect(() => {
@@ -44,6 +51,7 @@ export default function Index() {
   }
 
   const checkAge = async () => {
+    if (!profile || profile.deletionPending || profile.adultConfirmed || saving) return;
     const result = birthDateStatus(date);
     setDate("");
     if (result !== "adult") { setError(result === "underage" ? ADULTS_ONLY_MESSAGE : "Enter a valid date as YYYY-MM-DD."); return; }

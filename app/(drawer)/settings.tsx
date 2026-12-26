@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Text,
   View,
@@ -15,14 +15,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { ConvexError } from 'convex/values';
 
 import { api } from '../../convex/_generated/api';
 import { useAuth } from '@/auth/useAuth';
 import { useTheme, type ThemeChoice } from '@/context/AppTheme';
 import { restorePurchases } from '@/services/revenuecat';
-import { getDeviceTimeZone } from '@/lib/checkinQueue';
+import { BETA_PAYMENTS_ENABLED } from '@/constants/features';
+import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import {
   LuminousGlass,
   SanctuaryAuroraBackdrop,
@@ -105,10 +106,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { logout } = useAuth();
   const { themeChoice, setThemeChoice } = useTheme();
-  const { isAuthenticated } = useConvexAuth();
-
-  const timeZone = useMemo(() => getDeviceTimeZone(), []);
-  const progress = useQuery(api.progress.getSummary, isAuthenticated ? { timeZone } : 'skip');
+  const { progress, timeZone } = useAuroraAccountData();
   const setRestMode = useMutation(api.progress.setRestMode);
   const updateProgressPrefs = useMutation(api.progress.updatePreferences);
   const eraseMemories = useMutation(api.account.requestEraseMemories);
@@ -169,6 +167,7 @@ export default function SettingsScreen() {
   }
 
   const handleRestore = async () => {
+    if (!BETA_PAYMENTS_ENABLED) return;
     setRestoring(true);
     try {
       const success = await restorePurchases();
@@ -337,7 +336,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon="color-palette-outline"
               label="Atmosphere & Worlds"
-              subtitle="Day/night glow, soundscape, and world scene"
+              subtitle="Explore available sanctuary worlds"
               accent={SANCTUARY_TOKENS.gold}
               onPress={() => router.push('/settings/environment')}
             />
@@ -345,7 +344,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon="mic-outline"
               label="Permissions & Diagnostics"
-              subtitle="Microphone and audio session checks"
+              subtitle="Device permissions; voice is off in beta"
               onPress={() => router.push('/(drawer)/management')}
             />
           </LuminousGlass>
@@ -356,26 +355,28 @@ export default function SettingsScreen() {
             <SettingRow
               icon="sparkles-outline"
               label="Plan & Usage"
-              subtitle="View Kindred Plus plan and daily allowance"
+              subtitle={BETA_PAYMENTS_ENABLED ? "View Kindred Plus plan and daily allowance" : "Plan preview; billing is off in beta"}
               accent={SANCTUARY_TOKENS.gold}
               onPress={() => router.push('/(drawer)/plan')}
             />
-            <View style={styles.divider} />
-            <SettingRow
-              icon="card-outline"
-              label="Manage Subscription"
-              subtitle="Billing status and cancellation info"
-              accent={SANCTUARY_TOKENS.gold}
-              onPress={() => router.push('/customer-center')}
-            />
-            <View style={styles.divider} />
-            <SettingRow
-              icon="refresh-outline"
-              label="Restore Purchases"
-              subtitle="Re-sync an existing App Store or Play plan"
-              loading={restoring}
-              onPress={handleRestore}
-            />
+            {BETA_PAYMENTS_ENABLED && <>
+              <View style={styles.divider} />
+              <SettingRow
+                icon="card-outline"
+                label="Manage Subscription"
+                subtitle="Billing status and cancellation info"
+                accent={SANCTUARY_TOKENS.gold}
+                onPress={() => router.push('/customer-center')}
+              />
+              <View style={styles.divider} />
+              <SettingRow
+                icon="refresh-outline"
+                label="Restore Purchases"
+                subtitle="Re-sync an existing App Store or Play plan"
+                loading={restoring}
+                onPress={handleRestore}
+              />
+            </>}
           </LuminousGlass>
 
           {/* Safety & Legal */}

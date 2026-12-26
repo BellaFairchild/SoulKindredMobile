@@ -1,6 +1,7 @@
 import { devError, devWarn } from '../lib/log';
 import Purchases, { PurchasesPackage, CustomerInfo, LOG_LEVEL } from 'react-native-purchases';
 import { Platform } from 'react-native';
+import { BETA_PAYMENTS_ENABLED } from '../constants/features';
 
 // Keys should be in .env: EXPO_PUBLIC_RC_IOS, EXPO_PUBLIC_RC_ANDROID
 const API_KEY_IOS = process.env.EXPO_PUBLIC_RC_IOS || '';
@@ -13,6 +14,7 @@ type EntitlementStatus = 'active' | 'inactive';
 
 // Initialize the SDK
 export const initRevenueCat = async () => {
+  if (!BETA_PAYMENTS_ENABLED) return;
   try {
     if (Platform.OS === 'ios' && API_KEY_IOS) {
       await Purchases.configure({ apiKey: API_KEY_IOS });
@@ -42,6 +44,7 @@ export type Offering = {
 };
 
 export const fetchOfferings = async (): Promise<Offering[]> => {
+  if (!BETA_PAYMENTS_ENABLED) return [];
   try {
     const offerings = await Purchases.getOfferings();
     const packages = offerings.current?.availablePackages ?? [];
@@ -62,6 +65,7 @@ export const fetchEntitlement = async (): Promise<EntitlementStatus> => {
 };
 
 export const getCustomerInfo = async (): Promise<CustomerInfo | null> => {
+  if (!BETA_PAYMENTS_ENABLED) return null;
   try {
     return await Purchases.getCustomerInfo();
   } catch (e) {
@@ -71,6 +75,7 @@ export const getCustomerInfo = async (): Promise<CustomerInfo | null> => {
 };
 
 export const purchasePackage = async (pack: PurchasesPackage): Promise<boolean> => {
+  if (!BETA_PAYMENTS_ENABLED) return false;
   try {
     const { customerInfo } = await Purchases.purchasePackage(pack);
     return isPremium(customerInfo);
@@ -83,6 +88,7 @@ export const purchasePackage = async (pack: PurchasesPackage): Promise<boolean> 
 };
 
 export const restorePurchases = async (): Promise<boolean> => {
+  if (!BETA_PAYMENTS_ENABLED) return false;
   try {
     const customerInfo = await Purchases.restorePurchases();
     return isPremium(customerInfo);

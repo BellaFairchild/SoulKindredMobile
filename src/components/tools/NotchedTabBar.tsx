@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { Image as ExpoImage } from 'expo-image';
 
+import { TAB_BAR_HEIGHT } from '@/constants/layout';
 import { NAV_3D_ICONS } from '@/components/home/SanctuaryAssets';
 import { SANCTUARY_FONTS, SANCTUARY_TOKENS } from '@/components/home/LuminousSurface';
 
@@ -95,7 +96,7 @@ export default function NotchedTabBar({ state, navigation }: BottomTabBarProps) 
                   style={[
                     styles.icon3d,
                     isCompact && styles.icon3dCompact,
-                    !selected && { opacity: 0.78 },
+                    !selected && { opacity: 0.92 },
                   ]}
                   contentFit="contain"
                 />
@@ -129,7 +130,7 @@ const styles = StyleSheet.create({
   shell: {
     width: '100%',
     maxWidth: 520,
-    height: 76,
+    height: TAB_BAR_HEIGHT,
     borderRadius: 28,
     overflow: 'hidden',
     borderWidth: 1.5,
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
-    height: 62,
+    height: TAB_BAR_HEIGHT - 12,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -180,16 +181,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(103, 243, 255, 0.5)',
   },
   icon3d: {
-    width: 30,
-    height: 30,
+    // The 3D SVGs contain a wide transparent glow margin; size the full
+    // image generously so the visible icon is comfortably recognizable.
+    width: 56,
+    height: 56,
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   icon3dCompact: {
-    width: 26,
-    height: 26,
+    width: 52,
+    height: 52,
   },
   label: {
     fontFamily: SANCTUARY_FONTS.sans,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.2,
   },
   labelActive: {

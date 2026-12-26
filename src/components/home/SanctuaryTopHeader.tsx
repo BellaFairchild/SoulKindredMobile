@@ -104,7 +104,7 @@ export function SanctuaryTopHeader() {
   const sparks = hub?.wallet.balance ?? '—';
 
   const isWide = width >= 900;
-  const isCompactPhone = width < 390;
+  const isCompactPhone = width < 440;
 
   return (
     <View style={[styles.headerShell, { paddingTop: insets.top }]}>
@@ -158,7 +158,7 @@ export function SanctuaryTopHeader() {
               style={[styles.brandWordmark, isCompactPhone && styles.brandWordmarkCompact]}
               numberOfLines={1}
             >
-              SoulKindred<Text style={styles.cyanAccent}>.</Text>
+              SK<Text style={styles.cyanAccent}>.</Text>
             </Text>
           </Pressable>
         </View>
