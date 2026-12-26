@@ -28,16 +28,9 @@ export type SanctuaryRendererInput = {
     quietTogether?: boolean;
 };
 
-export const SANCTUARY_DPR_MIN = 1;
-export const SANCTUARY_DPR_MAX = 1.5;
 export const SANCTUARY_IDLE_FPS = 60;
 export const SANCTUARY_BATTERY_SAVER_FPS = 30;
 export const SANCTUARY_SWAY_DEGREES_MAX = 2;
-
-export function clampSanctuaryDpr(pixelRatio: number): number {
-    if (!Number.isFinite(pixelRatio)) return SANCTUARY_DPR_MIN;
-    return Math.min(SANCTUARY_DPR_MAX, Math.max(SANCTUARY_DPR_MIN, pixelRatio));
-}
 
 export function clampCameraSwayDegrees(requested: number): number {
     if (!Number.isFinite(requested)) return 0;

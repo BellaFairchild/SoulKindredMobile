@@ -2,7 +2,6 @@ import React, { Component, Suspense, useEffect, useMemo, useRef, useState } from
 import {
     AccessibilityInfo,
     AppState,
-    PixelRatio,
     StyleSheet,
     View,
     type AppStateStatus,
@@ -27,7 +26,6 @@ import {
 import { resolveSanctuaryCameraRig } from "./focusHearthAssets";
 import {
     clampCameraSwayDegrees,
-    clampSanctuaryDpr,
     resolveBoutiqueMarkerRadius,
     resolveSanctuaryFrameRate,
 } from "./sanctuaryRenderer";
@@ -450,7 +448,10 @@ export function LivingSanctuary3DCanvas({
                                 far: cameraRig.far ?? 60,
                             }}
                             onCreated={({ gl, camera }) => {
-                                gl.setPixelRatio(clampSanctuaryDpr(PixelRatio.get()));
+                                // Expo GL fixes the drawing buffer at the native screen density.
+                                // Fiber/native owns DPR and viewport sizing; overriding DPR here
+                                // shrinks the rendered scene into the lower-left corner on high-DPI phones.
+                                // Keep the existing frame-rate cap and static fallback for performance.
                                 gl.shadowMap.enabled = false;
                                 if (cameraRig.quaternion) {
                                     camera.quaternion.set(
