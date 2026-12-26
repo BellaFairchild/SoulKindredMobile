@@ -269,6 +269,26 @@ test("failed completion restores the previous pause or running phase without cre
     expect(remainingSeconds(restoredPaused)).toBe(899);
 });
 
+test("failed completion at the planned duration stays paused and does not auto-retry", () => {
+    let state = startSession();
+    for (let i = 0; i < 15 * 60; i += 1) state = tickTimer(state);
+    expect(shouldAutoComplete(state)).toBe(true);
+
+    const finishing = requestComplete(state);
+    expect(finishing.shouldComplete).toBe(true);
+    const restored = failComplete(finishing.state, finishing.previousPhase);
+    expect(restored.phase).toBe("paused");
+    expect(restored.completeInFlight).toBe(false);
+    expect(restored.elapsedSeconds).toBe(15 * 60);
+    expect(remainingSeconds(restored)).toBe(0);
+    expect(shouldAutoComplete(restored)).toBe(false);
+    expect(tickTimer(restored).elapsedSeconds).toBe(15 * 60);
+
+    const retry = requestComplete(restored);
+    expect(retry.shouldComplete).toBe(true);
+    expect(retry.completedSeconds).toBe(15 * 60);
+});
+
 test("Journeys hub copy stays free of em-dashes and keeps account-backed sanctuary wiring", () => {
     const sources = [hubSource, pillsSource, widgetSource].join("\n");
     expect(sources).not.toMatch(/—/);

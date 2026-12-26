@@ -204,7 +204,14 @@ export function failComplete(
     state: QuietTogetherTimerState,
     previousPhase: QuietTogetherPhase,
 ): QuietTogetherTimerState {
-    const restoredPhase = previousPhase === "running" || previousPhase === "paused" ? previousPhase : "paused";
+    const reachedGoal = state.elapsedSeconds >= state.presetMinutes * 60;
+    // A failed finish at 00:00 must stay paused. Restoring `running` would make
+    // the interval auto-retry completeCoPresence about once per second.
+    const restoredPhase = reachedGoal
+        ? "paused"
+        : previousPhase === "running" || previousPhase === "paused"
+          ? previousPhase
+          : "paused";
     return {
         ...state,
         completeInFlight: false,
