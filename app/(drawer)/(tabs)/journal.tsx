@@ -24,7 +24,7 @@ import { api } from '../../../convex/_generated/api';
 import { useAuroraAccountData } from '@/hooks/useAuroraAccountData';
 import { useTheme } from '@/context/AppTheme';
 import { ownMatchingJournalRows, prepareJournalExport, confirmedJournalExport, type JournalExportConfirmation } from '@/lib/journalExport';
-import { latestMappedCheckinToday, latestMappedMood, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
+import { latestMappedCheckinToday, latestMappedMood, moodLocalDate, QUICK_CHECKIN_INTENSITY, type AuroraEmotion } from '@/lib/auroraMood';
 import {
   beginMoodSave,
   confirmMoodSave,
@@ -95,7 +95,8 @@ function AccountJournal({ userId }: { userId: string }) {
   const ownedMoods = moodRows?.filter(row => row.userId === userId);
   const restoredToday = latestMappedCheckinToday(ownedMoods, account.timeZone, Date.now());
   const lastMood = latestMappedMood(ownedMoods);
-  const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood));
+  const localDate = moodLocalDate(Date.now(), account.timeZone);
+  const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood, localDate));
   const moodStateRef = useRef(moodState);
   const moodLock = useRef(false);
   moodStateRef.current = moodState;
@@ -107,24 +108,24 @@ function AccountJournal({ userId }: { userId: string }) {
   }, [isFocused]);
 
   useEffect(() => {
-    setMoodState(current => isolateMoodCheckinState(current, userId, restoredToday, lastMood));
-  }, [userId, restoredToday, lastMood]);
+    setMoodState(current => isolateMoodCheckinState(current, userId, restoredToday, lastMood, localDate));
+  }, [userId, restoredToday, lastMood, localDate]);
 
   useEffect(() => {
     if (moodRows === undefined) return;
     setMoodState(current => {
       if (current.accountId !== userId) return current;
-      const next = syncMoodCheckinFromHistory(current, restoredToday, lastMood);
+      const next = syncMoodCheckinFromHistory(current, restoredToday, lastMood, localDate);
       moodStateRef.current = next;
       return next;
     });
-  }, [moodRows, restoredToday, lastMood, userId, clock]);
+  }, [moodRows, restoredToday, lastMood, userId, clock, localDate]);
 
   async function chooseMood(mood: AuroraEmotion) {
     if (moodLock.current) return;
     let current = moodStateRef.current;
     if (current.status === 'error' && restoredToday && restoredToday === current.pendingMood && mood !== current.pendingMood) {
-      current = syncMoodCheckinFromHistory(current, restoredToday, lastMood);
+      current = syncMoodCheckinFromHistory(current, restoredToday, lastMood, localDate);
       moodStateRef.current = current;
       setMoodState(current);
     }
@@ -133,7 +134,7 @@ function AccountJournal({ userId }: { userId: string }) {
     setMoodState(started.state);
     if (!started.shouldWrite) return;
     if (!isWebSocketConnected) {
-      const failed = confirmMoodSave(started.state, false);
+      const failed = confirmMoodSave(started.state, false, moodLocalDate(Date.now(), account.timeZone));
       moodStateRef.current = failed;
       setMoodState(failed);
       return;
@@ -147,13 +148,17 @@ function AccountJournal({ userId }: { userId: string }) {
         intensity: QUICK_CHECKIN_INTENSITY,
       });
       setMoodState(currentState => {
-        const next = currentState.accountId === userId ? confirmMoodSave(currentState, Boolean(result?.saved)) : currentState;
+        const next = currentState.accountId === userId
+          ? confirmMoodSave(currentState, Boolean(result?.saved), moodLocalDate(Date.now(), account.timeZone))
+          : currentState;
         moodStateRef.current = next;
         return next;
       });
     } catch {
       setMoodState(currentState => {
-        const next = currentState.accountId === userId ? confirmMoodSave(currentState, false) : currentState;
+        const next = currentState.accountId === userId
+          ? confirmMoodSave(currentState, false, moodLocalDate(Date.now(), account.timeZone))
+          : currentState;
         moodStateRef.current = next;
         return next;
       });

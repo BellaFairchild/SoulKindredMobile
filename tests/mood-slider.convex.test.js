@@ -101,6 +101,9 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(journalLight).toContain("latestMappedCheckinToday");
   expect(journalLight).toContain("syncMoodCheckinFromHistory");
   expect(journalLight).toContain("latestMappedCheckinToday(ownedMoods, account.timeZone, Date.now())");
+  expect(journalLight).toContain("moodLocalDate(Date.now(), account.timeZone)");
+  const moodCheckin = readFileSync(new URL("../src/lib/moodCheckin.ts", import.meta.url), "utf8");
+  expect(moodCheckin).toContain("confirmedLocalDate");
   expect(journalLight).not.toContain("Promise.race");
 });
 
@@ -172,21 +175,37 @@ test("duplicate taps, reselecting the same mood, and account switches do not dou
   expect(yesterday.confirmed).toBeNull();
   expect(yesterday.selected).toBe("Calm");
   expect(beginMoodSave(yesterday, "Calm", "event-today-calm").shouldWrite).toBe(true);
-  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm");
+  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm", "2026-12-27");
   expect(overnight.confirmed).toBeNull();
   expect(overnight.status).toBe("idle");
   expect(beginMoodSave(overnight, "Calm", "event-next-day").shouldWrite).toBe(true);
 });
 
 test("midnight rollover clears yesterday's confirmed mood so today can be saved", () => {
-  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Calm", "event-calm-night").state, true);
+  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Calm", "event-calm-night").state, true, "2026-12-26");
   expect(saved.confirmed).toBe("Calm");
-  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm");
+  expect(saved.confirmedLocalDate).toBe("2026-12-26");
+  const overnight = syncMoodCheckinFromHistory(saved, null, "Calm", "2026-12-27");
   expect(overnight.confirmed).toBeNull();
+  expect(overnight.confirmedLocalDate).toBeNull();
   expect(overnight.selected).toBe("Calm");
   expect(overnight.status).toBe("idle");
   expect(visibleMoodNotice(overnight)).toBe("");
   expect(beginMoodSave(overnight, "Calm", "event-calm-today").shouldWrite).toBe(true);
+});
+
+test("a clock refresh does not clear a just-saved mood before history catches up", () => {
+  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "event-happy-today").state, true, "2026-12-26");
+  expect(saved.confirmed).toBe("Happy");
+  expect(visibleMoodNotice(saved)).toMatch(/Mood saved/);
+  const lag = syncMoodCheckinFromHistory(saved, null, "Happy", "2026-12-26");
+  expect(lag.confirmed).toBe("Happy");
+  expect(lag.status).toBe("saved");
+  expect(visibleMoodNotice(lag)).toMatch(/Mood saved/);
+  expect(beginMoodSave(lag, "Happy", "event-happy-again").shouldWrite).toBe(false);
+  const caughtUp = syncMoodCheckinFromHistory(lag, "Happy", "Happy", "2026-12-26");
+  expect(caughtUp.confirmed).toBe("Happy");
+  expect(caughtUp.status).toBe("saved");
 });
 
 test("mood history arriving during a failed save keeps the error and retry state", () => {
@@ -209,8 +228,8 @@ test("a just-saved today check-in is not cleared by a stale yesterday clock", ()
   const rows = [{ emotion: "Happy", timestamp: justAfterMidnight, checkinEventId: "evt-today" }];
   expect(latestMappedCheckinToday(rows, "UTC", staleYesterdayClock)).toBeUndefined();
   expect(latestMappedCheckinToday(rows, "UTC", justAfterMidnight)).toBe("Happy");
-  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "evt-today").state, true);
-  const kept = syncMoodCheckinFromHistory(saved, latestMappedCheckinToday(rows, "UTC", justAfterMidnight), "Happy");
+  const saved = confirmMoodSave(beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "evt-today").state, true, "2026-12-27");
+  const kept = syncMoodCheckinFromHistory(saved, latestMappedCheckinToday(rows, "UTC", justAfterMidnight), "Happy", "2026-12-27");
   expect(kept.confirmed).toBe("Happy");
   expect(kept.status).toBe("saved");
 });

@@ -6,6 +6,7 @@ export type MoodCheckinState = {
     accountId: string;
     selected: AuroraEmotion | null;
     confirmed: AuroraEmotion | null;
+    confirmedLocalDate: string | null;
     pendingEventId: string | null;
     pendingMood: AuroraEmotion | null;
     status: MoodSaveStatus;
@@ -20,6 +21,7 @@ export function createMoodCheckinState(
     accountId: string,
     restoredToday?: string | null,
     lastMood?: string | null,
+    localDate?: string | null,
 ): MoodCheckinState {
     const confirmed = restoredToday ? mapMoodToCanonical(restoredToday) ?? null : null;
     const selected = confirmed ?? (lastMood ? mapMoodToCanonical(lastMood) ?? null : null);
@@ -27,6 +29,7 @@ export function createMoodCheckinState(
         accountId,
         selected,
         confirmed,
+        confirmedLocalDate: confirmed ? localDate ?? null : null,
         pendingEventId: null,
         pendingMood: null,
         status: confirmed ? "saved" : "idle",
@@ -40,9 +43,10 @@ export function isolateMoodCheckinState(
     accountId: string,
     restoredToday?: string | null,
     lastMood?: string | null,
+    localDate?: string | null,
 ): MoodCheckinState {
     if (state.accountId === accountId) return state;
-    return createMoodCheckinState(accountId, restoredToday, lastMood);
+    return createMoodCheckinState(accountId, restoredToday, lastMood, localDate);
 }
 
 export function beginMoodSave(
@@ -93,7 +97,7 @@ export function beginMoodSave(
     };
 }
 
-export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: string | null): MoodCheckinState {
+export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: string | null, localDate?: string | null): MoodCheckinState {
     const confirmed = todayMood ? mapMoodToCanonical(todayMood) ?? null : null;
     if (!confirmed || state.status === "saving") return state;
     if (state.confirmed === confirmed && state.status === "saved") return state;
@@ -101,6 +105,7 @@ export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: stri
         ...state,
         selected: state.selected ?? confirmed,
         confirmed,
+        confirmedLocalDate: localDate ?? state.confirmedLocalDate,
         pendingEventId: null,
         pendingMood: null,
         status: "saved",
@@ -109,7 +114,7 @@ export function reconcileConfirmedMood(state: MoodCheckinState, todayMood?: stri
     };
 }
 
-export function confirmMoodSave(state: MoodCheckinState, saved: boolean): MoodCheckinState {
+export function confirmMoodSave(state: MoodCheckinState, saved: boolean, localDate?: string | null): MoodCheckinState {
     if (state.status !== "saving" || !state.pendingMood) return state;
     if (!saved) {
         return {
@@ -123,6 +128,7 @@ export function confirmMoodSave(state: MoodCheckinState, saved: boolean): MoodCh
         ...state,
         selected: state.pendingMood,
         confirmed: state.pendingMood,
+        confirmedLocalDate: localDate ?? state.confirmedLocalDate,
         pendingEventId: null,
         pendingMood: null,
         status: "saved",
@@ -135,22 +141,27 @@ export function syncMoodCheckinFromHistory(
     state: MoodCheckinState,
     restoredToday?: string | null,
     lastMood?: string | null,
+    currentLocalDate?: string | null,
 ): MoodCheckinState {
     if (state.status === "saving") return state;
     const today = restoredToday ? mapMoodToCanonical(restoredToday) ?? null : null;
     const previous = lastMood ? mapMoodToCanonical(lastMood) ?? null : null;
     if (state.status === "error") {
         if (today && (today === state.pendingMood || today === state.selected)) {
-            return reconcileConfirmedMood(state, today);
+            return reconcileConfirmedMood(state, today, currentLocalDate);
         }
         return state;
     }
     if (!today) {
+        if (state.confirmed && currentLocalDate && state.confirmedLocalDate === currentLocalDate) {
+            return state;
+        }
         if (!state.confirmed && (state.selected || !previous)) return state;
         return {
             ...state,
             selected: state.selected ?? previous,
             confirmed: null,
+            confirmedLocalDate: null,
             pendingEventId: null,
             pendingMood: null,
             status: "idle",
@@ -160,7 +171,7 @@ export function syncMoodCheckinFromHistory(
     }
     if (state.confirmed === today && state.status === "saved") return state;
     if (state.confirmed) return state;
-    return createMoodCheckinState(state.accountId, today, previous);
+    return createMoodCheckinState(state.accountId, today, previous, currentLocalDate);
 }
 
 export function visibleMoodNotice(state: MoodCheckinState): string {
