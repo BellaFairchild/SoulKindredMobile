@@ -15,6 +15,9 @@ import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { ARTWORK_ONLY_WORLDS, SANCTUARY_ARTWORK, type SanctuaryArtworkId } from '@/sanctuary/sanctuaryArtwork';
+import { SanctuaryAmbientControls } from '@/components/journeys/SanctuaryAmbientControls';
+import { useSanctuaryAmbient } from '@/hooks/useSanctuaryAmbient';
+import { stopSanctuaryAmbient } from '@/audio/sanctuaryAmbientPlayer';
 import { useAppStore } from '@/state/store';
 import { HOME_IMAGES, HOME_EMOJIS, HOME_SVG_ICONS } from '@/components/home/SanctuaryAssets';
 import {
@@ -79,6 +82,8 @@ export default function KindredWorldsScreen() {
   const setCurrentSceneId = useAppStore((s) => s.setCurrentSceneId);
   const [artworkPreview, setArtworkPreview] = useState<{ id: SanctuaryArtworkId; title: string } | null>(null);
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>('All Worlds');
+  const cozyDeskPreviewOpen = artworkPreview?.id === 'rainlight-study';
+  const ambient = useSanctuaryAmbient(cozyDeskPreviewOpen ? 'cozy_desk' : 'artwork_preview');
 
   const filteredWorlds =
     activeCategory === 'All Worlds'
@@ -268,11 +273,26 @@ export default function KindredWorldsScreen() {
         </View>
       </ScrollView>
       {artworkPreview && (
-        <Modal visible animationType="none" onRequestClose={() => setArtworkPreview(null)}>
+        <Modal
+          visible
+          animationType="none"
+          onRequestClose={() => {
+            void stopSanctuaryAmbient('scene_exit');
+            setArtworkPreview(null);
+          }}
+        >
           <View accessibilityViewIsModal style={[styles.previewRoot, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
             <View style={styles.previewHeader}>
               <Text accessibilityRole="header" style={styles.previewTitle}>{artworkPreview.title}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close artwork" onPress={() => setArtworkPreview(null)} style={styles.artworkLink}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close artwork"
+                onPress={() => {
+                  void stopSanctuaryAmbient('scene_exit');
+                  setArtworkPreview(null);
+                }}
+                style={styles.artworkLink}
+              >
                 <Text style={styles.artworkLinkText}>Close</Text>
               </Pressable>
             </View>
@@ -285,6 +305,17 @@ export default function KindredWorldsScreen() {
               contentFit="contain"
             />
             <Text style={styles.pageSub}>Illustrated preview, not an in-app screenshot.</Text>
+            {cozyDeskPreviewOpen ? (
+              <SanctuaryAmbientControls
+                isDark
+                available={ambient.available}
+                ambientOn={ambient.ambientOn}
+                volume={ambient.volume}
+                error={ambient.error}
+                onToggle={() => void ambient.toggleAmbient()}
+                onVolumeChange={(volume) => void ambient.setVolume(volume)}
+              />
+            ) : null}
           </View>
         </Modal>
       )}

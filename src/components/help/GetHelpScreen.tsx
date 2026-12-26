@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { stopSanctuaryAmbient } from '@/audio/sanctuaryAmbientPlayer';
 import {
   View,
   Text,
@@ -99,6 +100,10 @@ export default function GetHelpScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isWide = width >= 820;
+
+  useEffect(() => {
+    void stopSanctuaryAmbient("get_help");
+  }, []);
 
   const goBack = () => {
     if (router.canGoBack()) {
