@@ -100,7 +100,9 @@ function AccountJournal({ userId }: { userId: string }) {
   const [moodState, setMoodState] = useState(() => createMoodCheckinState(userId, restoredToday, lastMood, localDate));
   const moodStateRef = useRef(moodState);
   const moodLock = useRef(false);
+  const moodHistoryRef = useRef({ ownedMoods, timeZone: account.timeZone });
   moodStateRef.current = moodState;
+  moodHistoryRef.current = { ownedMoods, timeZone: account.timeZone };
 
   useEffect(() => {
     setClock(Date.now());
@@ -154,19 +156,33 @@ function AccountJournal({ userId }: { userId: string }) {
       const savedLocalDate = typeof result?.timestamp === "number"
         ? moodLocalDate(result.timestamp, account.timeZone)
         : startedLocalDate;
-      const restoredNow = latestMappedCheckinToday(ownedMoods, account.timeZone, now);
+      const latestHistory = moodHistoryRef.current;
+      const restoredNow = latestMappedCheckinToday(latestHistory.ownedMoods, latestHistory.timeZone, now);
+      const lastMoodNow = latestMappedMood(latestHistory.ownedMoods);
       setMoodState(currentState => {
-        const next = currentState.accountId === userId
-          ? applyConfirmedMoodSave(currentState, Boolean(result?.saved), savedLocalDate, currentLocalDate, restoredNow, lastMood)
-          : currentState;
+        if (currentState.accountId !== userId) return currentState;
+        const confirmed = applyConfirmedMoodSave(
+          currentState,
+          Boolean(result?.saved),
+          savedLocalDate,
+          currentLocalDate,
+          restoredNow,
+          lastMoodNow,
+        );
+        const next = syncMoodCheckinFromHistory(confirmed, restoredNow, lastMoodNow, currentLocalDate);
         moodStateRef.current = next;
         return next;
       });
     } catch {
+      const now = Date.now();
+      const currentLocalDate = moodLocalDate(now, account.timeZone);
+      const latestHistory = moodHistoryRef.current;
+      const restoredNow = latestMappedCheckinToday(latestHistory.ownedMoods, latestHistory.timeZone, now);
+      const lastMoodNow = latestMappedMood(latestHistory.ownedMoods);
       setMoodState(currentState => {
-        const next = currentState.accountId === userId
-          ? confirmMoodSave(currentState, false, startedLocalDate)
-          : currentState;
+        if (currentState.accountId !== userId) return currentState;
+        const failed = confirmMoodSave(currentState, false, startedLocalDate);
+        const next = syncMoodCheckinFromHistory(failed, restoredNow, lastMoodNow, currentLocalDate);
         moodStateRef.current = next;
         return next;
       });

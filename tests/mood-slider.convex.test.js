@@ -108,6 +108,7 @@ test("slider arrows, dots, side capsules, and reduced motion stay deterministic"
   expect(moodCheckin).toContain("pendingLocalDate");
   expect(journalLight).toContain("applyConfirmedMoodSave");
   expect(journalLight).toContain("result?.timestamp");
+  expect(journalLight).toContain("moodHistoryRef.current");
   expect(journalLight).not.toContain("Promise.race");
 });
 
@@ -240,6 +241,21 @@ test("a next-day retry does not reuse yesterday's check-in event", () => {
   expect(nextDayRetry.shouldWrite).toBe(true);
   expect(nextDayRetry.state.pendingEventId).toBe("event-happy-today");
   expect(nextDayRetry.state.pendingLocalDate).toBe("2026-12-27");
+});
+
+test("finishing a save reconciles mood history that arrived while the write was in flight", () => {
+  const saving = beginMoodSave(createMoodCheckinState("acct-a"), "Happy", "event-happy-flight", "2026-12-26").state;
+  expect(syncMoodCheckinFromHistory(saving, "Happy", "Happy", "2026-12-26")).toBe(saving);
+  const failed = confirmMoodSave(saving, false, "2026-12-26");
+  expect(failed.status).toBe("error");
+  const reconciled = syncMoodCheckinFromHistory(failed, "Happy", "Happy", "2026-12-26");
+  expect(reconciled.status).toBe("saved");
+  expect(reconciled.confirmed).toBe("Happy");
+  const staleMidnight = applyConfirmedMoodSave(saving, true, "2026-12-25", "2026-12-26", null, "Calm");
+  expect(staleMidnight.confirmed).toBeNull();
+  const caughtUp = syncMoodCheckinFromHistory(staleMidnight, "Happy", "Happy", "2026-12-26");
+  expect(caughtUp.confirmed).toBe("Happy");
+  expect(caughtUp.status).toBe("saved");
 });
 
 test("a midnight confirmation uses the stored check-in date, not the response clock", () => {
