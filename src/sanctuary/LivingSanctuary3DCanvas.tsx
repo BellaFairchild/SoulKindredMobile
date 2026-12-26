@@ -30,6 +30,8 @@ import {
     resolveSanctuaryFrameRate,
 } from "./sanctuaryRenderer";
 import { convertSanctuaryMaterialsToUnlit } from "./sanctuaryMaterials";
+import { CabinFireplaceFx } from "./CabinFireplaceFx";
+import { sceneHasVisibleLivingFire } from "./cabinFireplaceMotion";
 import { WorryFireCampfireFx } from "./WorryFireCampfireFx";
 
 export type LivingSanctuary3DCanvasProps = LivingSanctuaryCanvasProps & {
@@ -188,25 +190,6 @@ function ManifestCamera({
     return null;
 }
 
-function pulseFlameMaterial(root: THREE.Object3D, reducedMotion: boolean, elapsed: number) {
-    const flame =
-        root.getObjectByName("SK_flame") ??
-        root.getObjectByName("Fire") ??
-        root.getObjectByName("fire");
-    if (!flame) return;
-    const mesh = flame as THREE.Mesh;
-    const material = mesh.material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial | undefined;
-    if (!material) return;
-    const opacity = reducedMotion ? 0.92 : 0.78 + Math.sin(elapsed * 2.1) * 0.14;
-    if ("opacity" in material) {
-        material.transparent = true;
-        material.opacity = opacity;
-    }
-    if ("emissiveIntensity" in material && typeof material.emissiveIntensity === "number") {
-        material.emissiveIntensity = reducedMotion ? 1.1 : 0.95 + Math.sin(elapsed * 2.1) * 0.25;
-    }
-}
-
 function SanctuaryModel({
     moduleId,
     reducedMotion,
@@ -218,6 +201,7 @@ function SanctuaryModel({
 }) {
     const gltf = useGLTF(moduleId as unknown as string, false, false);
     const runtimeScene = useMemo(() => cloneSceneForRuntime(gltf.scene), [gltf.scene]);
+    const livingFire = sceneHasVisibleLivingFire(sceneId);
 
     useEffect(() => {
         return () => {
@@ -225,14 +209,13 @@ function SanctuaryModel({
         };
     }, [runtimeScene]);
 
-    useFrame(({ clock }) => {
-        pulseFlameMaterial(runtimeScene, reducedMotion, clock.elapsedTime);
-    });
-
     return (
         <>
             <primitive object={runtimeScene} />
-            {sceneId === "worry_fire" ? (
+            {livingFire && sceneId === "companion_cabin" ? (
+                <CabinFireplaceFx scene={runtimeScene} animate={!reducedMotion} />
+            ) : null}
+            {livingFire && sceneId === "worry_fire" ? (
                 <WorryFireCampfireFx scene={runtimeScene} animate={!reducedMotion} />
             ) : null}
         </>

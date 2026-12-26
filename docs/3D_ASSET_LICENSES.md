@@ -11,7 +11,7 @@ This file records bundled sanctuary meshes used by the SoulKindred 3D runtime. K
 | Layout notes | Focus Hearth V1: armchair turned to face the camera beside the fireplace, square coffee table removed, round wooden table restored from the same cabin source on the front-left of the rug. Includes `SK_PhoneCam` and `SK_FocusHearthCam`. |
 | Mantel shelf | Custom rustic timber mantel shelf with two round log brackets, modeled for the cabin under Geekett and centered above the fireplace. |
 | Window backdrop | Approved mountain lake view. Outdoor mountain lake scenes for dawn, day, dusk, and night are AI-generated from Geekett's reference image. The dusk mountain lake view is embedded in this GLB as a crisp 1024×1024 JPEG window texture. |
-| Runtime notes | Unlit baked JPEG textures plus a 256×512 PNG flame card. No Draco/meshopt/KTX2/WebP, so the file loads with standard `useGLTF` on `expo-gl`. |
+| Runtime notes | Unlit baked JPEG textures plus a 256×512 PNG flame card. No Draco/meshopt/KTX2/WebP, so the file loads with standard `useGLTF` on `expo-gl`. Gentle runtime flame flicker, a single-draw-call ember effect, and a localized hearth glow are added in the app, not inside this GLB. The fireplace mantel mesh stays still. |
 | Credit review | Some furniture/prop sub-meshes originally included by the Fiverr artist came from Sketchfab/ArtStation with original authors unlisted; flagged for CC-BY credit review if the artist supplies a source list. |
 
 ## `assets/models/sanctuaries/worry_fire_camping_jpeg.glb`
